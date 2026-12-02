@@ -5,6 +5,7 @@ use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\KurirController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ShippingController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
@@ -30,6 +31,10 @@ Route::get('/produk', [ProductController::class, 'index']);
 Route::get('/produk/{id}', [ProductController::class, 'show']);
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/shipping/status', [ShippingController::class, 'status']);
+    Route::get('/shipping/destinations', [ShippingController::class, 'destinations'])->middleware('throttle:30,1');
+    Route::post('/shipping/cost', [ShippingController::class, 'cost'])->middleware('throttle:30,1');
+
     Route::get('/keranjang', [CartController::class, 'index']);
     Route::post('/keranjang', [CartController::class, 'store']);
     Route::put('/keranjang/{id}', [CartController::class, 'update']);

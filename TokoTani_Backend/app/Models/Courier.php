@@ -12,6 +12,7 @@ class Courier extends Model
 
     protected $fillable = [
         'nama',
+        'kode',
         'wilayah',
         'tarif',
         'aktif',

@@ -2,35 +2,57 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/config/api_config.dart';
 import '../core/theme/app_palette.dart';
-import '../services/api_service.dart';
+import '../providers/banner_provider.dart';
 
-class BannerCarousel extends StatefulWidget {
+class BannerCarousel extends StatelessWidget {
   const BannerCarousel({super.key, required this.onTap});
 
   final VoidCallback onTap;
 
   @override
-  State<BannerCarousel> createState() => _BannerCarouselState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => BannerProvider()..load(),
+      child: _BannerCarouselView(onTap: onTap),
+    );
+  }
 }
 
-class _BannerCarouselState extends State<BannerCarousel> {
+class _BannerCarouselView extends StatefulWidget {
+  const _BannerCarouselView({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  State<_BannerCarouselView> createState() => _BannerCarouselViewState();
+}
+
+class _BannerCarouselViewState extends State<_BannerCarouselView> {
   static const _autoPlayInterval = Duration(seconds: 5);
   static const _pageDuration = Duration(milliseconds: 450);
 
   final PageController _pageController = PageController();
-  List<Map<String, dynamic>> _banners = const [];
   Timer? _autoPlayTimer;
-  String? _errorMessage;
-  int _currentPage = 0;
-  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadBanners();
+    _autoPlayTimer = Timer.periodic(_autoPlayInterval, (_) {
+      if (!mounted || !_pageController.hasClients) return;
+      final provider = context.read<BannerProvider>();
+      final banners = provider.banners;
+      if (banners.length < 2) return;
+      final nextPage = (provider.currentPage + 1) % banners.length;
+      _pageController.animateToPage(
+        nextPage,
+        duration: _pageDuration,
+        curve: Curves.easeInOut,
+      );
+    });
   }
 
   @override
@@ -38,65 +60,6 @@ class _BannerCarouselState extends State<BannerCarousel> {
     _autoPlayTimer?.cancel();
     _pageController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadBanners() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    try {
-      final banners = await ApiService.getBanners();
-      if (!mounted) return;
-
-      final validBanners = banners
-          .where((banner) {
-            final image = banner['url'] ?? banner['gambar'];
-            return image is String && image.trim().isNotEmpty;
-          })
-          .toList(growable: false);
-
-      setState(() {
-        _banners = validBanners;
-        _currentPage = 0;
-        _isLoading = false;
-        if (banners.isNotEmpty && validBanners.isEmpty) {
-          _errorMessage = 'Banner tidak memiliki alamat gambar yang valid.';
-        } else if (banners.isEmpty) {
-          _errorMessage = 'Belum ada banner yang tersedia.';
-        }
-      });
-      _startAutoPlay();
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _errorMessage = error.message;
-      });
-    } catch (error) {
-      debugPrint('Unable to load banners: $error');
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Banner belum dapat dimuat. Silakan coba lagi.';
-      });
-    }
-  }
-
-  void _startAutoPlay() {
-    _autoPlayTimer?.cancel();
-    if (_banners.length < 2) return;
-
-    _autoPlayTimer = Timer.periodic(_autoPlayInterval, (_) {
-      if (!mounted || !_pageController.hasClients) return;
-      final nextPage = (_currentPage + 1) % _banners.length;
-      _pageController.animateToPage(
-        nextPage,
-        duration: _pageDuration,
-        curve: Curves.easeInOut,
-      );
-    });
   }
 
   String? _imageUrl(Map<String, dynamic> banner) {
@@ -107,19 +70,20 @@ class _BannerCarouselState extends State<BannerCarousel> {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<BannerProvider>();
     final palette = context.palette;
 
-    if (_isLoading) {
+    if (provider.isLoading) {
       return const _BannerMessage(
         icon: Icons.photo_outlined,
         message: 'Memuat banner...',
       );
     }
-    if (_banners.isEmpty) {
+    if (provider.banners.isEmpty) {
       return _BannerMessage(
         icon: Icons.image_not_supported_outlined,
-        message: _errorMessage ?? 'Belum ada banner yang tersedia.',
-        onRetry: _loadBanners,
+        message: provider.errorMessage ?? 'Belum ada banner yang tersedia.',
+        onRetry: provider.load,
       );
     }
 
@@ -134,10 +98,10 @@ class _BannerCarouselState extends State<BannerCarousel> {
               aspectRatio: 2,
               child: PageView.builder(
                 controller: _pageController,
-                itemCount: _banners.length,
-                onPageChanged: (page) => setState(() => _currentPage = page),
+                itemCount: provider.banners.length,
+                onPageChanged: provider.setCurrentPage,
                 itemBuilder: (context, index) {
-                  final banner = _banners[index];
+                  final banner = provider.banners[index];
                   final imageUrl = _imageUrl(banner);
                   if (imageUrl == null) {
                     return const _BannerMessage(
@@ -171,20 +135,21 @@ class _BannerCarouselState extends State<BannerCarousel> {
             ),
           ),
         ),
-        if (_banners.length > 1) ...[
+        if (provider.banners.length > 1) ...[
           const SizedBox(height: 10),
           Semantics(
-            label: 'Banner ${_currentPage + 1} dari ${_banners.length}',
+            label:
+                'Banner ${provider.currentPage + 1} dari ${provider.banners.length}',
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: List<Widget>.generate(_banners.length, (index) {
+              children: List<Widget>.generate(provider.banners.length, (index) {
                 return AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
-                  width: index == _currentPage ? 18 : 7,
+                  width: index == provider.currentPage ? 18 : 7,
                   height: 7,
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   decoration: BoxDecoration(
-                    color: index == _currentPage
+                    color: index == provider.currentPage
                         ? palette.brand
                         : palette.border,
                     borderRadius: BorderRadius.circular(8),

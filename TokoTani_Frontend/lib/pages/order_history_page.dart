@@ -50,7 +50,7 @@ class OrderHistoryPage extends StatefulWidget {
 }
 
 class _OrderHistoryPageState extends State<OrderHistoryPage> {
-  _OrderFilter _filter = _OrderFilter.all;
+  final ValueNotifier<_OrderFilter> _filter = ValueNotifier(_OrderFilter.all);
 
   @override
   void initState() {
@@ -58,6 +58,12 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<OrderProvider>().loadIfStale();
     });
+  }
+
+  @override
+  void dispose() {
+    _filter.dispose();
+    super.dispose();
   }
 
   void _open(OrderModel order) {
@@ -71,104 +77,112 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<OrderProvider>();
-    final orders = provider.orders.where((o) => _filter.matches(o.status)).toList();
 
-    Widget body;
-    if (!provider.hasLoaded && provider.isLoading) {
-      body = const LoadingView();
-    } else if (!provider.hasLoaded && provider.errorMessage != null) {
-      body = RefreshIndicator(
-        onRefresh: provider.loadOrders,
-        child: ErrorView(
-          message: provider.errorMessage!,
-          onRetry: provider.loadOrders,
-        ),
-      );
-    } else if (provider.orders.isEmpty) {
-      body = RefreshIndicator(
-        onRefresh: provider.loadOrders,
-        child: EmptyView(
-          icon: Icons.receipt_long_outlined,
-          title: 'Belum ada pesanan',
-          message: 'Pesanan yang Anda buat akan muncul di sini.',
-          actionLabel: 'Mulai Belanja',
-          onAction: () {
-            Navigator.of(context).popUntil((route) => route.isFirst);
-            context.read<NavigationProvider>().select(AppTab.products);
-          },
-        ),
-      );
-    } else if (orders.isEmpty) {
-      body = RefreshIndicator(
-        onRefresh: provider.loadOrders,
-        child: EmptyView(
-          icon: Icons.filter_list_off_rounded,
-          title: 'Tidak ada pesanan "${_filter.label}"',
-          actionLabel: 'Lihat Semua',
-          onAction: () => setState(() => _filter = _OrderFilter.all),
-        ),
-      );
-    } else {
-      final hasBanner = provider.errorMessage != null;
-      body = RefreshIndicator(
-        onRefresh: provider.loadOrders,
-        child: ListView.separated(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-          itemCount: orders.length + (hasBanner ? 1 : 0),
-          separatorBuilder: (_, _) => const SizedBox(height: 10),
-          itemBuilder: (context, index) {
-            if (hasBanner) {
-              if (index == 0) {
-                return InlineBanner(
-                  message: provider.errorMessage!,
-                  icon: Icons.info_outline_rounded,
-                  actionLabel: 'Muat ulang',
-                  onAction: provider.loadOrders,
-                );
-              }
-              index -= 1;
-            }
-            final order = orders[index];
-            return _OrderCard(
-              key: ValueKey<int>(order.id),
-              order: order,
-              onTap: () => _open(order),
-            );
-          },
-        ),
-      );
-    }
+    return ValueListenableBuilder<_OrderFilter>(
+      valueListenable: _filter,
+      builder: (context, filter, _) {
+        final orders = provider.orders
+            .where((o) => filter.matches(o.status))
+            .toList();
 
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: widget.showBackButton,
-        titleSpacing: widget.showBackButton ? 0 : 16,
-        title: const Text('Pesanan Saya'),
-      ),
-      body: Column(
-        children: [
-          if (provider.orders.isNotEmpty)
-            SizedBox(
-              height: 44,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                itemCount: _OrderFilter.values.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final value = _OrderFilter.values[index];
-                  return FilterPill(
-                    label: value.label,
-                    selected: _filter == value,
-                    onTap: () => setState(() => _filter = value),
-                  );
-                },
-              ),
+        Widget body;
+        if (!provider.hasLoaded && provider.isLoading) {
+          body = const LoadingView();
+        } else if (!provider.hasLoaded && provider.errorMessage != null) {
+          body = RefreshIndicator(
+            onRefresh: provider.loadOrders,
+            child: ErrorView(
+              message: provider.errorMessage!,
+              onRetry: provider.loadOrders,
             ),
-          Expanded(child: body),
-        ],
-      ),
+          );
+        } else if (provider.orders.isEmpty) {
+          body = RefreshIndicator(
+            onRefresh: provider.loadOrders,
+            child: EmptyView(
+              icon: Icons.receipt_long_outlined,
+              title: 'Belum ada pesanan',
+              message: 'Pesanan yang Anda buat akan muncul di sini.',
+              actionLabel: 'Mulai Belanja',
+              onAction: () {
+                Navigator.of(context).popUntil((route) => route.isFirst);
+                context.read<NavigationProvider>().select(AppTab.products);
+              },
+            ),
+          );
+        } else if (orders.isEmpty) {
+          body = RefreshIndicator(
+            onRefresh: provider.loadOrders,
+            child: EmptyView(
+              icon: Icons.filter_list_off_rounded,
+              title: 'Tidak ada pesanan "${filter.label}"',
+              actionLabel: 'Lihat Semua',
+              onAction: () => _filter.value = _OrderFilter.all,
+            ),
+          );
+        } else {
+          final hasBanner = provider.errorMessage != null;
+          body = RefreshIndicator(
+            onRefresh: provider.loadOrders,
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              itemCount: orders.length + (hasBanner ? 1 : 0),
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
+                if (hasBanner) {
+                  if (index == 0) {
+                    return InlineBanner(
+                      message: provider.errorMessage!,
+                      icon: Icons.info_outline_rounded,
+                      actionLabel: 'Muat ulang',
+                      onAction: provider.loadOrders,
+                    );
+                  }
+                  index -= 1;
+                }
+                final order = orders[index];
+                return _OrderCard(
+                  key: ValueKey<int>(order.id),
+                  order: order,
+                  onTap: () => _open(order),
+                );
+              },
+            ),
+          );
+        }
+
+        return Scaffold(
+          appBar: AppBar(
+            automaticallyImplyLeading: widget.showBackButton,
+            titleSpacing: widget.showBackButton ? 0 : 16,
+            title: const Text('Pesanan Saya'),
+          ),
+          body: Column(
+            children: [
+              if (provider.orders.isNotEmpty)
+                SizedBox(
+                  height: 44,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    itemCount: _OrderFilter.values.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final value = _OrderFilter.values[index];
+                      return FilterPill(
+                        label: value.label,
+                        selected: filter == value,
+                        onTap: () => _filter.value = value,
+                      );
+                    },
+                  ),
+                ),
+              Expanded(child: body),
+            ],
+          ),
+        );
+      },
     );
   }
 }

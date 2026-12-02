@@ -35,4 +35,23 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | RajaOngkir (Komerce)
+    |--------------------------------------------------------------------------
+    |
+    | Kredensial hanya disimpan di backend. Aplikasi Flutter memanggil endpoint
+    | Laravel, bukan RajaOngkir secara langsung.
+    |
+    */
+
+    'rajaongkir' => [
+        'enabled' => (bool) env('RAJAONGKIR_ENABLED', false),
+        'key' => env('RAJAONGKIR_API_KEY'),
+        'base_url' => rtrim((string) env('RAJAONGKIR_BASE_URL', 'https://rajaongkir.komerce.id/api/v1'), '/'),
+        'origin_id' => env('RAJAONGKIR_ORIGIN_ID'),
+        'timeout' => (int) env('RAJAONGKIR_TIMEOUT', 15),
+        'cache_ttl' => (int) env('RAJAONGKIR_CACHE_TTL', 600),
+    ],
+
 ];

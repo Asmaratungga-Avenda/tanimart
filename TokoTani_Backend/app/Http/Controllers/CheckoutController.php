@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\RajaOngkirException;
 use App\Jobs\DeliverOrderSimulation;
 use App\Models\Cart;
 use App\Models\Courier;
 use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\Product;
+use App\Services\ShippingService;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -19,6 +21,8 @@ use Illuminate\Validation\Rule;
 
 class CheckoutController extends Controller
 {
+    public function __construct(private readonly ShippingService $shipping) {}
+
     private function jsonResponse($status, $code, $message, $data = null, $errors = null, $meta = null)
     {
         $response = [
@@ -390,6 +394,10 @@ class CheckoutController extends Controller
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|integer|distinct|exists:products,id',
             'items.*.quantity' => 'required|integer|min:1',
+            'shipping' => 'nullable|array',
+            'shipping.destination_id' => 'required_with:shipping|integer|min:1',
+            'shipping.courier_code' => 'required_with:shipping|string|max:20',
+            'shipping.service' => 'required_with:shipping|string|max:50',
             'tanggal_antar' => 'required|date_format:Y-m-d|after_or_equal:today',
             'idempotency_key' => 'nullable|string|max:255',
         ]);
@@ -408,8 +416,53 @@ class CheckoutController extends Controller
         $tanggalAntar = Carbon::createFromFormat('Y-m-d', $validated['tanggal_antar'])->startOfDay();
         $isSameDay = $tanggalAntar->isSameDay(Carbon::today());
 
+        $shippingQuote = null;
+        if (! empty($validated['shipping'])) {
+            $shippingInput = $validated['shipping'];
+            $shippingCourier = $this->shipping->courierForCode($shippingInput['courier_code']);
+
+            if (! $shippingCourier || (int) $shippingCourier->id !== (int) $validated['kurir_id']) {
+                return $this->jsonResponse(
+                    'gagal',
+                    422,
+                    'Kurir pengiriman tidak cocok dengan layanan yang dipilih.',
+                    null,
+                    ['shipping.courier_code' => ['Kurir pengiriman tidak cocok dengan layanan yang dipilih.']]
+                );
+            }
+
+            if (! $this->shipping->isConfigured()) {
+                return $this->jsonResponse(
+                    'gagal',
+                    503,
+                    'Layanan RajaOngkir belum dikonfigurasi. Hubungi administrator.'
+                );
+            }
+
+            try {
+                $shippingQuote = $this->shipping->findService(
+                    (int) $shippingInput['destination_id'],
+                    $shippingInput['courier_code'],
+                    $shippingInput['service'],
+                    $validated['items']
+                );
+            } catch (RajaOngkirException $e) {
+                return $this->jsonResponse('gagal', $e->httpStatus, $e->getMessage());
+            }
+
+            if ($shippingQuote === null) {
+                return $this->jsonResponse(
+                    'gagal',
+                    422,
+                    'Layanan pengiriman yang dipilih tidak tersedia.',
+                    null,
+                    ['shipping.service' => ['Layanan pengiriman yang dipilih tidak tersedia.']]
+                );
+            }
+        }
+
         try {
-            $order = DB::transaction(function () use ($validated, $isSameDay, $idempotencyKey, $customerId) {
+            $order = DB::transaction(function () use ($validated, $isSameDay, $idempotencyKey, $customerId, $shippingQuote) {
                 $subtotal = 0;
                 $orderItems = [];
 
@@ -489,7 +542,7 @@ class CheckoutController extends Controller
                 if (! $kurir) {
                     abort($this->jsonResponse('gagal', 422, 'Kurir tidak tersedia atau tidak aktif'));
                 }
-                $ongkir = $kurir->tarif;
+                $ongkir = $shippingQuote['cost'] ?? $kurir->tarif;
 
                 $order = Order::create([
                     'customer_id' => $customerId,

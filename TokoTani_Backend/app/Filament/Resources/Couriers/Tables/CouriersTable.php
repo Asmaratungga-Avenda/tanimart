@@ -22,6 +22,11 @@ class CouriersTable
                     ->label('Nama Kurir')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('kode')
+                    ->label('Kode RajaOngkir')
+                    ->badge()
+                    ->placeholder('Tarif toko')
+                    ->searchable(),
                 TextColumn::make('tarif')
                     ->label('Tarif')
                     ->money('IDR', locale: 'id')
