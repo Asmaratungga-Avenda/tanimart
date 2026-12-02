@@ -9,6 +9,7 @@ TaniMart adalah aplikasi toko online untuk produk pertanian dan kebutuhan harian
 - Registrasi, login, dan logout menggunakan Laravel Sanctum.
 - Katalog produk dengan pencarian, filter kategori, pengurutan, dan pagination.
 - Detail produk, keranjang, checkout, konfirmasi pembayaran, dan riwayat pesanan.
+- Pencarian tujuan dan perhitungan ongkir RajaOngkir di checkout, dengan fallback tarif kurir toko bila integrasi belum aktif.
 - Tema terang, gelap, dan mengikuti sistem.
 - Cache produk dan kategori serta antrean permintaan offline di aplikasi Flutter.
 
@@ -77,6 +78,30 @@ php artisan admin:password
 
 Registrasi pelanggan selalu memberikan peran `customer`; endpoint registrasi tidak membuat akun admin. Jalankan migrasi sebelum memakai API. Panel Filament dan operasi admin memerlukan peran administrator.
 
+### Integrasi Ongkir RajaOngkir (opsional)
+
+Integrasi ongkir otomatis bersifat opsional. Tanpa konfigurasi, checkout tetap memakai tarif statis pada `couriers.tarif`. Untuk mengaktifkannya, isi variabel berikut di `TokoTani_Backend/.env`:
+
+```dotenv
+RAJAONGKIR_ENABLED=true
+RAJAONGKIR_API_KEY=isi-kunci-rajaongkir
+RAJAONGKIR_BASE_URL=https://rajaongkir.komerce.id/api/v1
+RAJAONGKIR_ORIGIN_ID=isi-id-lokasi-asal
+RAJAONGKIR_TIMEOUT=15
+RAJAONGKIR_CACHE_TTL=600
+SHIPPING_DEFAULT_WEIGHT_GRAM=1000
+```
+
+Setelah mengubah `.env`, jalankan `php artisan config:clear`. Kredensial hanya disimpan di backend; aplikasi Flutter memanggil endpoint Laravel, bukan RajaOngkir secara langsung.
+
+Agar quote tersedia, lakukan di panel admin:
+
+- Isi kolom `kode` pada kurir dengan kode RajaOngkir yang sesuai, misalnya `jne`, `pos`, atau `tiki`. Kurir tanpa kode tetap memakai tarif statis.
+- Isi `berat_gram` pada produk. Produk tanpa berat memakai `SHIPPING_DEFAULT_WEIGHT_GRAM`.
+- Pastikan `RAJAONGKIR_ORIGIN_ID` valid dan akun RajaOngkir memiliki akses ke endpoint destinasi serta tarif.
+
+Status integrasi dapat diperiksa melalui `GET /api/shipping/status` setelah login. Respons `configured: false` berarti integrasi belum aktif atau kredensial belum lengkap. Jika integrasi aktif tetapi belum ada kurir dengan kode, checkout memakai tarif toko.
+
 ## Menjalankan Frontend
 
 Prasyarat: Flutter SDK versi stabil dan Android Studio/emulator atau Chrome.
@@ -128,6 +153,9 @@ Base URL lokal: `http://127.0.0.1:8000/api`. Endpoint bertanda **Login** memerlu
 | `GET` | `/kurir` | Publik | Daftar kurir aktif beserta tarif |
 | `GET` | `/metode-pembayaran` | Publik | Daftar metode pembayaran aktif |
 | `GET` | `/wilayah` | Publik | Daftar kurir/wilayah aktif |
+| `GET` | `/shipping/status` | Login | Status integrasi RajaOngkir dan kurir yang dipetakan |
+| `GET` | `/shipping/destinations` | Login | Cari tujuan berdasarkan `search`; mendukung `limit` dan `offset` |
+| `POST` | `/shipping/cost` | Login | Hitung layanan dan tarif ongkir dari tujuan, item, dan kurir |
 | `POST` | `/produk` | Admin | Membuat produk, unggah multipart melalui field `gambar` |
 | `PUT` | `/produk/{id}` | Admin | Mengubah produk |
 | `DELETE` | `/produk/{id}` | Admin | Menghapus produk |
@@ -174,7 +202,12 @@ Respons kegagalan validasi menggunakan HTTP `422` dan dapat menyertakan properti
       "product_id": 1,
       "quantity": 1
     }
-  ]
+  ],
+  "shipping": {
+    "destination_id": 123,
+    "courier_code": "jne",
+    "service": "REG"
+  }
 }
 ```
 
@@ -182,8 +215,11 @@ Respons kegagalan validasi menggunakan HTTP `422` dan dapat menyertakan properti
 - `items` opsional. Jika dihilangkan, backend memakai seluruh item pada keranjang pelanggan. Jika dikirim, setiap item memerlukan `product_id` dan `quantity` minimal 1.
 - `latitude` dan `longitude` opsional untuk kompatibilitas klien lama. Jika koordinat dikirim, keduanya wajib dikirim berpasangan; nilai harus berada dalam rentang lintang `-90..90` dan bujur `-180..180`.
 - `accuracy` opsional dan menerima angka dari `0` sampai `100000` meter. Backend tidak mewajibkan nilai ini ketika koordinat dikirim.
-- Koordinat lokasi disimpan sebagai lokasi pengiriman. Ongkir tetap memakai tarif kurir aktif (`couriers.tarif`), bukan jarak koordinat.
+- Koordinat lokasi disimpan sebagai lokasi pengiriman. Koordinat tidak dipakai untuk menghitung ongkir; perhitungan memakai tujuan RajaOngkir atau tarif kurir toko.
 - Aplikasi Flutter meminta pelanggan memilih lokasi sebelum checkout. API tetap menerima checkout tanpa koordinat agar klien lama tetap kompatibel.
+- `shipping` opsional. Jika dikirim, ketiga field wajib ada dan `courier_code` harus cocok dengan `kode` kurir pada `kurir_id`. Backend menghitung ulang quote dan memakai tarif dari hasil quote; `cost` atau `weight_gram` dari klien tidak dipercaya.
+- Jika `shipping` tidak dikirim, integrasi belum aktif, atau kurir tidak memiliki kode, backend memakai `couriers.tarif` seperti checkout lama.
+- Quote yang tidak tersedia menghasilkan HTTP `422`; integrasi yang belum dikonfigurasi menghasilkan HTTP `503`; kegagalan RajaOngkir atau batas waktu menghasilkan HTTP `502`.
 - Header idempotensi bersifat opsional: `X-Kunci-Idempoten`, `X-Idempotency-Key`, atau `Idempotency-Key`; key juga dapat dikirim sebagai `idempotency_key` di body. Ulangi key yang sama hanya untuk retry operasi checkout yang sama. Jika pesanan dengan key tersebut sudah ada untuk pelanggan yang sama, API mengembalikan pesanan itu tanpa membuat pesanan baru. Key yang dimiliki pelanggan lain menghasilkan `409`.
 - Backend menghitung subtotal, ongkir, dan total; nilai harga atau total dari klien tidak digunakan. Stok diperiksa dan dikurangi dalam transaksi.
 
@@ -201,6 +237,28 @@ Contoh respons validasi:
 }
 ```
 
+### Ongkir otomatis
+
+Endpoint shipping memerlukan token pelanggan. `GET /shipping/destinations` menerima `search` minimal tiga karakter, `limit` (default 10), dan `offset`. `POST /shipping/cost` menerima body berikut:
+
+```json
+{
+  "destination_id": 123,
+  "items": [
+    {
+      "product_id": 1,
+      "quantity": 2
+    }
+  ],
+  "couriers": ["jne", "pos"]
+}
+```
+
+- `items` opsional; jika dihilangkan, backend memakai keranjang pelanggan. Berat dihitung dari `products.berat_gram` dikali jumlah, dengan fallback `SHIPPING_DEFAULT_WEIGHT_GRAM`.
+- `couriers` opsional dan membatasi kode kurir yang dihitung. Kode yang tidak dipetakan pada tabel `couriers` diabaikan.
+- Respons memuat `weight_gram` dan daftar `services` dengan `courier_code`, `courier_name`, `service`, `description`, `cost`, dan `etd`.
+- Endpoint destinasi dan tarif dibatasi `throttle:30,1`. Hasil RajaOngkir di-cache selama `RAJAONGKIR_CACHE_TTL` detik.
+
 ### Autentikasi dan keamanan data
 
 - Token pelanggan dikelola aplikasi Flutter melalui secure storage.
@@ -214,11 +272,11 @@ Contoh respons validasi:
 - Keranjang tersimpan di server. Penambahan produk yang sama menggabungkan jumlah pada baris yang sama.
 - Subtotal dihitung server dari harga produk dan jumlah; nilai total kiriman klien tidak dipercaya.
 - Pesanan menyimpan snapshot nama dan harga produk di detail pesanan agar riwayat tidak berubah ketika katalog diperbarui.
-- Tarif kurir diambil dari data server. Pilihan kurir contoh memiliki tarif 10.000, 20.000, dan 35.000.
+- Tarif kurir diambil dari data server. Kurir dengan kode RajaOngkir memakai quote otomatis saat integrasi aktif; kurir lain memakai tarif statis. Pilihan kurir contoh memiliki tarif 10.000, 20.000, dan 35.000.
 - Checkout menggunakan transaksi database dan penguncian data produk/keranjang untuk memvalidasi ulang stok dan mencegah overselling.
 - Kunci idempoten checkout opsional. Alias header yang didukung: `X-Kunci-Idempoten`, `X-Idempotency-Key`, dan `Idempotency-Key`; key juga bisa dikirim melalui body `idempotency_key`. Untuk retry, gunakan key yang sama hanya untuk operasi yang sama; key yang sudah terdaftar pada pelanggan yang sama mengembalikan pesanan terdahulu.
 - Isi `items` dapat dikirim pada request checkout; jika tidak dikirim, backend memakai keranjang pelanggan.
-- Koordinat pengiriman `latitude` dan `longitude` dapat dikirim berpasangan; `accuracy` bersifat opsional. Koordinat disimpan pada pesanan, tetapi tidak mengubah perhitungan tarif kurir.
+- Koordinat pengiriman `latitude` dan `longitude` dapat dikirim berpasangan; `accuracy` bersifat opsional. Koordinat disimpan pada pesanan, tetapi tidak mengubah perhitungan tarif kurir. Tarif otomatis memakai `destination_id` RajaOngkir.
 - Produk mudah rusak wajib dikirim pada hari yang sama. Batas jumlah per produk mudah rusak dikonfigurasi melalui `CHECKOUT_MAX_MUDAH_RUSAK` (default 5); produk lain dibatasi 20 unit per baris pesanan.
 
 ### Status pesanan
@@ -248,7 +306,7 @@ Tabel transaksi utama:
 | Pesanan | `orders` |
 | Detail pesanan | `order_items` |
 
-`keranjang` memiliki batas unik pada pasangan pelanggan dan produk. `order_items` menyimpan `nama_produk`, `harga_satuan`, serta `subtotal` sebagai snapshot transaksi. `orders` menyimpan ringkasan biaya, status, jadwal pengantaran, dan kunci idempoten unik.
+`keranjang` memiliki batas unik pada pasangan pelanggan dan produk. `order_items` menyimpan `nama_produk`, `harga_satuan`, serta `subtotal` sebagai snapshot transaksi. `orders` menyimpan ringkasan biaya, status, jadwal pengantaran, dan kunci idempoten unik. `couriers.kode` memetakan kurir ke kode RajaOngkir, sedangkan `products.berat_gram` menyimpan berat per produk untuk perhitungan ongkir.
 
 Berkas gambar demo backend disimpan dan dilacak Git di `TokoTani_Backend/storage/app/public/`; seeder menghubungkan gambar kategori, dua foto produk contoh, dan banner ke berkas tersebut. Route Laravel `/storage/{path}` menyajikan berkas secara langsung, sehingga tidak perlu membuat symlink `public/storage`. Aset logo, banner, font, dan ikon Flutter juga disimpan di `TokoTani_Frontend/assets/` serta direktori platform. Jangan menghapus atau mengganti nama berkas yang dirujuk seeder atau `pubspec.yaml`.
 
@@ -276,9 +334,10 @@ php artisan test --filter=CheckoutConcurrencyTest
 php artisan test --filter=PesananStatusTransitionTest
 php artisan test --filter=KeranjangTest
 php artisan test --filter=KurirTest
+php artisan test --filter=ShippingTest
 ```
 
-Suite backend mencakup validasi checkout, perhitungan server, snapshot transaksi, idempotensi, rollback, keranjang, tarif dan penghapusan kurir, matriks transisi status, serta checkout konkuren. Jalankan pengujian frontend dari `TokoTani_Frontend` dengan `flutter analyze` dan `flutter test`. Hasil yang dicatat pada dokumen terdahulu merupakan snapshot dari waktu berbeda; gunakan hasil perintah terbaru sebagai acuan.
+Suite backend mencakup validasi checkout, perhitungan server, snapshot transaksi, idempotensi, rollback, keranjang, tarif dan penghapusan kurir, integrasi ongkir dengan HTTP palsu, matriks transisi status, serta checkout konkuren. Pengujian shipping tidak memanggil RajaOngkir secara langsung. Jalankan pengujian frontend dari `TokoTani_Frontend` dengan `flutter analyze` dan `flutter test`. Hasil yang dicatat pada dokumen terdahulu merupakan snapshot dari waktu berbeda; gunakan hasil perintah terbaru sebagai acuan.
 
 ### Uji API Checkout dengan Postman
 
@@ -351,6 +410,10 @@ Collection mencakup endpoint publik katalog/kategori/banner/kurir/metode pembaya
 | Foto produk tidak muncul | Pastikan file tersedia di `storage/app/public/`, backend berjalan, dan `API_BASE_URL` serta `APP_URL` menunjuk host backend yang benar. |
 | CORS pada Flutter Web | Pastikan route `/storage` disajikan oleh Laravel dengan header CORS. Setelah mengubah konfigurasi, jalankan `php artisan config:clear`. |
 | Operasi produk admin mendapat `403` | Login dengan akun berperan `admin`. |
+| `GET /shipping/status` mengembalikan `configured: false` | Isi `RAJAONGKIR_ENABLED=true`, API key, dan origin ID di `.env`, lalu jalankan `php artisan config:clear`. |
+| Checkout shipping menghasilkan `503` | Integrasi RajaOngkir belum aktif atau kredensial tidak lengkap; periksa konfigurasi backend. |
+| Checkout shipping menghasilkan `502` | Periksa koneksi internet, API key, base URL, dan status layanan RajaOngkir. |
+| Quote kosong atau berat tidak sesuai | Isi `products.berat_gram` dan `SHIPPING_DEFAULT_WEIGHT_GRAM`; pastikan kurir memiliki `kode` yang valid. |
 | Dependensi Flutter bermasalah | Jalankan `flutter clean`, lalu `flutter pub get`. |
 | Seeder gagal | Periksa koneksi database pada `.env`, lalu jalankan `php artisan migrate --seed`. |
 

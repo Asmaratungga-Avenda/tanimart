@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -10,56 +9,63 @@ import '../core/utils/order_status.dart';
 import '../core/utils/ui.dart';
 import '../models/courier.dart';
 import '../models/delivery_location.dart';
-import '../models/order.dart';
-import '../models/payment_method.dart';
-import 'location_picker_page.dart';
+import '../models/shipping_destination.dart';
+import '../models/shipping_quote.dart';
 import '../providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
+import '../providers/checkout_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/order_provider.dart';
+import '../providers/shipping_provider.dart';
 import '../services/address_store.dart';
-import '../services/api_service.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/option_tile.dart';
 import '../widgets/state_views.dart';
+import 'location_picker_page.dart';
 import 'order_detail_page.dart';
 
-/// Checkout satu halaman: alamat, kurir, pembayaran, ringkasan.
+/// Checkout satu halaman: alamat, tujuan ongkir, kurir, pembayaran, ringkasan.
 /// Total akhir ditentukan server; angka di sini hanya perkiraan.
-class CheckoutPage extends StatefulWidget {
+class CheckoutPage extends StatelessWidget {
   const CheckoutPage({super.key});
 
   @override
-  State<CheckoutPage> createState() => _CheckoutPageState();
+  Widget build(BuildContext context) {
+    final cart = context.read<CartProvider>();
+    final auth = context.read<AuthProvider>();
+    final orders = context.read<OrderProvider>();
+
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => CheckoutProvider(cart, auth, orders)..loadOptions(),
+        ),
+        ChangeNotifierProvider(create: (_) => ShippingProvider()..loadStatus()),
+      ],
+      child: const _CheckoutView(),
+    );
+  }
 }
 
-class _CheckoutPageState extends State<CheckoutPage> {
+class _CheckoutView extends StatefulWidget {
+  const _CheckoutView();
+
+  @override
+  State<_CheckoutView> createState() => _CheckoutViewState();
+}
+
+class _CheckoutViewState extends State<_CheckoutView> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _address = TextEditingController();
-
-  List<Courier> _couriers = const [];
-  List<PaymentMethod> _payments = const [];
-  Courier? _courier;
-  PaymentMethod? _payment;
-  DeliveryLocation? _deliveryLocation;
-  DateTime _deliveryDate = DateTime.now();
-
-  bool _loadingOptions = true;
-  String? _optionsError;
-  bool _submitting = false;
-  String? _idempotencyKey;
-  Map<String, String> _serverErrors = const {};
-  String? _conflictMessage;
-  String? _generalError;
+  final _destinationSearch = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _prefill();
-    _loadOptions();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<CartProvider>().loadIfStale();
     });
@@ -69,282 +75,215 @@ class _CheckoutPageState extends State<CheckoutPage> {
   void dispose() {
     _name.dispose();
     _address.dispose();
+    _destinationSearch.dispose();
     super.dispose();
   }
 
   Future<void> _prefill() async {
     final auth = context.read<AuthProvider>();
-    final userId = auth.userId;
+    final checkout = context.read<CheckoutProvider>();
     final accountName = auth.user?['name']?.toString() ?? '';
-    final saved = await AddressStore.load(userId);
+    final saved = await AddressStore.load(auth.userId);
     if (!mounted) return;
-    setState(() {
-      if (_name.text.isEmpty) {
-        _name.text = (saved?.name.isNotEmpty ?? false)
-            ? saved!.name
-            : accountName;
+    if (_name.text.isEmpty) {
+      _name.text = (saved?.name.isNotEmpty ?? false)
+          ? saved!.name
+          : accountName;
+    }
+    if (_address.text.isEmpty && saved != null) {
+      _address.text = saved.address;
+      final latitude = saved.latitude;
+      final longitude = saved.longitude;
+      if (latitude != null && longitude != null) {
+        final location = DeliveryLocation(
+          address: saved.address,
+          latitude: latitude,
+          longitude: longitude,
+          accuracy: saved.accuracy,
+        );
+        if (location.isValid) checkout.setDeliveryLocation(location);
       }
-      if (_address.text.isEmpty && saved != null) {
-        _address.text = saved.address;
-        final latitude = saved.latitude;
-        final longitude = saved.longitude;
-        if (latitude != null && longitude != null) {
-          final location = DeliveryLocation(
-            address: saved.address,
-            latitude: latitude,
-            longitude: longitude,
-            accuracy: saved.accuracy,
-          );
-          if (location.isValid) _deliveryLocation = location;
-        }
-      }
-    });
+    }
   }
 
   Future<void> _selectDeliveryLocation() async {
+    final checkout = context.read<CheckoutProvider>();
     final location = await Navigator.of(context).push<DeliveryLocation>(
       MaterialPageRoute<DeliveryLocation>(
         builder: (_) => LocationPickerPage(
-          initialLocation: _deliveryLocation,
+          initialLocation: checkout.deliveryLocation,
           initialAddress: _address.text.trim(),
         ),
       ),
     );
     if (!mounted || location == null || !location.isValid) return;
 
-    setState(() {
-      _deliveryLocation = location;
-      _address.text = location.address;
-      _serverErrors = {..._serverErrors}
-        ..remove('latitude')
-        ..remove('longitude')
-        ..remove('alamat_penerima');
-    });
-  }
-
-  Future<void> _loadOptions() async {
-    setState(() {
-      _loadingOptions = true;
-      _optionsError = null;
-    });
-    try {
-      final results = await Future.wait<Object>([
-        ApiService.getCouriers(),
-        ApiService.getPaymentMethods(),
-      ]);
-      if (!mounted) return;
-      final couriers = (results[0] as List<Courier>)
-          .where((c) => c.aktif)
-          .toList();
-      final payments = (results[1] as List<PaymentMethod>)
-          .where((m) => m.aktif)
-          .toList();
-      setState(() {
-        _couriers = couriers;
-        _payments = payments;
-        _courier = _keep(couriers, _courier?.id, (c) => c.id);
-        _payment = _keep(payments, _payment?.id, (m) => m.id);
-        if (couriers.isEmpty || payments.isEmpty) {
-          _optionsError = couriers.isEmpty
-              ? 'Belum ada kurir yang aktif. Hubungi toko.'
-              : 'Belum ada metode pembayaran yang aktif. Hubungi toko.';
-        }
-      });
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _optionsError = e.message);
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _optionsError = 'Pilihan pengiriman belum dapat dimuat.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _loadingOptions = false);
-    }
-  }
-
-  T? _keep<T>(List<T> list, int? id, int Function(T) idOf) {
-    if (list.isEmpty) return null;
-    if (id != null) {
-      for (final item in list) {
-        if (idOf(item) == id) return item;
-      }
-    }
-    return list.first;
-  }
-
-  String _newKey() {
-    final random = Random.secure();
-    final bytes = List<int>.generate(12, (_) => random.nextInt(256));
-    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    return 'tm-${DateTime.now().microsecondsSinceEpoch}-$hex';
+    checkout.setDeliveryLocation(location);
+    _address.text = location.address;
   }
 
   Future<void> _pickDate() async {
+    final checkout = context.read<CheckoutProvider>();
     final today = DateTime.now();
     final first = DateTime(today.year, today.month, today.day);
+    final current = checkout.deliveryDate;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _deliveryDate.isBefore(first) ? first : _deliveryDate,
+      initialDate: current.isBefore(first) ? first : current,
       firstDate: first,
       lastDate: first.add(const Duration(days: 30)),
       helpText: 'Tanggal pengiriman',
       cancelText: 'Batal',
       confirmText: 'Pilih',
     );
-    if (picked != null && mounted) {
-      setState(() {
-        _deliveryDate = picked;
-        _serverErrors = {..._serverErrors}..remove('tanggal_antar');
-      });
-    }
+    if (picked != null && mounted) checkout.setDeliveryDate(picked);
   }
 
-  void _clearFieldError(String key) {
-    if (_serverErrors.containsKey(key)) {
-      setState(() => _serverErrors = {..._serverErrors}..remove(key));
-    }
+  Future<void> _refreshQuotes() async {
+    final cart = context.read<CartProvider>();
+    final checkout = context.read<CheckoutProvider>();
+    final shipping = context.read<ShippingProvider>();
+    await shipping.loadQuotes(
+      items: [
+        for (final item in cart.items)
+          {'product_id': item.produkId, 'quantity': item.jumlah},
+      ],
+      couriers: [
+        for (final courier in checkout.couriers)
+          if (courier.hasRajaOngkirCode) courier.kode!,
+      ],
+    );
   }
 
-  String? _validationSummary(ApiException error) {
-    const displayedFields = {
-      'nama_penerima',
-      'alamat_penerima',
-      'latitude',
-      'longitude',
-      'accuracy',
-      'tanggal_antar',
-      'kurir_id',
-      'payment_method_id',
-    };
-    final otherErrors = error.fieldErrors.entries
-        .where((entry) => !displayedFields.contains(entry.key))
-        .map((entry) => entry.value.trim())
-        .where((message) => message.isNotEmpty)
-        .toSet()
-        .toList();
-    if (otherErrors.isNotEmpty) return otherErrors.join('\n');
-    return error.fieldErrors.isEmpty ? error.message : null;
+  void _selectDestination(ShippingDestination destination) {
+    final checkout = context.read<CheckoutProvider>();
+    final shipping = context.read<ShippingProvider>();
+    shipping.selectDestination(destination);
+    checkout.clearShippingErrors();
+    _destinationSearch.text = destination.label;
+    unawaited(_refreshQuotes());
+  }
+
+  void _selectCourier(Courier courier) {
+    final checkout = context.read<CheckoutProvider>();
+    checkout.selectCourier(courier);
+    checkout.clearShippingErrors();
+  }
+
+  void _selectQuote(ShippingQuote quote) {
+    final checkout = context.read<CheckoutProvider>();
+    final shipping = context.read<ShippingProvider>();
+    Courier? matched;
+    for (final courier in checkout.couriers) {
+      if (courier.kode == quote.courierCode) {
+        matched = courier;
+        break;
+      }
+    }
+    if (matched == null) {
+      showAppSnack(
+        context,
+        'Kurir untuk layanan ini belum aktif. Pilih layanan lain.',
+        error: true,
+      );
+      return;
+    }
+    shipping.selectQuote(quote);
+    checkout.selectCourier(matched);
+    checkout.clearShippingErrors();
   }
 
   Future<void> _submit() async {
-    if (_submitting) return;
     final cart = context.read<CartProvider>();
+    final checkout = context.read<CheckoutProvider>();
+    final shipping = context.read<ShippingProvider>();
+    if (checkout.isSubmitting) return;
     if (cart.isEmpty) {
       showAppSnack(context, 'Keranjang kosong.', error: true);
       return;
     }
-    final deliveryLocation = _deliveryLocation;
+    final deliveryLocation = checkout.deliveryLocation;
     if (deliveryLocation == null || !deliveryLocation.isValid) {
       await _selectDeliveryLocation();
       return;
     }
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final courier = _courier;
-    final payment = _payment;
+    final courier = checkout.courier;
+    final payment = checkout.payment;
     if (courier == null || payment == null) {
       showAppSnack(context, 'Pilih kurir dan metode pembayaran.', error: true);
       return;
     }
-    FocusScope.of(context).unfocus();
 
-    final auth = context.read<AuthProvider>();
-    final orders = context.read<OrderProvider>();
-    final navigator = Navigator.of(context);
-
-    setState(() {
-      _submitting = true;
-      _serverErrors = const {};
-      _conflictMessage = null;
-      _generalError = null;
-    });
-
-    final key = _idempotencyKey ??= _newKey();
-    final recipient = _name.text.trim();
-    final address = _address.text.trim();
-
-    try {
-      final response = await ApiService.checkout({
-        'nama_penerima': recipient,
-        'alamat_penerima': address,
-        'latitude': deliveryLocation.latitude,
-        'longitude': deliveryLocation.longitude,
-        if (deliveryLocation.accuracy != null)
-          'accuracy': deliveryLocation.accuracy,
-        'kurir_id': courier.id,
-        'payment_method_id': payment.id,
-        'tanggal_antar': toApiDate(_deliveryDate),
-        'items': [
-          for (final item in cart.items)
-            {'product_id': item.produkId, 'quantity': item.jumlah},
-        ],
-      }, idempotencyKey: key);
-
-      final data = response['data'];
-      if (data is! Map) {
-        throw const FormatException('Respons pesanan tidak dikenali.');
-      }
-      final order = OrderModel.fromJson(Map<String, dynamic>.from(data));
-      _idempotencyKey = null;
-
-      orders.upsert(order);
-      unawaited(cart.loadCart());
-      unawaited(
-        AddressStore.save(
-          auth.userId,
-          SavedAddress(
-            name: recipient,
-            address: address,
-            latitude: deliveryLocation.latitude,
-            longitude: deliveryLocation.longitude,
-            accuracy: deliveryLocation.accuracy,
-          ),
-        ),
+    final needsQuote = shipping.isConfigured && courier.hasRajaOngkirCode;
+    final quote = shipping.quote;
+    final quoteMatches = quote != null && quote.courierCode == courier.kode;
+    if (needsQuote && (shipping.destination == null || !quoteMatches)) {
+      showAppSnack(
+        context,
+        'Pilih tujuan dan layanan pengiriman terlebih dahulu.',
+        error: true,
       );
-      if (!mounted) return;
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    final navigator = Navigator.of(context);
+    final order = await checkout.submit(
+      recipient: _name.text.trim(),
+      address: _address.text.trim(),
+      location: deliveryLocation,
+      courier: courier,
+      payment: payment,
+      shipping: needsQuote && quoteMatches
+          ? {
+              'destination_id': shipping.destination!.id,
+              'courier_code': quote.courierCode,
+              'service': quote.service,
+            }
+          : null,
+    );
+    if (!mounted) return;
+    if (order != null) {
       await navigator.pushReplacement(
         MaterialPageRoute<void>(
           builder: (_) =>
               OrderDetailPage(orderId: order.id, initialOrder: order),
         ),
       );
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      if (e.statusCode == 422) {
-        _idempotencyKey = null;
-        setState(() => _serverErrors = e.fieldErrors);
-        setState(() => _generalError = _validationSummary(e));
-        _formKey.currentState?.validate();
-      } else if (e.statusCode == 409) {
-        _idempotencyKey = null;
-        setState(() => _conflictMessage = e.message);
-        unawaited(cart.loadCart());
-      } else {
-        setState(() => _generalError = e.message);
-      }
-    } on FormatException {
-      if (!mounted) return;
-      unawaited(cart.loadCart());
-      setState(() {
-        _generalError =
-            'Pesanan kemungkinan sudah dibuat, tetapi rinciannya belum terbaca. '
-            'Periksa tab Pesanan sebelum mencoba lagi.';
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _generalError = 'Pesanan belum dapat dikirim. Silakan coba lagi.';
-      });
-    } finally {
-      if (mounted) setState(() => _submitting = false);
+    } else if (checkout.serverErrors.isNotEmpty) {
+      _formKey.currentState?.validate();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final cart = context.watch<CartProvider>();
+    final checkout = context.watch<CheckoutProvider>();
+    final shipping = context.watch<ShippingProvider>();
     final p = context.palette;
     final text = Theme.of(context).textTheme;
+
+    final selectedQuote = shipping.quote;
+    final quoteMatchesCourier =
+        selectedQuote != null &&
+        checkout.courier?.kode == selectedQuote.courierCode;
+    final shippingCost = quoteMatchesCourier
+        ? selectedQuote.cost
+        : checkout.courier?.tarif ?? 0;
+    final shippingError =
+        checkout.serverErrors['shipping.destination_id'] ??
+        checkout.serverErrors['shipping.courier_code'] ??
+        checkout.serverErrors['shipping.service'];
+    final shippingNote = shipping.isLoadingStatus
+        ? 'Memeriksa layanan ongkir otomatis...'
+        : shipping.statusError != null
+        ? 'Status ongkir otomatis tidak dapat diperiksa; tarif kurir toko digunakan.'
+        : shipping.isConfigured
+        ? shipping.hasMappedCouriers
+              ? 'Ongkir otomatis dihitung backend dari tujuan dan berat produk.'
+              : 'Belum ada kurir dengan kode RajaOngkir; tarif toko digunakan.'
+        : 'Ongkir otomatis belum aktif; tarif kurir toko digunakan.';
 
     Widget body;
     if (!cart.hasLoaded && cart.isLoading) {
@@ -362,23 +301,25 @@ class _CheckoutPageState extends State<CheckoutPage> {
           context.read<NavigationProvider>().select(AppTab.products);
         },
       );
-    } else if (_loadingOptions) {
+    } else if (checkout.isLoadingOptions) {
       body = const LoadingView();
-    } else if (_optionsError != null &&
-        (_couriers.isEmpty || _payments.isEmpty)) {
-      body = ErrorView(message: _optionsError!, onRetry: _loadOptions);
+    } else if (checkout.optionsError != null &&
+        (checkout.couriers.isEmpty || checkout.payments.isEmpty)) {
+      body = ErrorView(
+        message: checkout.optionsError!,
+        onRetry: checkout.loadOptions,
+      );
     } else {
-      final shipping = _courier?.tarif ?? 0;
       body = Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
-            if (_conflictMessage != null) ...[
+            if (checkout.conflictMessage != null) ...[
               InlineBanner(
                 title: 'Stok atau harga berubah',
-                message: _conflictMessage!,
+                message: checkout.conflictMessage!,
                 tone: StatusTone.warning,
                 icon: Icons.warning_amber_rounded,
                 actionLabel: 'Periksa keranjang',
@@ -389,8 +330,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
               ),
               const SizedBox(height: 12),
             ],
-            if (_generalError != null) ...[
-              InlineBanner(message: _generalError!),
+            if (checkout.generalError != null) ...[
+              InlineBanner(message: checkout.generalError!),
               const SizedBox(height: 12),
             ],
             _Section(
@@ -404,9 +345,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     textInputAction: TextInputAction.next,
                     decoration: InputDecoration(
                       labelText: 'Nama penerima',
-                      errorText: _serverErrors['nama_penerima'],
+                      errorText: checkout.serverErrors['nama_penerima'],
                     ),
-                    onChanged: (_) => _clearFieldError('nama_penerima'),
+                    onChanged: (_) => checkout.clearFieldError('nama_penerima'),
                     validator: (v) => (v == null || v.trim().isEmpty)
                         ? 'Nama penerima wajib diisi'
                         : null,
@@ -420,9 +361,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     decoration: InputDecoration(
                       labelText: 'Alamat lengkap',
                       alignLabelWithHint: true,
-                      errorText: _serverErrors['alamat_penerima'],
+                      errorText: checkout.serverErrors['alamat_penerima'],
                     ),
-                    onChanged: (_) => _clearFieldError('alamat_penerima'),
+                    onChanged: (_) =>
+                        checkout.clearFieldError('alamat_penerima'),
                     validator: (v) {
                       final value = v?.trim() ?? '';
                       if (value.isEmpty) return 'Alamat wajib diisi';
@@ -436,16 +378,18 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton.icon(
-                      onPressed: _submitting ? null : _selectDeliveryLocation,
+                      onPressed: checkout.isSubmitting
+                          ? null
+                          : _selectDeliveryLocation,
                       icon: const Icon(Icons.map_outlined),
                       label: Text(
-                        _deliveryLocation == null
+                        checkout.deliveryLocation == null
                             ? 'Pilih Lokasi di Peta'
                             : 'Ubah Lokasi',
                       ),
                     ),
                   ),
-                  if (_deliveryLocation != null) ...[
+                  if (checkout.deliveryLocation != null) ...[
                     const SizedBox(height: 4),
                     Container(
                       width: double.infinity,
@@ -456,22 +400,22 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       ),
                       child: Text(
                         'Lokasi terkonfirmasi · '
-                        '${_deliveryLocation!.latitude.toStringAsFixed(6)}, '
-                        '${_deliveryLocation!.longitude.toStringAsFixed(6)}'
-                        '${_deliveryLocation!.accuracy == null ? '' : ' · akurasi ±${_deliveryLocation!.accuracy!.round()} m'}',
+                        '${checkout.deliveryLocation!.latitude.toStringAsFixed(6)}, '
+                        '${checkout.deliveryLocation!.longitude.toStringAsFixed(6)}'
+                        '${checkout.deliveryLocation!.accuracy == null ? '' : ' · akurasi ±${checkout.deliveryLocation!.accuracy!.round()} m'}',
                         style: text.bodySmall?.copyWith(color: p.brandText),
                       ),
                     ),
                   ],
-                  if (_serverErrors['latitude'] != null ||
-                      _serverErrors['longitude'] != null ||
-                      _serverErrors['accuracy'] != null)
+                  if (checkout.serverErrors['latitude'] != null ||
+                      checkout.serverErrors['longitude'] != null ||
+                      checkout.serverErrors['accuracy'] != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        _serverErrors['latitude'] ??
-                            _serverErrors['longitude'] ??
-                            _serverErrors['accuracy']!,
+                        checkout.serverErrors['latitude'] ??
+                            checkout.serverErrors['longitude'] ??
+                            checkout.serverErrors['accuracy']!,
                         style: text.bodySmall?.copyWith(color: p.danger),
                       ),
                     ),
@@ -482,11 +426,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     child: InputDecorator(
                       decoration: InputDecoration(
                         labelText: 'Tanggal pengiriman',
-                        errorText: _serverErrors['tanggal_antar'],
+                        errorText: checkout.serverErrors['tanggal_antar'],
                         suffixIcon: const Icon(Icons.calendar_today_outlined),
                       ),
                       child: Text(
-                        formatDate(toApiDate(_deliveryDate)),
+                        formatDate(toApiDate(checkout.deliveryDate)),
                         style: text.bodyLarge,
                       ),
                     ),
@@ -494,28 +438,186 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 ],
               ),
             ),
+            if (shipping.isConfigured && shipping.hasMappedCouriers) ...[
+              const SizedBox(height: 12),
+              _Section(
+                icon: Icons.explore_outlined,
+                title: 'Tujuan & Ongkir Otomatis',
+                error: shippingError,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: _destinationSearch,
+                      onChanged: shipping.searchDestinations,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: 'Cari kecamatan atau kota tujuan',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        suffixIcon: shipping.isSearching
+                            ? const Padding(
+                                padding: EdgeInsets.all(14),
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              )
+                            : null,
+                      ),
+                    ),
+                    if (shipping.searchError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, left: 8),
+                        child: Text(
+                          shipping.searchError!,
+                          style: text.bodySmall?.copyWith(color: p.danger),
+                        ),
+                      ),
+                    if (shipping.destinations.isNotEmpty)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 180),
+                        child: Card(
+                          margin: const EdgeInsets.only(top: 6),
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: shipping.destinations.length,
+                            separatorBuilder: (_, _) =>
+                                const Divider(height: 1),
+                            itemBuilder: (context, index) {
+                              final destination = shipping.destinations[index];
+                              return ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.place_outlined),
+                                title: Text(
+                                  destination.label,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: destination.subtitle.isEmpty
+                                    ? null
+                                    : Text(destination.subtitle),
+                                onTap: () => _selectDestination(destination),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    if (shipping.destination != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: p.brandSoft,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.place_rounded,
+                              size: 18,
+                              color: p.brandText,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                shipping.destination!.label,
+                                style: text.bodySmall?.copyWith(
+                                  color: p.brandText,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (shipping.isLoadingQuotes)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Center(
+                            child: SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                        )
+                      else if (shipping.quoteError != null)
+                        Text(
+                          shipping.quoteError!,
+                          style: text.bodySmall?.copyWith(color: p.danger),
+                        )
+                      else ...[
+                        for (final quote in shipping.quotes) ...[
+                          OptionTile(
+                            title: quote.label,
+                            subtitle: [
+                              if ((quote.description ?? '').trim().isNotEmpty)
+                                quote.description!,
+                              if ((quote.etd ?? '').trim().isNotEmpty)
+                                'Estimasi ${quote.etd}',
+                            ].join(' · '),
+                            trailing: formatRupiah(quote.cost),
+                            selected:
+                                shipping.quote?.courierCode ==
+                                    quote.courierCode &&
+                                shipping.quote?.service == quote.service,
+                            onTap: () => _selectQuote(quote),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        if (shipping.weightGram > 0)
+                          Text(
+                            'Berat total: ${shipping.weightGram} gram',
+                            style: text.bodySmall?.copyWith(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             _Section(
               icon: Icons.local_shipping_outlined,
               title: 'Kurir Pengiriman',
-              error: _serverErrors['kurir_id'],
+              error: checkout.serverErrors['kurir_id'],
               child: Column(
                 children: [
-                  for (final courier in _couriers) ...[
+                  for (final courier in checkout.couriers) ...[
                     OptionTile(
                       title: courier.nama,
-                      trailing: formatRupiah(courier.tarif),
-                      selected: _courier?.id == courier.id,
-                      onTap: () => setState(() => _courier = courier),
+                      subtitle: courier.hasRajaOngkirCode
+                          ? quoteMatchesCourier &&
+                                    checkout.courier?.id == courier.id
+                                ? '${selectedQuote.label} · estimasi ${selectedQuote.etd ?? '-'}'
+                                : 'Pilih layanan ongkir otomatis di atas'
+                          : null,
+                      trailing: formatRupiah(
+                        quoteMatchesCourier &&
+                                checkout.courier?.id == courier.id
+                            ? selectedQuote.cost
+                            : courier.tarif,
+                      ),
+                      selected: checkout.courier?.id == courier.id,
+                      onTap: () => _selectCourier(courier),
                     ),
                     const SizedBox(height: 8),
                   ],
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Tarif kurir mengikuti data yang ditetapkan toko; '
-                      'backend belum menyediakan estimasi berdasarkan jarak.',
-                      style: text.bodySmall?.copyWith(color: p.textSecondary),
+                      shippingNote,
+                      style: text.bodySmall?.copyWith(
+                        color: shipping.statusError != null
+                            ? p.warning
+                            : p.textSecondary,
+                      ),
                     ),
                   ),
                 ],
@@ -525,15 +627,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
             _Section(
               icon: Icons.account_balance_wallet_outlined,
               title: 'Metode Pembayaran',
-              error: _serverErrors['payment_method_id'],
+              error: checkout.serverErrors['payment_method_id'],
               child: Column(
                 children: [
-                  for (final method in _payments) ...[
+                  for (final method in checkout.payments) ...[
                     OptionTile(
                       title: method.nama,
                       subtitle: method.deskripsi,
-                      selected: _payment?.id == method.id,
-                      onTap: () => setState(() => _payment = method),
+                      selected: checkout.payment?.id == method.id,
+                      onTap: () => checkout.selectPayment(method),
                     ),
                     const SizedBox(height: 8),
                   ],
@@ -564,11 +666,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   const Divider(height: 20),
                   _SummaryRow('Subtotal produk', formatRupiah(cart.subtotal)),
                   const SizedBox(height: 6),
-                  _SummaryRow('Ongkos kirim', formatRupiah(shipping)),
+                  _SummaryRow('Ongkos kirim', formatRupiah(shippingCost)),
                   const SizedBox(height: 10),
                   _SummaryRow(
                     'Perkiraan total',
-                    formatRupiah(cart.subtotal + shipping),
+                    formatRupiah(cart.subtotal + shippingCost),
                     bold: true,
                   ),
                   const SizedBox(height: 6),
@@ -587,12 +689,19 @@ class _CheckoutPageState extends State<CheckoutPage> {
       );
     }
 
+    final quoteReady =
+        !shipping.isConfigured ||
+        checkout.courier?.hasRajaOngkirCode != true ||
+        (shipping.destination != null && quoteMatchesCourier);
     final canSubmit =
         cart.hasLoaded &&
         !cart.isEmpty &&
-        !_loadingOptions &&
-        _courier != null &&
-        _payment != null;
+        !checkout.isLoadingOptions &&
+        !shipping.isLoadingStatus &&
+        !shipping.isLoadingQuotes &&
+        checkout.courier != null &&
+        checkout.payment != null &&
+        quoteReady;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
@@ -609,10 +718,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: PrimaryButton(
                     label: 'Buat Pesanan',
-                    trailing: formatRupiah(
-                      cart.subtotal + (_courier?.tarif ?? 0),
-                    ),
-                    loading: _submitting,
+                    trailing: formatRupiah(cart.subtotal + shippingCost),
+                    loading: checkout.isSubmitting,
                     onPressed: _submit,
                   ),
                 ),

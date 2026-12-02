@@ -17,6 +17,7 @@ class OrderProvider extends ChangeNotifier {
 
   final Set<int> _loadingDetailIds = <int>{};
   final Set<int> _busyOrderIds = <int>{};
+  final Map<int, String> _detailErrors = <int, String>{};
 
   List<OrderModel> get orders => _orders;
   bool get isLoading => _isLoading;
@@ -25,6 +26,7 @@ class OrderProvider extends ChangeNotifier {
   bool get isEmpty => _orders.isEmpty;
 
   OrderModel? detail(int id) => _details[id];
+  String? detailError(int id) => _detailErrors[id];
   bool isLoadingDetail(int id) => _loadingDetailIds.contains(id);
   bool isBusy(int id) => _busyOrderIds.contains(id);
 
@@ -40,6 +42,7 @@ class OrderProvider extends ChangeNotifier {
     _lastLoaded = null;
     _loadingDetailIds.clear();
     _busyOrderIds.clear();
+    _detailErrors.clear();
   }
 
   Future<void> loadIfStale({Duration maxAge = const Duration(seconds: 20)}) {
@@ -80,6 +83,7 @@ class OrderProvider extends ChangeNotifier {
   Future<String?> loadDetail(int id) async {
     if (_loadingDetailIds.contains(id)) return null;
     _loadingDetailIds.add(id);
+    _detailErrors.remove(id);
     notifyListeners();
     String? error;
     try {
@@ -90,6 +94,7 @@ class OrderProvider extends ChangeNotifier {
       error = 'Rincian pesanan belum dapat dimuat. Silakan coba lagi.';
     } finally {
       _loadingDetailIds.remove(id);
+      if (error != null) _detailErrors[id] = error;
       notifyListeners();
     }
     return error;

@@ -27,8 +27,6 @@ class OrderDetailPage extends StatefulWidget {
 }
 
 class _OrderDetailPageState extends State<OrderDetailPage> {
-  String? _loadError;
-
   @override
   void initState() {
     super.initState();
@@ -36,8 +34,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   }
 
   Future<void> _load() async {
-    final error = await context.read<OrderProvider>().loadDetail(widget.orderId);
-    if (mounted) setState(() => _loadError = error);
+    await context.read<OrderProvider>().loadDetail(widget.orderId);
   }
 
   Future<void> _pay(OrderModel order) async {
@@ -73,6 +70,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   Widget build(BuildContext context) {
     final provider = context.watch<OrderProvider>();
     final order = provider.detail(widget.orderId) ?? widget.initialOrder;
+    final loadError = provider.detailError(widget.orderId);
     final p = context.palette;
     final text = Theme.of(context).textTheme;
 
@@ -82,7 +80,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         body: provider.isLoadingDetail(widget.orderId)
             ? const LoadingView()
             : ErrorView(
-                message: _loadError ?? 'Pesanan tidak ditemukan.',
+                message: loadError ?? 'Pesanan tidak ditemukan.',
                 onRetry: _load,
               ),
       );
@@ -100,9 +98,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
-            if (_loadError != null) ...[
+            if (loadError != null) ...[
               InlineBanner(
-                message: _loadError!,
+                message: loadError,
                 icon: Icons.info_outline_rounded,
                 actionLabel: 'Muat ulang',
                 onAction: _load,

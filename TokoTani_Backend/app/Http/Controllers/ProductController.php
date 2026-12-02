@@ -122,6 +122,7 @@ class ProductController extends Controller
             'tersedia'    => 'required|boolean',
             'deskripsi'   => 'nullable|string',
             'satuan_jual' => 'required|string',
+            'berat_gram' => 'nullable|integer|min:1|max:100000',
             'mudah_rusak' => 'required|boolean',
             'gambar'      => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:4096',
         ]);
@@ -188,6 +189,7 @@ class ProductController extends Controller
             'tersedia'    => 'sometimes|required|boolean',
             'deskripsi'   => 'sometimes|nullable|string',
             'satuan_jual' => 'sometimes|required|string',
+            'berat_gram' => 'sometimes|nullable|integer|min:1|max:100000',
             'mudah_rusak' => 'sometimes|required|boolean',
             'gambar'      => 'sometimes|nullable|image|mimes:jpeg,png,jpg,gif,webp|max:4096',
         ]);

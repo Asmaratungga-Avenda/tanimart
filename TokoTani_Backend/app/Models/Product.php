@@ -28,6 +28,7 @@ class Product extends Model
         return [
             'harga' => 'integer',
             'stok' => 'integer',
+            'berat_gram' => 'integer',
             'category_id' => 'integer',
             'tersedia' => 'boolean',
             'mudah_rusak' => 'boolean',
