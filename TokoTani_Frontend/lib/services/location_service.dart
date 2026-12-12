@@ -9,6 +9,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
+import '../models/administrative_address.dart';
+
 class LocationSuggestion {
   const LocationSuggestion({
     required this.address,
@@ -103,15 +105,24 @@ class LocationService {
   }
 
   Future<String> reverseGeocode(double latitude, double longitude) async {
+    final details = await reverseGeocodeDetails(latitude, longitude);
+    return details.address;
+  }
+
+  /// Reverse geocoding terstruktur untuk pencocokan destination RajaOngkir.
+  Future<AdministrativeAddress> reverseGeocodeDetails(
+    double latitude,
+    double longitude,
+  ) async {
     if (_useOpenStreetMapSearch) {
-      return _reverseWithOpenStreetMap(latitude, longitude);
+      return _reverseDetailsWithOpenStreetMap(latitude, longitude);
     }
 
     final placemarks = await _geocoding
         .placemarkFromCoordinates(latitude, longitude)
         .timeout(_requestTimeout);
-    if (placemarks.isEmpty) return '';
-    return _formatPlacemark(placemarks.first);
+    if (placemarks.isEmpty) return const AdministrativeAddress(address: '');
+    return _detailsFromPlacemark(placemarks.first);
   }
 
   bool get _useOpenStreetMapSearch =>
@@ -148,7 +159,7 @@ class LocationService {
     ];
   }
 
-  Future<String> _reverseWithOpenStreetMap(
+  Future<AdministrativeAddress> _reverseDetailsWithOpenStreetMap(
     double latitude,
     double longitude,
   ) async {
@@ -166,8 +177,92 @@ class LocationService {
     if (body is! Map<String, dynamic>) {
       throw const FormatException('Hasil alamat lokasi tidak valid.');
     }
-    return body['display_name']?.toString() ?? '';
+    return _detailsFromNominatim(body);
   }
+
+  AdministrativeAddress _detailsFromNominatim(Map<String, dynamic> body) {
+    final rawAddress = body['address'];
+    final addressMap = rawAddress is Map
+        ? Map<String, dynamic>.from(rawAddress)
+        : const <String, dynamic>{};
+
+    String? pick(List<String> keys) {
+      for (final key in keys) {
+        final value = addressMap[key]?.toString().trim();
+        if (value != null && value.isNotEmpty) return value;
+      }
+      return null;
+    }
+
+    return _dedupeAdministrative(
+      AdministrativeAddress(
+        address: body['display_name']?.toString() ?? '',
+        village: pick([
+          'village',
+          'quarter',
+          'neighbourhood',
+          'hamlet',
+          'suburb',
+        ]),
+        district: pick(['city_district', 'district']),
+        city:
+            pick(['city', 'town', 'municipality']) ?? pick(['county']),
+        province: pick(['state', 'province', 'region']),
+        postalCode: pick(['postcode']),
+      ),
+    );
+  }
+
+  AdministrativeAddress _detailsFromPlacemark(geocoding.Placemark placemark) {
+    final city =
+        _clean(placemark.locality) ?? _clean(placemark.subAdministrativeArea);
+    return _dedupeAdministrative(
+      AdministrativeAddress(
+        address: _formatPlacemark(placemark),
+        village: _clean(placemark.subLocality),
+        district: _clean(placemark.subAdministrativeArea),
+        city: city,
+        province: _clean(placemark.administrativeArea),
+        postalCode: _clean(placemark.postalCode),
+      ),
+    );
+  }
+
+  AdministrativeAddress _dedupeAdministrative(AdministrativeAddress value) {
+    final city = _clean(value.city);
+    final district = _clean(value.district);
+    final village = _clean(value.village);
+    final cityKey = _componentKey(city);
+    final districtKey = _componentKey(district);
+
+    final keptDistrict = districtKey.isNotEmpty && districtKey == cityKey
+        ? null
+        : district;
+    final districtKeyKept = _componentKey(keptDistrict);
+    final keptVillage =
+        _componentKey(village).isNotEmpty &&
+            (_componentKey(village) == cityKey ||
+                _componentKey(village) == districtKeyKept)
+        ? null
+        : village;
+
+    return AdministrativeAddress(
+      address: value.address,
+      village: keptVillage,
+      district: keptDistrict,
+      city: city,
+      province: _clean(value.province),
+      postalCode: _clean(value.postalCode),
+    );
+  }
+
+  String? _clean(String? value) {
+    final trimmed = value?.trim();
+    return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
+
+  String _componentKey(String? value) =>
+      (value ?? '').toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 
   Future<http.Response> _nominatimGet(Uri uri) {
     return _serializeNominatimRequest(() async {

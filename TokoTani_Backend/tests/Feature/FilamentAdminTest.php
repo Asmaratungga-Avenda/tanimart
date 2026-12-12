@@ -46,6 +46,8 @@ class FilamentAdminTest extends TestCase
         $this->actingAs($user)->get('/admin/couriers')->assertSuccessful();
         $this->actingAs($user)->get('/admin/payment-methods')->assertSuccessful();
         $this->actingAs($user)->get('/admin/users')->assertSuccessful();
+        $this->actingAs($user)->get('/admin/couriers/create')->assertSuccessful();
+        $this->actingAs($user)->get('/admin/products/create')->assertSuccessful();
     }
 
     public function test_order_view_page_renders_with_items_relation(): void

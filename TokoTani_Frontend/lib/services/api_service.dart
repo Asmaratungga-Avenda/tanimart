@@ -5,9 +5,11 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../core/config/api_config.dart';
+import '../models/administrative_address.dart';
 import '../models/cart_item.dart';
 import '../models/category.dart' as category_model;
 import '../models/courier.dart';
+import '../models/destination_resolution.dart';
 import '../models/order.dart';
 import '../models/payment_method.dart';
 import '../models/product.dart';
@@ -679,6 +681,21 @@ class ApiService {
     } catch (e) {
       throw _handleNetworkError(e);
     }
+  }
+
+  static Future<DestinationResolution> resolveShippingDestination(
+    AdministrativeAddress address, {
+    Duration? timeout,
+  }) async {
+    final response = await _send(
+      'POST',
+      '/shipping/resolve-destination',
+      address.toApiJson(),
+      null,
+      timeout ?? ApiConfig.timeout,
+    );
+    final data = _requireMap(_extractData(response), 'tujuan pengiriman');
+    return DestinationResolution.fromJson(data);
   }
 
   static Future<ShippingQuoteResult> getShippingQuotes({

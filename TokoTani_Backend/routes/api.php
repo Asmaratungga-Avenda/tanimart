@@ -33,6 +33,7 @@ Route::get('/produk/{id}', [ProductController::class, 'show']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/shipping/status', [ShippingController::class, 'status']);
     Route::get('/shipping/destinations', [ShippingController::class, 'destinations'])->middleware('throttle:30,1');
+    Route::post('/shipping/resolve-destination', [ShippingController::class, 'resolveDestination'])->middleware('throttle:30,1');
     Route::post('/shipping/cost', [ShippingController::class, 'cost'])->middleware('throttle:30,1');
 
     Route::get('/keranjang', [CartController::class, 'index']);

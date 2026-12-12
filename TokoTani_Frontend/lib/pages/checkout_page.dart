@@ -9,6 +9,7 @@ import '../core/utils/order_status.dart';
 import '../core/utils/ui.dart';
 import '../models/courier.dart';
 import '../models/delivery_location.dart';
+import '../models/location_selection.dart';
 import '../models/shipping_destination.dart';
 import '../models/shipping_quote.dart';
 import '../providers/auth_provider.dart';
@@ -61,6 +62,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
   final _name = TextEditingController();
   final _address = TextEditingController();
   final _destinationSearch = TextEditingController();
+  String? _destinationMatchNote;
 
   @override
   void initState() {
@@ -108,18 +110,39 @@ class _CheckoutViewState extends State<_CheckoutView> {
 
   Future<void> _selectDeliveryLocation() async {
     final checkout = context.read<CheckoutProvider>();
-    final location = await Navigator.of(context).push<DeliveryLocation>(
-      MaterialPageRoute<DeliveryLocation>(
+    final shipping = context.read<ShippingProvider>();
+    final selection = await Navigator.of(context).push<LocationSelection>(
+      MaterialPageRoute<LocationSelection>(
         builder: (_) => LocationPickerPage(
           initialLocation: checkout.deliveryLocation,
           initialAddress: _address.text.trim(),
         ),
       ),
     );
-    if (!mounted || location == null || !location.isValid) return;
+    if (!mounted || selection == null || !selection.location.isValid) return;
 
-    checkout.setDeliveryLocation(location);
-    _address.text = location.address;
+    checkout.setDeliveryLocation(selection.location);
+    _address.text = selection.location.address;
+
+    final destination = selection.destination;
+    if (destination != null) {
+      shipping.selectDestination(destination);
+      checkout.clearShippingErrors();
+      _destinationSearch.text = destination.label;
+      setState(() {
+        _destinationMatchNote =
+            'Tujuan dipilih otomatis dari lokasi peta: ${destination.label}';
+      });
+      unawaited(_refreshQuotes());
+    } else {
+      shipping.clearDestination();
+      _destinationSearch.text = '';
+      setState(() {
+        _destinationMatchNote =
+            selection.matchMessage ??
+            'Tujuan belum cocok otomatis. Cari tujuan secara manual.';
+      });
+    }
   }
 
   Future<void> _pickDate() async {
@@ -161,6 +184,9 @@ class _CheckoutViewState extends State<_CheckoutView> {
     shipping.selectDestination(destination);
     checkout.clearShippingErrors();
     _destinationSearch.text = destination.label;
+    if (_destinationMatchNote != null) {
+      setState(() => _destinationMatchNote = null);
+    }
     unawaited(_refreshQuotes());
   }
 

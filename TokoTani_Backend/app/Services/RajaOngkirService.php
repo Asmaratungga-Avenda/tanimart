@@ -6,15 +6,40 @@ use App\Exceptions\RajaOngkirException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class RajaOngkirService
 {
     public function isConfigured(): bool
     {
-        return (bool) config('services.rajaongkir.enabled')
-            && filled(config('services.rajaongkir.key'))
-            && filled(config('services.rajaongkir.origin_id'));
+        if (! config('services.rajaongkir.enabled')) {
+            return false;
+        }
+
+        $key = trim((string) config('services.rajaongkir.key'));
+        if ($key === '' || $this->isPlaceholderKey($key)) {
+            return false;
+        }
+
+        $originId = trim((string) config('services.rajaongkir.origin_id'));
+        if ($originId === '' || ! ctype_digit($originId) || (int) $originId <= 0) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function isPlaceholderKey(string $key): bool
+    {
+        $normalized = Str::lower($key);
+
+        if (in_array($normalized, ['isi-kunci-rajaongkir', 'your-api-key', 'changeme'], true)) {
+            return true;
+        }
+
+        return str_starts_with($normalized, 'isi-')
+            || str_contains($normalized, 'placeholder');
     }
 
     /**
@@ -40,7 +65,13 @@ class RajaOngkirService
                 throw new RajaOngkirException('Tidak dapat terhubung ke layanan RajaOngkir.', 502);
             }
 
-            $this->ensureSuccessful($response->status(), $response->json(), 'Pencarian tujuan pengiriman gagal.');
+            $status = $response->status();
+            $message = (string) ($response->json('meta.message') ?? $response->json('message') ?? '');
+            if ($status === 404 && stripos($message, 'not found') !== false) {
+                return [];
+            }
+
+            $this->ensureSuccessful($status, $response->json(), 'Pencarian tujuan pengiriman gagal.');
 
             return collect($response->json('data', []))
                 ->map(fn (array $destination) => [
@@ -129,11 +160,29 @@ class RajaOngkirService
             return;
         }
 
-        $message = $body['meta']['message']
+        $upstreamMessage = $body['meta']['message']
             ?? $body['message']
-            ?? $fallbackMessage;
+            ?? null;
 
-        throw new RajaOngkirException($message, $status === 422 ? 422 : 502);
+        // Detail teknis hanya untuk log server; jangan pernah menyertakan API key.
+        Log::warning('RajaOngkir request failed', [
+            'status' => $status,
+            'upstream_message' => $upstreamMessage,
+        ]);
+
+        [$message, $httpStatus] = match (true) {
+            $status === 401, $status === 403 => [
+                'Kredensial layanan pengiriman tidak valid. Hubungi administrator.',
+                502,
+            ],
+            $status === 422 => ['Permintaan pengiriman tidak valid.', 422],
+            $status === 404 => ['Data pengiriman tidak ditemukan.', 404],
+            $status === 429 => ['Layanan pengiriman sedang sibuk. Coba lagi nanti.', 429],
+            $status >= 500 => ['Layanan pengiriman sedang gangguan. Coba lagi nanti.', 502],
+            default => [$fallbackMessage, 502],
+        };
+
+        throw new RajaOngkirException($message, $httpStatus);
     }
 
     private function baseUrl(): string

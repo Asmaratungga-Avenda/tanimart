@@ -44,6 +44,11 @@ class ProductsTable
                     ->sortable(),
                 TextColumn::make('satuan_jual')
                     ->label('Satuan'),
+                TextColumn::make('berat_gram')
+                    ->label('Berat (g)')
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(),
                 IconColumn::make('tersedia')
                     ->label('Tersedia')
                     ->boolean()

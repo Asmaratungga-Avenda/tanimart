@@ -26,22 +26,44 @@ class ShippingService
 
     /**
      * Menghitung berat dari item pesanan di server. Berat klien tidak dipakai.
+     * Produk tanpa berat valid akan ditolak agar tidak menghasilkan ongkir palsu.
      *
      * @param  array<int, array{product_id: int|string, quantity: int|string}>  $items
      */
     public function weightForItems(array $items): int
     {
         $productIds = collect($items)->pluck('product_id')->map(fn ($id) => (int) $id)->unique()->values();
-        $productWeights = Product::whereIn('id', $productIds)->pluck('berat_gram', 'id');
-        $defaultWeight = max(1, (int) config('shipping.default_weight_gram', 1000));
+        $products = Product::whereIn('id', $productIds)->get(['id', 'nama', 'berat_gram'])->keyBy('id');
+
         $totalWeight = 0;
+        $missing = [];
 
         foreach ($items as $item) {
             $productId = (int) ($item['product_id'] ?? 0);
             $quantity = max(1, (int) ($item['quantity'] ?? 1));
-            $weight = (int) ($productWeights[$productId] ?? 0);
+            $product = $products->get($productId);
 
-            $totalWeight += ($weight > 0 ? $weight : $defaultWeight) * $quantity;
+            if ($product === null) {
+                continue;
+            }
+
+            $weight = (int) ($product->berat_gram ?? 0);
+            if ($weight <= 0) {
+                $missing[] = $product->nama !== '' ? $product->nama : "Produk #{$productId}";
+
+                continue;
+            }
+
+            $totalWeight += $weight * $quantity;
+        }
+
+        if ($missing !== []) {
+            $names = implode(', ', array_values(array_unique($missing)));
+
+            throw new RajaOngkirException(
+                "Berat produk belum diisi untuk: {$names}. Lengkapi berat produk sebelum menghitung ongkir.",
+                422
+            );
         }
 
         return max(1, $totalWeight);
@@ -109,6 +131,300 @@ class ShippingService
         }
 
         return null;
+    }
+
+    /**
+     * Cocokkan alamat administratif hasil reverse geocoding dengan destination
+     * RajaOngkir. Hasil pencarian pertama tidak langsung dipakai; kandidat harus
+     * lolos validasi kota/kabupaten dan provinsi lebih dulu.
+     *
+     * @param  array<string, mixed>  $address
+     * @return array<string, mixed>
+     */
+    public function resolveDestination(array $address): array
+    {
+        $village = trim((string) ($address['village'] ?? ''));
+        $district = trim((string) ($address['district'] ?? ''));
+        $city = trim((string) ($address['city'] ?? ''));
+        $province = trim((string) ($address['province'] ?? ''));
+        $postalCode = trim((string) ($address['postal_code'] ?? ''));
+        $addressLine = trim((string) ($address['address'] ?? ''));
+
+        $terms = collect([$village, $district, $city])
+            ->map(fn ($value) => trim((string) $value))
+            ->filter(fn ($value) => $value !== '')
+            ->unique()
+            ->values();
+
+        if ($terms->isEmpty() || $city === '') {
+            return $this->destinationResult(
+                false,
+                'incomplete_address',
+                null,
+                [],
+                null,
+                'Komponen alamat administratif tidak lengkap untuk mencocokkan tujuan.'
+            );
+        }
+
+        $usedTerm = null;
+        $candidates = [];
+        foreach ($terms as $term) {
+            $candidates = $this->rajaOngkir->searchDestinations($term, 20, 0);
+            if ($candidates !== []) {
+                $usedTerm = $term;
+                break;
+            }
+        }
+
+        if ($candidates === []) {
+            return $this->destinationResult(
+                false,
+                'not_found',
+                null,
+                [],
+                $usedTerm,
+                'Tujuan pengiriman tidak ditemukan untuk alamat ini. Pilih tujuan secara manual.'
+            );
+        }
+
+        $haystack = $this->normalizeRegion(implode(' ', array_filter([
+            $addressLine,
+            $village,
+            $district,
+            $city,
+            $province,
+            $postalCode,
+        ], fn ($value) => trim((string) $value) !== '')));
+
+        $scored = [];
+        $seen = [];
+        foreach ($candidates as $candidate) {
+            $id = (int) ($candidate['id'] ?? 0);
+            if ($id <= 0 || isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+
+            if (! $this->cityMatches($city, (string) ($candidate['city_name'] ?? ''))) {
+                continue;
+            }
+            if ($province !== '' && ! $this->provinceMatches($province, (string) ($candidate['province_name'] ?? ''))) {
+                continue;
+            }
+
+            $scored[] = [
+                'destination' => $candidate,
+                'score' => $this->destinationScore($candidate, $haystack, $postalCode),
+            ];
+        }
+
+        if ($scored === []) {
+            return $this->destinationResult(
+                false,
+                'invalid_region',
+                null,
+                $this->destinationSuggestions($candidates),
+                $usedTerm,
+                'Hasil pencarian tidak cocok dengan kota/kabupaten atau provinsi alamat. Pilih tujuan secara manual.'
+            );
+        }
+
+        usort($scored, fn (array $left, array $right) => $right['score'] <=> $left['score']);
+        $topScore = $scored[0]['score'];
+        $top = array_values(array_filter(
+            $scored,
+            fn (array $item) => $item['score'] === $topScore
+        ));
+
+        if (count($top) > 1) {
+            return $this->destinationResult(
+                false,
+                'ambiguous',
+                null,
+                $this->destinationSuggestions(array_column($top, 'destination')),
+                $usedTerm,
+                'Alamat cocok dengan beberapa tujuan pengiriman. Pilih tujuan secara manual.'
+            );
+        }
+
+        return [
+            'matched' => true,
+            'reason' => null,
+            'query' => $usedTerm,
+            'destination' => $top[0]['destination'],
+            'suggestions' => $this->destinationSuggestions(array_column($scored, 'destination')),
+            'message' => 'Tujuan pengiriman cocok otomatis.',
+        ];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $suggestions
+     * @return array<string, mixed>
+     */
+    private function destinationResult(
+        bool $matched,
+        string $reason,
+        ?array $destination,
+        array $suggestions,
+        ?string $query,
+        string $message
+    ): array {
+        return [
+            'matched' => $matched,
+            'reason' => $reason,
+            'query' => $query,
+            'destination' => $destination,
+            'suggestions' => $suggestions,
+            'message' => $message,
+        ];
+    }
+
+    private function destinationScore(array $candidate, string $haystack, string $postalCode): int
+    {
+        $score = 0;
+
+        $subdistrict = $this->regionBase($this->normalizeRegion((string) ($candidate['subdistrict_name'] ?? '')));
+        if ($subdistrict !== '' && str_contains($haystack, $subdistrict)) {
+            $score += 5;
+        }
+
+        $district = $this->regionBase($this->normalizeRegion((string) ($candidate['district_name'] ?? '')));
+        if ($district !== '' && str_contains($haystack, $district)) {
+            $score += 3;
+        }
+
+        $city = $this->regionBase($this->normalizeRegion((string) ($candidate['city_name'] ?? '')));
+        if ($city !== '' && str_contains($haystack, $city)) {
+            $score += 4;
+        }
+
+        $province = $this->normalizeProvince((string) ($candidate['province_name'] ?? ''));
+        if ($province !== '' && str_contains($haystack, $province)) {
+            $score += 2;
+        }
+
+        $candidatePostal = trim((string) ($candidate['zip_code'] ?? ''));
+        if ($postalCode !== '' && $candidatePostal !== '' && $candidatePostal === $postalCode) {
+            $score += 2;
+        }
+
+        return $score;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $candidates
+     * @return array<int, array<string, mixed>>
+     */
+    private function destinationSuggestions(array $candidates): array
+    {
+        return collect($candidates)
+            ->filter(fn ($candidate) => is_array($candidate) && (int) ($candidate['id'] ?? 0) > 0)
+            ->take(5)
+            ->values()
+            ->all();
+    }
+
+    private function cityMatches(string $expected, string $actual): bool
+    {
+        $expected = $this->normalizeRegion($expected);
+        $actual = $this->normalizeRegion($actual);
+
+        if ($expected === '' || $actual === '') {
+            return false;
+        }
+
+        [$expectedType, $expectedBase] = $this->regionParts($expected);
+        [$actualType, $actualBase] = $this->regionParts($actual);
+
+        if ($expectedBase === '' || $actualBase === '' || $expectedBase !== $actualBase) {
+            return false;
+        }
+
+        return $expectedType === '' || $actualType === '' || $expectedType === $actualType;
+    }
+
+    private function provinceMatches(string $expected, string $actual): bool
+    {
+        $expected = $this->normalizeProvince($expected);
+        $actual = $this->normalizeProvince($actual);
+
+        return $expected !== '' && $actual !== '' && $expected === $actual;
+    }
+
+    private function normalizeRegion(?string $value): string
+    {
+        $normalized = Str::upper(trim((string) $value));
+        $normalized = preg_replace('/[^A-Z0-9]+/', ' ', $normalized) ?? '';
+        $normalized = trim(preg_replace('/\s+/', ' ', $normalized) ?? '');
+
+        if ($normalized === '') {
+            return '';
+        }
+
+        $aliases = [
+            'KAB' => 'KABUPATEN',
+            'KEC' => 'KECAMATAN',
+            'KEL' => 'KELURAHAN',
+            'DS' => 'DESA',
+            'ADM' => 'ADMINISTRASI',
+            'PROV' => '',
+        ];
+
+        $tokens = array_map(
+            fn (string $token) => $aliases[$token] ?? $token,
+            explode(' ', $normalized)
+        );
+
+        $normalized = trim(implode(' ', array_filter($tokens, fn (string $token) => $token !== '')));
+
+        return preg_replace('/\bKOTA ADM\b/', 'KOTA ADMINISTRASI', $normalized) ?? $normalized;
+    }
+
+    private function normalizeProvince(?string $value): string
+    {
+        $normalized = $this->normalizeRegion($value);
+
+        $normalized = preg_replace('/\bDAERAH KHUSUS IBUKOTA\b/', '', $normalized) ?? $normalized;
+        $normalized = preg_replace('/\bDAERAH ISTIMEWA\b/', '', $normalized) ?? $normalized;
+
+        $tokens = array_filter(
+            explode(' ', $normalized),
+            fn (string $token) => ! in_array($token, ['DKI', 'DI', 'PROVINSI'], true)
+        );
+
+        return trim(preg_replace('/\s+/', ' ', implode(' ', $tokens)) ?? '');
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    private function regionParts(string $normalized): array
+    {
+        $prefixes = [
+            'KOTA ADMINISTRASI' => 'KOTA',
+            'KABUPATEN' => 'KABUPATEN',
+            'KOTA' => 'KOTA',
+            'KECAMATAN' => 'KECAMATAN',
+            'KELURAHAN' => 'KELURAHAN',
+            'DESA' => 'DESA',
+        ];
+
+        foreach ($prefixes as $prefix => $type) {
+            if ($normalized === $prefix) {
+                return [$type, ''];
+            }
+            if (str_starts_with($normalized, $prefix.' ')) {
+                return [$type, trim(substr($normalized, strlen($prefix)))];
+            }
+        }
+
+        return ['', $normalized];
+    }
+
+    private function regionBase(string $normalized): string
+    {
+        return $this->regionParts($normalized)[1];
     }
 
     public function courierForCode(string $code): ?Courier

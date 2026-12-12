@@ -10,9 +10,14 @@ class Courier extends Model
 {
     use SoftDeletes;
 
+    public const TIPE_INTERNAL = 'internal';
+
+    public const TIPE_EXTERNAL = 'external';
+
     protected $fillable = [
         'nama',
         'kode',
+        'tipe',
         'wilayah',
         'tarif',
         'aktif',
@@ -24,6 +29,22 @@ class Courier extends Model
             'tarif' => 'integer',
             'aktif' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Courier $courier): void {
+            if (filled($courier->kode)) {
+                $courier->tipe = self::TIPE_EXTERNAL;
+            } elseif (blank($courier->tipe)) {
+                $courier->tipe = self::TIPE_INTERNAL;
+            }
+        });
+    }
+
+    public function isExternal(): bool
+    {
+        return $this->tipe === self::TIPE_EXTERNAL || filled($this->kode);
     }
 
     public function orders(): HasMany

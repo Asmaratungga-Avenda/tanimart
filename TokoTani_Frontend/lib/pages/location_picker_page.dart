@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import '../core/theme/app_palette.dart';
 import '../models/delivery_location.dart';
+import '../models/location_selection.dart';
 import '../providers/location_picker_provider.dart';
 import '../services/location_service.dart';
 
@@ -18,10 +19,14 @@ class LocationPickerPage extends StatelessWidget {
     super.key,
     this.initialLocation,
     this.initialAddress,
+    this.locationService,
+    this.matchDebounce = const Duration(milliseconds: 350),
   });
 
   final DeliveryLocation? initialLocation;
   final String? initialAddress;
+  final LocationService? locationService;
+  final Duration matchDebounce;
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +34,8 @@ class LocationPickerPage extends StatelessWidget {
       create: (_) => LocationPickerProvider(
         initialLocation: initialLocation,
         initialAddress: initialAddress,
+        locationService: locationService,
+        matchDebounce: matchDebounce,
       ),
       child: const _LocationPickerView(),
     );
@@ -128,7 +135,16 @@ class _LocationPickerViewState extends State<_LocationPickerView> {
 
   void _confirmLocation() {
     final location = _provider!.confirmLocation();
-    if (location != null) Navigator.of(context).pop(location);
+    if (location == null) return;
+    final resolution = _provider!.destinationResolution;
+    Navigator.of(context).pop(
+      LocationSelection(
+        location: location,
+        destination: _provider!.matchedDestination,
+        matchStatus: resolution?.status,
+        matchMessage: resolution?.message,
+      ),
+    );
   }
 
   @override
@@ -405,6 +421,13 @@ class _LocationPickerViewState extends State<_LocationPickerView> {
             '${location.accuracy == null ? '' : ' · ±${location.accuracy!.round()} m'}',
             style: text.bodySmall?.copyWith(color: palette.textSecondary),
           ),
+          const SizedBox(height: 6),
+          _destinationStatus(provider, palette, text),
+          const SizedBox(height: 4),
+          Text(
+            'Geser peta atau ketuk titik lain untuk memilih ulang lokasi.',
+            style: text.bodySmall?.copyWith(color: palette.textSecondary),
+          ),
           if (provider.locationError != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -413,6 +436,72 @@ class _LocationPickerViewState extends State<_LocationPickerView> {
                 style: text.bodySmall?.copyWith(color: palette.warning),
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _destinationStatus(
+    LocationPickerProvider provider,
+    AppPalette palette,
+    TextTheme text,
+  ) {
+    if (provider.isMatchingDestination) {
+      return Row(
+        children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Mencocokkan tujuan pengiriman...',
+              style: text.bodySmall?.copyWith(color: palette.textSecondary),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final resolution = provider.destinationResolution;
+    if (resolution == null) return const SizedBox.shrink();
+
+    final matched = resolution.isMatched;
+    final destination = resolution.destination;
+    final message = matched && destination != null
+        ? 'Tujuan otomatis: ${destination.label}'
+        : resolution.message.isEmpty
+        ? 'Tujuan pengiriman belum cocok otomatis. Pilih tujuan secara manual di checkout.'
+        : resolution.message;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: matched ? palette.brandSoft : palette.neutralSoft,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            matched
+                ? Icons.check_circle_outline_rounded
+                : Icons.info_outline_rounded,
+            size: 18,
+            color: matched ? palette.brand : palette.warning,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: text.bodySmall?.copyWith(
+                color: matched ? palette.brandText : palette.textSecondary,
+              ),
+            ),
+          ),
         ],
       ),
     );

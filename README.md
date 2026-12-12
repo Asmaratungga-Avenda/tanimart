@@ -80,27 +80,62 @@ Registrasi pelanggan selalu memberikan peran `customer`; endpoint registrasi tid
 
 ### Integrasi Ongkir RajaOngkir (opsional)
 
-Integrasi ongkir otomatis bersifat opsional. Tanpa konfigurasi, checkout tetap memakai tarif statis pada `couriers.tarif`. Untuk mengaktifkannya, isi variabel berikut di `TokoTani_Backend/.env`:
+Integrasi ongkir otomatis bersifat opsional. Tanpa konfigurasi, checkout tetap memakai tarif statis pada `couriers.tarif` dan tidak mengklaim tarif tersebut sebagai hasil RajaOngkir. Layanan yang dipakai adalah **RajaOngkir API Shipping Cost (RajaOngkir V2 oleh Komerce)** dengan header autentikasi `key`; jangan mencampurnya dengan layanan Shipping Delivery yang memakai `x-api-key`.
 
-```dotenv
-RAJAONGKIR_ENABLED=true
-RAJAONGKIR_API_KEY=isi-kunci-rajaongkir
-RAJAONGKIR_BASE_URL=https://rajaongkir.komerce.id/api/v1
-RAJAONGKIR_ORIGIN_ID=isi-id-lokasi-asal
-RAJAONGKIR_TIMEOUT=15
-RAJAONGKIR_CACHE_TTL=600
-SHIPPING_DEFAULT_WEIGHT_GRAM=1000
-```
+#### Variabel lingkungan
 
-Setelah mengubah `.env`, jalankan `php artisan config:clear`. Kredensial hanya disimpan di backend; aplikasi Flutter memanggil endpoint Laravel, bukan RajaOngkir secara langsung.
+| Variabel | Fungsi | Format / nilai |
+|---|---|---|
+| `RAJAONGKIR_ENABLED` | Menyalakan integrasi | `true` / `false` (default `false`) |
+| `RAJAONGKIR_API_KEY` | Kunci API Shipping Cost dari dashboard Komerce | string; **hanya di `.env` backend** |
+| `RAJAONGKIR_BASE_URL` | Base URL API | `https://rajaongkir.komerce.id/api/v1` |
+| `RAJAONGKIR_ORIGIN_ID` | ID destinasi asal (subdistrict) gudang | integer hasil pencarian destinasi |
+| `RAJAONGKIR_TIMEOUT` | Batas waktu request (detik) | integer, default `15` |
+| `RAJAONGKIR_CACHE_TTL` | Masa simpan cache hasil RajaOngkir (detik) | integer, default `600` |
+| `SHIPPING_DEFAULT_WEIGHT_GRAM` | Tidak lagi dipakai sebagai fallback; produk wajib punya `berat_gram` | integer gram (warisan konfigurasi) |
 
-Agar quote tersedia, lakukan di panel admin:
+Variabel tersebut dibaca oleh `config/services.php` dan `config/shipping.php`. `.env.example` hanya berisi placeholder; `.env` masuk `.gitignore` dan tidak boleh di-commit. Jangan menampilkan nilai API key pada log, dokumentasi, tangkapan layar, atau laporan.
 
-- Isi kolom `kode` pada kurir dengan kode RajaOngkir yang sesuai, misalnya `jne`, `pos`, atau `tiki`. Kurir tanpa kode tetap memakai tarif statis.
-- Isi `berat_gram` pada produk. Produk tanpa berat memakai `SHIPPING_DEFAULT_WEIGHT_GRAM`.
-- Pastikan `RAJAONGKIR_ORIGIN_ID` valid dan akun RajaOngkir memiliki akses ke endpoint destinasi serta tarif.
+#### Lokasi gudang
 
-Status integrasi dapat diperiksa melalui `GET /api/shipping/status` setelah login. Respons `configured: false` berarti integrasi belum aktif atau kredensial belum lengkap. Jika integrasi aktif tetapi belum ada kurir dengan kode, checkout memakai tarif toko.
+TaniMart memakai **satu gudang utama**:
+
+- `Gg. 14 Jl. I.R. Rais No.459, Tanjungrejo, Kec. Sukun, Kota Malang, Jawa Timur 65147`
+
+Alamat ini menjadi sumber tunggal pada `config/shipping.php` (`shipping.origin`). ID destinasi asal **tidak** diduplikasi di sana; nilainya hanya di `RAJAONGKIR_ORIGIN_ID`. ID tersebut wajib diverifikasi cocok dengan alamat gudang sebelum integrasi diaktifkan. Jangan memakai ID mana pun (termasuk `46775`) tanpa verifikasi.
+
+#### Mengaktifkan integrasi
+
+1. Isi `RAJAONGKIR_API_KEY` dengan API key baru hasil rotasi dari dashboard Komerce (**Developer → Settings → Api Key → Shipping Cost**) langsung di `TokoTani_Backend/.env`. Jangan menaruhnya di `.env.example`, dokumentasi, atau aplikasi Flutter.
+2. Verifikasi `RAJAONGKIR_ORIGIN_ID`: cari gudang lewat `GET /api/shipping/destinations?search=Tanjungrejo` (atau nama kecamatan/kota), lalu pastikan ID hasilnya cocok dengan alamat di atas. Baru setelah itu isi ID tersebut.
+3. Lengkapi data pendukung: isi `couriers.kode` untuk kurir yang dipetakan (mis. `jne`, `pos`, `tiki`) dan `products.berat_gram`.
+4. Set `RAJAONGKIR_ENABLED=true`, lalu jalankan `php artisan config:clear`.
+
+#### Menguji status konfigurasi
+
+Setelah login, panggil `GET /api/shipping/status`. Respons `data.configured: true` berarti integrasi aktif dan konfigurasi valid: `enabled` bernilai true, API key bukan placeholder, dan origin ID berupa angka lebih dari 0. Endpoint ini juga menampilkan daftar kurir yang sudah dipetakan (kolom `kode` tidak null) beserta `tipe`-nya. Pengujian penuh baru sah setelah satu perhitungan ongkir berhasil memakai API RajaOngkir asli.
+
+#### Mengganti API key dengan aman
+
+1. Rotasi/revoke key lama di dashboard Komerce.
+2. Perbarui `RAJAONGKIR_API_KEY` hanya di `TokoTani_Backend/.env`.
+3. Jalankan `php artisan config:clear` (dan `php artisan config:cache` bila memakai cache konfigurasi).
+4. Pastikan `git status` tidak menampilkan `.env`, lalu cek `GET /api/shipping/status`.
+
+Jika key pernah tersimpan di riwayat Git, anggap bocor, rotasi key, dan bersihkan riwayat hanya dengan persetujuan pemilik repo.
+
+#### Status data saat ini
+
+- Kurir internal toko (`Kurir Toko Area Dekat`, `Kurir Toko Area Jauh`, `Kurir Toko Area Sedang`) tidak memiliki `kode` RajaOngkir dan memakai tarif statis (10.000, 20.000, 15.000). Kurir eksternal `jne`, `pos`, `tiki`, `sicepat`, dan `jnt` dapat diisi lewat `php artisan db:seed --class=ExternalCouriersSeeder`; tarifnya 0 di database dan selalu dihitung RajaOngkir.
+- Semua produk wajib memiliki `berat_gram` sebelum ongkir dihitung. Produk tanpa berat valid ditolak dengan HTTP `422`, bukan memakai berat default.
+
+Origin gudang `46776` (TANJUNGREJO, SUKUN, MALANG) sudah diverifikasi terhadap alamat gudang. Quote otomatis aktif selama konfigurasi valid dan minimal satu kurir eksternal aktif.
+
+#### Fallback tarif
+
+- Kurir internal (tanpa `kode`) memakai `couriers.tarif`; tarif tersebut bukan hasil RajaOngkir.
+- Kurir eksternal (punya `kode`) wajib menyertakan `shipping` yang valid. Tanpa quote, checkout ditolak `422` dan tarif 0 tidak pernah dianggap gratis.
+- Jika integrasi dikonfigurasi tetapi RajaOngkir gagal/timeout, API mengembalikan `502`; integrasi belum dikonfigurasi mengembalikan `503`. Ongkir tidak pernah otomatis menjadi gratis karena kegagalan API.
 
 ## Menjalankan Frontend
 
@@ -218,7 +253,7 @@ Respons kegagalan validasi menggunakan HTTP `422` dan dapat menyertakan properti
 - Koordinat lokasi disimpan sebagai lokasi pengiriman. Koordinat tidak dipakai untuk menghitung ongkir; perhitungan memakai tujuan RajaOngkir atau tarif kurir toko.
 - Aplikasi Flutter meminta pelanggan memilih lokasi sebelum checkout. API tetap menerima checkout tanpa koordinat agar klien lama tetap kompatibel.
 - `shipping` opsional. Jika dikirim, ketiga field wajib ada dan `courier_code` harus cocok dengan `kode` kurir pada `kurir_id`. Backend menghitung ulang quote dan memakai tarif dari hasil quote; `cost` atau `weight_gram` dari klien tidak dipercaya.
-- Jika `shipping` tidak dikirim, integrasi belum aktif, atau kurir tidak memiliki kode, backend memakai `couriers.tarif` seperti checkout lama.
+- Jika `shipping` tidak dikirim dan kurir internal (tanpa `kode`), backend memakai `couriers.tarif`. Untuk kurir eksternal (punya `kode`), `shipping` wajib; tanpa quote API mengembalikan `422` dan tidak memakai tarif 0.
 - Quote yang tidak tersedia menghasilkan HTTP `422`; integrasi yang belum dikonfigurasi menghasilkan HTTP `503`; kegagalan RajaOngkir atau batas waktu menghasilkan HTTP `502`.
 - Header idempotensi bersifat opsional: `X-Kunci-Idempoten`, `X-Idempotency-Key`, atau `Idempotency-Key`; key juga dapat dikirim sebagai `idempotency_key` di body. Ulangi key yang sama hanya untuk retry operasi checkout yang sama. Jika pesanan dengan key tersebut sudah ada untuk pelanggan yang sama, API mengembalikan pesanan itu tanpa membuat pesanan baru. Key yang dimiliki pelanggan lain menghasilkan `409`.
 - Backend menghitung subtotal, ongkir, dan total; nilai harga atau total dari klien tidak digunakan. Stok diperiksa dan dikurangi dalam transaksi.
@@ -254,7 +289,7 @@ Endpoint shipping memerlukan token pelanggan. `GET /shipping/destinations` mener
 }
 ```
 
-- `items` opsional; jika dihilangkan, backend memakai keranjang pelanggan. Berat dihitung dari `products.berat_gram` dikali jumlah, dengan fallback `SHIPPING_DEFAULT_WEIGHT_GRAM`.
+- `items` opsional; jika dihilangkan, backend memakai keranjang pelanggan. Berat dihitung dari `products.berat_gram` dikali jumlah. Produk tanpa berat valid ditolak `422`; tidak ada fallback berat default.
 - `couriers` opsional dan membatasi kode kurir yang dihitung. Kode yang tidak dipetakan pada tabel `couriers` diabaikan.
 - Respons memuat `weight_gram` dan daftar `services` dengan `courier_code`, `courier_name`, `service`, `description`, `cost`, dan `etd`.
 - Endpoint destinasi dan tarif dibatasi `throttle:30,1`. Hasil RajaOngkir di-cache selama `RAJAONGKIR_CACHE_TTL` detik.
@@ -272,7 +307,7 @@ Endpoint shipping memerlukan token pelanggan. `GET /shipping/destinations` mener
 - Keranjang tersimpan di server. Penambahan produk yang sama menggabungkan jumlah pada baris yang sama.
 - Subtotal dihitung server dari harga produk dan jumlah; nilai total kiriman klien tidak dipercaya.
 - Pesanan menyimpan snapshot nama dan harga produk di detail pesanan agar riwayat tidak berubah ketika katalog diperbarui.
-- Tarif kurir diambil dari data server. Kurir dengan kode RajaOngkir memakai quote otomatis saat integrasi aktif; kurir lain memakai tarif statis. Pilihan kurir contoh memiliki tarif 10.000, 20.000, dan 35.000.
+- Tarif kurir diambil dari data server. Kurir internal memakai `couriers.tarif` (10.000, 20.000, 15.000); kurir eksternal wajib memakai quote RajaOngkir saat integrasi aktif.
 - Checkout menggunakan transaksi database dan penguncian data produk/keranjang untuk memvalidasi ulang stok dan mencegah overselling.
 - Kunci idempoten checkout opsional. Alias header yang didukung: `X-Kunci-Idempoten`, `X-Idempotency-Key`, dan `Idempotency-Key`; key juga bisa dikirim melalui body `idempotency_key`. Untuk retry, gunakan key yang sama hanya untuk operasi yang sama; key yang sudah terdaftar pada pelanggan yang sama mengembalikan pesanan terdahulu.
 - Isi `items` dapat dikirim pada request checkout; jika tidak dikirim, backend memakai keranjang pelanggan.
@@ -306,7 +341,7 @@ Tabel transaksi utama:
 | Pesanan | `orders` |
 | Detail pesanan | `order_items` |
 
-`keranjang` memiliki batas unik pada pasangan pelanggan dan produk. `order_items` menyimpan `nama_produk`, `harga_satuan`, serta `subtotal` sebagai snapshot transaksi. `orders` menyimpan ringkasan biaya, status, jadwal pengantaran, dan kunci idempoten unik. `couriers.kode` memetakan kurir ke kode RajaOngkir, sedangkan `products.berat_gram` menyimpan berat per produk untuk perhitungan ongkir.
+`keranjang` memiliki batas unik pada pasangan pelanggan dan produk. `order_items` menyimpan `nama_produk`, `harga_satuan`, serta `subtotal` sebagai snapshot transaksi. `orders` menyimpan ringkasan biaya, status, jadwal pengantaran, dan kunci idempoten unik. `couriers.tipe` menandai kurir `internal` atau `external`, `couriers.kode` memetakan kurir ke kode RajaOngkir (unik), sedangkan `products.berat_gram` menyimpan berat per produk untuk perhitungan ongkir.
 
 Berkas gambar demo backend disimpan dan dilacak Git di `TokoTani_Backend/storage/app/public/`; seeder menghubungkan gambar kategori, dua foto produk contoh, dan banner ke berkas tersebut. Route Laravel `/storage/{path}` menyajikan berkas secara langsung, sehingga tidak perlu membuat symlink `public/storage`. Aset logo, banner, font, dan ikon Flutter juga disimpan di `TokoTani_Frontend/assets/` serta direktori platform. Jangan menghapus atau mengganti nama berkas yang dirujuk seeder atau `pubspec.yaml`.
 
