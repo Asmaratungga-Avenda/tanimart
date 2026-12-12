@@ -261,4 +261,127 @@ void main() {
       expect(provider.isLoadingQuotes, isFalse);
     },
   );
+
+  test('pencarian beberapa lokasi mengembalikan id yang berbeda', () async {
+    ApiService.httpClient = MockClient((request) async {
+      final query = request.url.queryParameters['search'];
+      final data = switch (query) {
+        'Tanjungrejo' => [
+          {'id': 46776, 'label': 'Tanjungrejo, Sukun, Kota Malang'},
+        ],
+        'Bandung' => [
+          {'id': 22, 'label': 'Coblong, Kota Bandung'},
+        ],
+        'Surabaya' => [
+          {'id': 444, 'label': 'Gubeng, Kota Surabaya'},
+        ],
+        _ => const <Map<String, dynamic>>[],
+      };
+      return _json({'status': 'sukses', 'data': data});
+    });
+
+    final provider = ShippingProvider(searchDebounce: Duration.zero);
+    const expectedIds = {
+      'Tanjungrejo': 46776,
+      'Bandung': 22,
+      'Surabaya': 444,
+    };
+
+    for (final entry in expectedIds.entries) {
+      provider.searchDestinations(entry.key);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(provider.destinations.single.id, entry.value);
+      expect(provider.destinations.single.label, contains(entry.key));
+    }
+  });
+
+  test('respons pencarian lokasi lama tidak menimpa lokasi terbaru', () async {
+    final oldRequestStarted = Completer<void>();
+    final oldResponse = Completer<http.Response>();
+    var searchCalls = 0;
+
+    ApiService.httpClient = MockClient((request) async {
+      if (request.url.path.endsWith('/shipping/destinations')) {
+        searchCalls++;
+        if (searchCalls == 1) {
+          oldRequestStarted.complete();
+          return oldResponse.future;
+        }
+        return _json({
+          'status': 'sukses',
+          'data': [
+            {'id': 444, 'label': 'Gubeng, Kota Surabaya'},
+          ],
+        });
+      }
+      return _json({'status': 'gagal', 'message': 'Tidak ditemukan'}, 404);
+    });
+
+    final provider = ShippingProvider(searchDebounce: Duration.zero);
+    provider.searchDestinations('Bandung');
+    await oldRequestStarted.future;
+    provider.searchDestinations('Surabaya');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(provider.destinations.single.id, 444);
+
+    oldResponse.complete(
+      _json({
+        'status': 'sukses',
+        'data': [
+          {'id': 22, 'label': 'Coblong, Kota Bandung'},
+        ],
+      }),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(provider.destinations.single.id, 444);
+    expect(provider.destinations.single.label, contains('Surabaya'));
+  });
+
+  test('tujuan berbeda mengirim destination_id yang sesuai', () async {
+    final postedDestinationIds = <int>[];
+    ApiService.httpClient = MockClient((request) async {
+      if (request.method == 'POST' &&
+          request.url.path.endsWith('/shipping/cost')) {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final destinationId = body['destination_id'] as int;
+        postedDestinationIds.add(destinationId);
+        return _json({
+          'status': 'sukses',
+          'data': {
+            'destination_id': destinationId,
+            'weight_gram': 1000,
+            'services': [
+              {
+                'courier_code': 'jne',
+                'courier_name': 'JNE',
+                'service': 'REG',
+                'cost': destinationId == 46776 ? 8000 : 15000,
+              },
+            ],
+          },
+        });
+      }
+      return _json({'status': 'gagal', 'message': 'Tidak ditemukan'}, 404);
+    });
+
+    final provider = ShippingProvider();
+    const destinations = [
+      ShippingDestination(
+        id: 46776,
+        label: 'Tanjungrejo, Sukun, Kota Malang',
+      ),
+      ShippingDestination(id: 22, label: 'Coblong, Kota Bandung'),
+      ShippingDestination(id: 444, label: 'Gubeng, Kota Surabaya'),
+    ];
+
+    for (final destination in destinations) {
+      provider.selectDestination(destination);
+      await provider.loadQuotes(items: const [], couriers: const ['jne']);
+      expect(provider.destination?.id, destination.id);
+    }
+
+    expect(postedDestinationIds, [46776, 22, 444]);
+  });
 }

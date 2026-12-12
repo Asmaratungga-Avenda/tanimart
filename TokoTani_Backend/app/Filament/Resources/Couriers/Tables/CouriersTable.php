@@ -27,6 +27,12 @@ class CouriersTable
                     ->badge()
                     ->placeholder('Tarif toko')
                     ->searchable(),
+                TextColumn::make('tipe')
+                    ->label('Jenis')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => $state === \App\Models\Courier::TIPE_EXTERNAL ? 'Eksternal' : 'Internal')
+                    ->color(fn (?string $state): string => $state === \App\Models\Courier::TIPE_EXTERNAL ? 'info' : 'gray')
+                    ->sortable(),
                 TextColumn::make('tarif')
                     ->label('Tarif')
                     ->money('IDR', locale: 'id')

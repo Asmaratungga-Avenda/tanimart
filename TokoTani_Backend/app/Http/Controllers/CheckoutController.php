@@ -542,7 +542,23 @@ class CheckoutController extends Controller
                 if (! $kurir) {
                     abort($this->jsonResponse('gagal', 422, 'Kurir tidak tersedia atau tidak aktif'));
                 }
-                $ongkir = $shippingQuote['cost'] ?? $kurir->tarif;
+
+                if ($kurir->isExternal()) {
+                    // Kurir eksternal wajib memakai quote RajaOngkir yang sudah divalidasi.
+                    if ($shippingQuote === null) {
+                        abort($this->jsonResponse(
+                            'gagal',
+                            422,
+                            'Kurir ini menggunakan tarif RajaOngkir. Pilih layanan pengiriman terlebih dahulu.',
+                            null,
+                            ['shipping' => ['Layanan pengiriman wajib dipilih untuk kurir ini.']]
+                        ));
+                    }
+
+                    $ongkir = (int) $shippingQuote['cost'];
+                } else {
+                    $ongkir = (int) $kurir->tarif;
+                }
 
                 $order = Order::create([
                     'customer_id' => $customerId,

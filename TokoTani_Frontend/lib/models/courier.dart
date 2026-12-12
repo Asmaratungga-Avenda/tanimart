@@ -2,6 +2,7 @@ class Courier {
   final int id;
   final String nama;
   final String? kode;
+  final String? tipe;
   final int tarif;
   final bool aktif;
 
@@ -9,14 +10,18 @@ class Courier {
     required this.id,
     required this.nama,
     this.kode,
+    this.tipe,
     required this.tarif,
     this.aktif = true,
   });
 
   bool get hasRajaOngkirCode => (kode ?? '').trim().isNotEmpty;
 
+  bool get isExternal => tipe == 'external' || hasRajaOngkirCode;
+
   /// Memeriksa apakah kurir bebas biaya / gratis ongkir.
-  bool get isGratisOngkir => tarif == 0;
+  /// Kurir eksternal (tarif 0) tidak dianggap gratis karena ongkir dihitung RajaOngkir.
+  bool get isGratisOngkir => !isExternal && tarif == 0;
 
   factory Courier.fromJson(Map<String, dynamic> json) {
     final rawAktif = json['aktif'];
@@ -27,14 +32,19 @@ class Courier {
         '$rawAktif'.toLowerCase() == 'true';
 
     final nama = '${json['nama'] ?? ''}'.trim();
-    final tarif = (int.tryParse('${json['tarif'] ?? 0}') ?? 0).clamp(0, 2147483647);
+    final tarif = (int.tryParse('${json['tarif'] ?? 0}') ?? 0).clamp(
+      0,
+      2147483647,
+    );
 
     final kode = '${json['kode'] ?? ''}'.trim();
+    final tipe = '${json['tipe'] ?? ''}'.trim();
 
     return Courier(
       id: int.tryParse('${json['id']}') ?? 0,
       nama: nama,
       kode: kode.isEmpty ? null : kode.toLowerCase(),
+      tipe: tipe.isEmpty ? null : tipe.toLowerCase(),
       tarif: tarif,
       aktif: isAktif,
     );
@@ -44,6 +54,7 @@ class Courier {
     'id': id,
     'nama': nama,
     'kode': kode,
+    'tipe': tipe,
     'tarif': tarif,
     'aktif': aktif ? 1 : 0,
   };

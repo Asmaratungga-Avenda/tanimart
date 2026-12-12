@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\RajaOngkirException;
+use App\Http\Requests\DestinationResolveRequest;
 use App\Http\Requests\DestinationSearchRequest;
 use App\Http\Requests\ShippingCostRequest;
 use App\Models\Courier;
@@ -36,7 +37,7 @@ class ShippingController extends Controller
             ->where('aktif', true)
             ->whereNotNull('kode')
             ->orderBy('nama')
-            ->get(['id', 'nama', 'kode', 'tarif', 'aktif']);
+            ->get(['id', 'nama', 'kode', 'tipe', 'tarif', 'aktif']);
 
         return $this->jsonResponse(
             'sukses',
@@ -68,6 +69,24 @@ class ShippingController extends Controller
             200,
             'Tujuan pengiriman berhasil diambil',
             $destinations
+        );
+    }
+
+    public function resolveDestination(DestinationResolveRequest $request)
+    {
+        $validated = $request->validated();
+
+        try {
+            $result = $this->shipping->resolveDestination($validated);
+        } catch (RajaOngkirException $e) {
+            return $this->jsonResponse('gagal', $e->httpStatus, $e->getMessage());
+        }
+
+        return $this->jsonResponse(
+            'sukses',
+            200,
+            $result['message'],
+            $result
         );
     }
 
