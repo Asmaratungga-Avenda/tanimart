@@ -7,8 +7,8 @@ import '../core/utils/formatters.dart';
 import '../models/product.dart';
 import '../providers/cart_provider.dart';
 import '../providers/navigation_provider.dart';
+import '../providers/product_detail_provider.dart';
 import '../providers/product_provider.dart';
-import '../services/api_service.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/inline_banner.dart';
@@ -18,7 +18,7 @@ import '../widgets/state_views.dart';
 import 'checkout_page.dart';
 
 /// Detail produk. Data awal dipakai langsung, lalu disegarkan dari API agar stok akurat.
-class ProductDetailPage extends StatefulWidget {
+class ProductDetailPage extends StatelessWidget {
   const ProductDetailPage({
     super.key,
     required this.productId,
@@ -29,80 +29,40 @@ class ProductDetailPage extends StatefulWidget {
   final Product? initialProduct;
 
   @override
-  State<ProductDetailPage> createState() => _ProductDetailPageState();
+  Widget build(BuildContext context) {
+    final catalog = context.read<ProductProvider>();
+    return ChangeNotifierProvider(
+      create: (_) =>
+          ProductDetailProvider(productId, catalog, initialProduct)..load(),
+      child: const _ProductDetailView(),
+    );
+  }
 }
 
-class _ProductDetailPageState extends State<ProductDetailPage> {
-  Product? _product;
-  String? _error;
-  String? _refreshWarning;
-  bool _loading = false;
-  bool _buying = false;
-  int _quantity = 1;
+class _ProductDetailView extends StatelessWidget {
+  const _ProductDetailView();
 
-  @override
-  void initState() {
-    super.initState();
-    _product = widget.initialProduct;
-    _fetch();
-  }
-
-  Future<void> _fetch() async {
-    final hadData = _product != null;
-    setState(() {
-      _loading = !hadData;
-      _error = null;
-      _refreshWarning = null;
-    });
-    try {
-      final fresh = await ApiService.getProduct(widget.productId);
-      if (!mounted) return;
-      context.read<ProductProvider>().applyFresh(fresh);
-      setState(() {
-        _product = fresh;
-        _quantity = fresh.stok > 0 ? _quantity.clamp(1, fresh.stok) : 1;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        if (hadData) {
-          _refreshWarning = 'Stok terbaru belum dapat dimuat: ${e.message}';
-        } else {
-          _error = e.message;
-        }
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        const message = 'Produk belum dapat dimuat. Silakan coba lagi.';
-        if (hadData) {
-          _refreshWarning = message;
-        } else {
-          _error = message;
-        }
-      });
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  void _openCart() {
+  void _openCart(BuildContext context) {
     context.read<NavigationProvider>().select(AppTab.cart);
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
-  Future<void> _buyNow(Product product) async {
-    if (_buying) return;
-    setState(() => _buying = true);
+  Future<void> _buyNow(
+    BuildContext context,
+    ProductDetailProvider detail,
+    Product product,
+  ) async {
+    if (detail.isBuying) return;
+    detail.setBuying(true);
     final navigator = Navigator.of(context);
     final ok = await addProductToCart(
       context,
       product,
-      quantity: _quantity,
+      quantity: detail.quantity,
       announce: false,
     );
-    if (!mounted) return;
-    setState(() => _buying = false);
+    if (!context.mounted) return;
+    detail.setBuying(false);
     if (ok) {
       await navigator.push(
         MaterialPageRoute<void>(builder: (_) => const CheckoutPage()),
@@ -112,17 +72,18 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final product = _product;
+    final detail = context.watch<ProductDetailProvider>();
+    final product = detail.product;
     final cart = context.watch<CartProvider>();
 
     if (product == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Detail Produk')),
-        body: _loading
+        body: detail.isLoading
             ? const LoadingView()
             : ErrorView(
-                message: _error ?? 'Produk tidak ditemukan.',
-                onRetry: _fetch,
+                message: detail.error ?? 'Produk tidak ditemukan.',
+                onRetry: detail.load,
               ),
       );
     }
@@ -131,14 +92,14 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     final text = Theme.of(context).textTheme;
     final available = product.isAvailable;
     final adding = cart.isAdding(product.id);
-    final total = product.harga * _quantity;
+    final total = product.harga * detail.quantity;
 
     return Scaffold(
       body: Column(
         children: [
           Expanded(
             child: RefreshIndicator(
-              onRefresh: _fetch,
+              onRefresh: detail.load,
               edgeOffset: 80,
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -171,7 +132,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                   icon: Icons.shopping_bag_outlined,
                                   tooltip: 'Buka keranjang',
                                   badge: cart.badgeCount,
-                                  onTap: _openCart,
+                                  onTap: () => _openCart(context),
                                 ),
                               ],
                             ),
@@ -194,12 +155,12 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (_refreshWarning != null) ...[
+                            if (detail.refreshWarning != null) ...[
                               InlineBanner(
-                                message: _refreshWarning!,
+                                message: detail.refreshWarning!,
                                 icon: Icons.info_outline_rounded,
                                 actionLabel: 'Muat ulang',
-                                onAction: _fetch,
+                                onAction: detail.load,
                               ),
                               const SizedBox(height: 12),
                             ],
@@ -248,7 +209,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                 ],
                               ),
                             ),
-                            if ((product.deskripsi ?? '').trim().isNotEmpty) ...[
+                            if ((product.deskripsi ?? '')
+                                .trim()
+                                .isNotEmpty) ...[
                               const SizedBox(height: 18),
                               Text('Deskripsi Produk', style: text.titleMedium),
                               const SizedBox(height: 6),
@@ -276,11 +239,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 Row(
                   children: [
                     QuantitySelector(
-                      value: _quantity,
+                      value: detail.quantity,
                       max: available ? product.stok : 1,
-                      onChanged: available
-                          ? (v) => setState(() => _quantity = v)
-                          : (_) {},
+                      onChanged: available ? detail.setQuantity : (_) {},
                     ),
                     const SizedBox(width: 10),
                     Text(
@@ -299,11 +260,11 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   label: available ? 'Tambah ke Keranjang' : 'Stok Habis',
                   icon: available ? Icons.add_shopping_cart_rounded : null,
                   loading: adding,
-                  onPressed: available && !_buying
+                  onPressed: available && !detail.isBuying
                       ? () => addProductToCart(
                           context,
                           product,
-                          quantity: _quantity,
+                          quantity: detail.quantity,
                         )
                       : null,
                 ),
@@ -312,7 +273,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   SecondaryButton(
                     label: 'Beli Sekarang',
                     icon: Icons.bolt_rounded,
-                    onPressed: adding || _buying ? null : () => _buyNow(product),
+                    onPressed: adding || detail.isBuying
+                        ? null
+                        : () => _buyNow(context, detail, product),
                   ),
                 ],
               ],

@@ -11,6 +11,8 @@ import '../models/courier.dart';
 import '../models/order.dart';
 import '../models/payment_method.dart';
 import '../models/product.dart';
+import '../models/shipping_destination.dart';
+import '../models/shipping_quote.dart';
 
 /// Empat keadaan layar wajib sesuai ketentuan Rubrik Kriteria 7.
 enum KeadaanMuat { memuat, berhasil, kosong, galat }
@@ -617,6 +619,101 @@ class ApiService {
       return list
           .map((e) => Courier.fromJson(_requireMap(e, 'kurir')))
           .toList();
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  static Future<ShippingStatus> getShippingStatus() async {
+    try {
+      final response = await httpClient
+          .get(_uri('/shipping/status'), headers: await _headers())
+          .timeout(ApiConfig.timeout);
+      final body = _decodeResponse(response);
+      final data = _requireMap(_extractData(body), 'status pengiriman');
+      final rawConfigured = data['configured'];
+      final configured =
+          rawConfigured == true ||
+          rawConfigured == 1 ||
+          '$rawConfigured'.toLowerCase() == 'true';
+      final rawCouriers = data['couriers'];
+      final couriers = rawCouriers is List
+          ? rawCouriers
+                .whereType<Map>()
+                .map(
+                  (e) => Courier.fromJson(Map<String, dynamic>.from(e)),
+                )
+                .where((c) => c.aktif)
+                .toList()
+          : <Courier>[];
+      return ShippingStatus(configured: configured, couriers: couriers);
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  static Future<List<ShippingDestination>> searchShippingDestinations(
+    String query, {
+    int limit = 10,
+  }) async {
+    try {
+      final response = await httpClient
+          .get(
+            _uri('/shipping/destinations', {
+              'search': query.trim(),
+              'limit': '$limit',
+            }),
+            headers: await _headers(),
+          )
+          .timeout(ApiConfig.timeout);
+      final body = _decodeResponse(response);
+      final list = _requireList(_extractData(body), 'tujuan pengiriman');
+      return list
+          .map(
+            (e) => ShippingDestination.fromJson(
+              _requireMap(e, 'tujuan pengiriman'),
+            ),
+          )
+          .where((destination) => destination.id > 0)
+          .toList();
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  static Future<ShippingQuoteResult> getShippingQuotes({
+    required int destinationId,
+    required List<Map<String, dynamic>> items,
+    required List<String> couriers,
+  }) async {
+    try {
+      final response = await _send(
+        'POST',
+        '/shipping/cost',
+        {
+          'destination_id': destinationId,
+          'items': items,
+          if (couriers.isNotEmpty) 'couriers': couriers,
+        },
+        null,
+        ApiConfig.checkoutTimeout,
+      );
+      final data = _requireMap(_extractData(response), 'ongkos kirim');
+      final rawServices = data['services'];
+      if (rawServices is! List) {
+        throw _invalidResponse('ongkos kirim');
+      }
+      final services = rawServices
+          .whereType<Map>()
+          .map(
+            (e) => ShippingQuote.fromJson(Map<String, dynamic>.from(e)),
+          )
+          .where((quote) => quote.service.isNotEmpty && quote.cost >= 0)
+          .toList();
+      return ShippingQuoteResult(
+        weightGram: int.tryParse('${data['weight_gram'] ?? 0}') ?? 0,
+        services: services,
+      );
     } catch (e) {
       throw _handleNetworkError(e);
     }

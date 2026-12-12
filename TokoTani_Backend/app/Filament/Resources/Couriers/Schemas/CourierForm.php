@@ -16,6 +16,11 @@ class CourierForm
                     ->label('Nama Kurir')
                     ->required()
                     ->maxLength(255),
+                TextInput::make('kode')
+                    ->label('Kode RajaOngkir')
+                    ->placeholder('Contoh: jne, pos, tiki')
+                    ->helperText('Kosongkan untuk kurir toko dengan tarif tetap. Isi kode agar ongkir dihitung RajaOngkir.')
+                    ->maxLength(20),
                 TextInput::make('tarif')
                     ->label('Tarif Pengiriman')
                     ->required()

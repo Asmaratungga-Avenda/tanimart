@@ -4,25 +4,35 @@ import 'package:provider/provider.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_theme.dart';
 import '../providers/auth_provider.dart';
+import '../providers/login_form_provider.dart';
 import '../widgets/app_button.dart';
 import '../widgets/inline_banner.dart';
 
-class LoginPage extends StatefulWidget {
+class LoginPage extends StatelessWidget {
   const LoginPage({super.key});
 
   @override
-  State<LoginPage> createState() => _LoginPageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (ctx) => LoginFormProvider(ctx.read<AuthProvider>()),
+      child: const _LoginView(),
+    );
+  }
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginView extends StatefulWidget {
+  const _LoginView();
+
+  @override
+  State<_LoginView> createState() => _LoginViewState();
+}
+
+class _LoginViewState extends State<_LoginView> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
-
-  bool _registerMode = false;
-  bool _obscure = true;
 
   @override
   void dispose() {
@@ -33,19 +43,15 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _toggleMode() {
-    context.read<AuthProvider>().clearError();
-    setState(() => _registerMode = !_registerMode);
-  }
-
   Future<void> _submit() async {
     final auth = context.read<AuthProvider>();
+    final form = context.read<LoginFormProvider>();
     if (auth.isSubmitting) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
 
     final email = _email.text.trim();
-    if (_registerMode) {
+    if (form.registerMode) {
       await auth.register(_name.text.trim(), email, _password.text);
     } else {
       await auth.signIn(email, _password.text);
@@ -55,6 +61,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final form = context.watch<LoginFormProvider>();
     final palette = context.palette;
 
     return Scaffold(
@@ -93,12 +100,12 @@ class _LoginPageState extends State<LoginPage> {
                                 emailController: _email,
                                 passwordController: _password,
                                 confirmController: _confirm,
-                                registerMode: _registerMode,
-                                obscurePassword: _obscure,
+                                registerMode: form.registerMode,
+                                obscurePassword: form.obscurePassword,
                                 auth: auth,
-                                onTogglePassword: () =>
-                                    setState(() => _obscure = !_obscure),
-                                onToggleMode: _toggleMode,
+                                onTogglePassword:
+                                    form.togglePasswordVisibility,
+                                onToggleMode: form.toggleMode,
                                 onSubmit: _submit,
                               ),
                             ),

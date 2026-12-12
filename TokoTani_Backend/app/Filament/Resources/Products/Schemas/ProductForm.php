@@ -53,6 +53,12 @@ class ProductForm
                     ->placeholder('Contoh: ikat, kg, liter, pak')
                     ->required()
                     ->maxLength(50),
+                TextInput::make('berat_gram')
+                    ->label('Berat per Satuan (gram)')
+                    ->helperText('Dipakai untuk menghitung ongkir RajaOngkir. Jika kosong, berat default dari konfigurasi digunakan.')
+                    ->numeric()
+                    ->minValue(1)
+                    ->maxValue(100000),
                 Toggle::make('tersedia')
                     ->label('Tersedia untuk Dijual')
                     ->default(true),
