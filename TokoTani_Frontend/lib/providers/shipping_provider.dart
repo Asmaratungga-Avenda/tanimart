@@ -25,6 +25,7 @@ class ShippingProvider extends ChangeNotifier {
   String? _statusError;
   String? _searchError;
   String? _quoteError;
+  String? _quotesCourierCode;
   int _weightGram = 0;
   bool _isConfigured = false;
   bool _isLoadingStatus = false;
@@ -44,6 +45,7 @@ class ShippingProvider extends ChangeNotifier {
   String? get statusError => _statusError;
   String? get searchError => _searchError;
   String? get quoteError => _quoteError;
+  String? get quotesCourierCode => _quotesCourierCode;
   int get weightGram => _weightGram;
   bool get isConfigured => _isConfigured;
   bool get isLoadingStatus => _isLoadingStatus;
@@ -136,6 +138,7 @@ class ShippingProvider extends ChangeNotifier {
     _quote = null;
     _quotes = const [];
     _quoteError = null;
+    _quotesCourierCode = null;
     _weightGram = 0;
     _notify();
   }
@@ -153,6 +156,21 @@ class ShippingProvider extends ChangeNotifier {
     _quote = null;
     _quotes = const [];
     _quoteError = null;
+    _quotesCourierCode = null;
+    _weightGram = 0;
+    _notify();
+  }
+
+  /// Membatalkan tarif lama tanpa menghapus tujuan. Dipakai saat kurir atau
+  /// isi keranjang berubah agar tarif kedaluwarsa tidak tampil sebagai tarif
+  /// terbaru.
+  void invalidateQuotes() {
+    _quoteSeq++;
+    _isLoadingQuotes = false;
+    _quote = null;
+    _quotes = const [];
+    _quoteError = null;
+    _quotesCourierCode = null;
     _weightGram = 0;
     _notify();
   }
@@ -165,8 +183,15 @@ class ShippingProvider extends ChangeNotifier {
     if (destination == null) return;
 
     final seq = ++_quoteSeq;
+    final previous = _quote;
     _isLoadingQuotes = true;
     _quoteError = null;
+    _quote = null;
+    _quotes = const [];
+    _quotesCourierCode = couriers.length == 1
+        ? couriers.single.trim().toLowerCase()
+        : null;
+    _weightGram = 0;
     _notify();
 
     try {
@@ -178,7 +203,6 @@ class ShippingProvider extends ChangeNotifier {
       if (_disposed || seq != _quoteSeq) return;
       _quotes = result.services;
       _weightGram = result.weightGram;
-      final previous = _quote;
       _quote = null;
       if (previous != null) {
         for (final candidate in result.services) {
@@ -191,6 +215,57 @@ class ShippingProvider extends ChangeNotifier {
       }
       _quoteError = result.services.isEmpty
           ? 'Tidak ada layanan pengiriman untuk tujuan ini.'
+          : null;
+    } on ApiException catch (e) {
+      if (_disposed || seq != _quoteSeq) return;
+      _quotes = const [];
+      _quote = null;
+      _quoteError = e.message;
+    } catch (_) {
+      if (_disposed || seq != _quoteSeq) return;
+      _quotes = const [];
+      _quote = null;
+      _quoteError = 'Ongkos kirim belum dapat dihitung.';
+    } finally {
+      if (!_disposed && seq == _quoteSeq) {
+        _isLoadingQuotes = false;
+        _notify();
+      }
+    }
+  }
+
+  /// Memuat layanan hanya untuk satu kurir terpilih. Daftar layanan kurir lain
+  /// selalu dibuang lebih dulu agar tarif kedaluwarsa tidak tercampur.
+  Future<void> loadQuotesForCourier({
+    required String courierCode,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final destination = _destination;
+    final code = courierCode.trim().toLowerCase();
+    if (destination == null || code.isEmpty) return;
+
+    final seq = ++_quoteSeq;
+    _isLoadingQuotes = true;
+    _quoteError = null;
+    _quote = null;
+    _quotes = const [];
+    _quotesCourierCode = code;
+    _weightGram = 0;
+    _notify();
+
+    try {
+      final result = await ApiService.getShippingQuotes(
+        destinationId: destination.id,
+        items: items,
+        couriers: [code],
+      );
+      if (_disposed || seq != _quoteSeq) return;
+      _quotes = result.services
+          .where((candidate) => candidate.courierCode == code)
+          .toList(growable: false);
+      _weightGram = result.weightGram;
+      _quoteError = _quotes.isEmpty
+          ? 'Tidak ada layanan pengiriman untuk kurir dan tujuan ini.'
           : null;
     } on ApiException catch (e) {
       if (_disposed || seq != _quoteSeq) return;

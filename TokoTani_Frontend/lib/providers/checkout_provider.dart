@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/cache/hive_service.dart';
 import '../core/utils/formatters.dart';
 import '../models/courier.dart';
 import '../models/delivery_location.dart';
@@ -13,6 +14,18 @@ import '../services/api_service.dart';
 import 'auth_provider.dart';
 import 'cart_provider.dart';
 import 'order_provider.dart';
+
+/// Status draft checkout offline sesuai PRD.
+enum CheckoutDraftStatus {
+  none,
+  draftTersimpan,
+  menungguKoneksi,
+  menungguPemeriksaanUlang,
+  menungguKonfirmasi,
+  berhasil,
+  gagal,
+  dibatalkan,
+}
 
 /// State dan aksi halaman checkout. Navigasi dan snackbar tetap di widget.
 class CheckoutProvider extends ChangeNotifier {
@@ -36,6 +49,49 @@ class CheckoutProvider extends ChangeNotifier {
   String? _conflictMessage;
   String? _generalError;
   Map<String, String> _serverErrors = const {};
+  CheckoutDraftStatus _draftStatus = CheckoutDraftStatus.none;
+
+  CheckoutDraftStatus get draftStatus => _draftStatus;
+
+  Future<void> saveDraft({
+    required String nama,
+    required String telepon,
+    required String alamat,
+    required String catatan,
+  }) async {
+    final key = _idempotencyKey ??= _newKey();
+    _draftStatus = CheckoutDraftStatus.draftTersimpan;
+    await HiveCacheService.instance.setCheckoutDraft({
+      'nama': nama,
+      'telepon': telepon,
+      'alamat': alamat,
+      'catatan': catatan,
+      'idempotency_key': key,
+      'status': _draftStatus.name,
+      'saved_at': DateTime.now().toIso8601String(),
+    });
+    _notify();
+  }
+
+  Map<String, dynamic>? loadDraft() {
+    final draft = HiveCacheService.instance.getCheckoutDraft();
+    if (draft != null) {
+      final key = draft['idempotency_key']?.toString();
+      if (key != null && key.isNotEmpty) {
+        _idempotencyKey = key;
+      }
+      _draftStatus = CheckoutDraftStatus.menungguPemeriksaanUlang;
+    }
+    return draft;
+  }
+
+  Future<void> clearDraft({bool cancelled = false}) async {
+    _draftStatus = cancelled
+        ? CheckoutDraftStatus.dibatalkan
+        : CheckoutDraftStatus.none;
+    await HiveCacheService.instance.clearCheckoutDraft();
+    _notify();
+  }
 
   List<Courier> get couriers => _couriers;
   List<PaymentMethod> get payments => _payments;
@@ -190,6 +246,11 @@ class CheckoutProvider extends ChangeNotifier {
             latitude: location.latitude,
             longitude: location.longitude,
             accuracy: location.accuracy,
+            village: location.village,
+            district: location.district,
+            city: location.city,
+            province: location.province,
+            postalCode: location.postalCode,
           ),
         ),
       );

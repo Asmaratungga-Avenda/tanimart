@@ -18,11 +18,15 @@ class HiveCacheService {
   static const String _boxProductsPage = 'cache_products_page';
   static const String _boxProductDetail = 'cache_product_detail';
   static const String _boxSimple = 'cache_simple';
+  static const String _boxOrders = 'cache_orders';
+  static const String _boxCheckoutDraft = 'cache_checkout_draft';
 
   Box<String>? _categories;
   Box<String>? _productsPage;
   Box<String>? _productDetail;
   Box<String>? _simple;
+  Box<String>? _orders;
+  Box<String>? _checkoutDraft;
 
   bool _initialized = false;
 
@@ -33,6 +37,8 @@ class HiveCacheService {
     _productsPage = await Hive.openBox<String>(_boxProductsPage);
     _productDetail = await Hive.openBox<String>(_boxProductDetail);
     _simple = await Hive.openBox<String>(_boxSimple);
+    _orders = await Hive.openBox<String>(_boxOrders);
+    _checkoutDraft = await Hive.openBox<String>(_boxCheckoutDraft);
     _initialized = true;
   }
 
@@ -209,4 +215,74 @@ class ProductDetailCache {
   }
 
   Product toProduct() => Product.fromJson(product);
+}
+
+/// Ekstensi cache untuk riwayat pesanan dan draft checkout offline.
+extension HiveOrderAndDraftCache on HiveCacheService {
+  // -----------------------------------------------------------------------
+  // RIWAYAT PESANAN OFFLINE
+  // -----------------------------------------------------------------------
+
+  List<Map<String, dynamic>>? getOrders() {
+    if (_orders == null) return null;
+    final raw = _orders!.get('list');
+    if (raw == null) return null;
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return (decoded['orders'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  DateTime? getOrdersCachedAt() {
+    if (_orders == null) return null;
+    final raw = _orders!.get('list');
+    if (raw == null) return null;
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final ms = int.tryParse('${decoded['cached_at']}') ?? 0;
+      return ms > 0 ? DateTime.fromMillisecondsSinceEpoch(ms) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setOrders(List<Map<String, dynamic>> orders) async {
+    if (_orders == null) return;
+    await _orders!.put(
+      'list',
+      jsonEncode({
+        'orders': orders,
+        'cached_at': DateTime.now().millisecondsSinceEpoch,
+      }),
+    );
+  }
+
+  // -----------------------------------------------------------------------
+  // DRAFT CHECKOUT OFFLINE
+  // -----------------------------------------------------------------------
+
+  Map<String, dynamic>? getCheckoutDraft() {
+    if (_checkoutDraft == null) return null;
+    final raw = _checkoutDraft!.get('active_draft');
+    if (raw == null) return null;
+    try {
+      return Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setCheckoutDraft(Map<String, dynamic> draft) async {
+    if (_checkoutDraft == null) return;
+    await _checkoutDraft!.put('active_draft', jsonEncode(draft));
+  }
+
+  Future<void> clearCheckoutDraft() async {
+    if (_checkoutDraft == null) return;
+    await _checkoutDraft!.delete('active_draft');
+  }
 }

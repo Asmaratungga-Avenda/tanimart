@@ -194,23 +194,68 @@ class LocationService {
       return null;
     }
 
+    final village = pick([
+      'village',
+      'suburb',
+      'quarter',
+      'hamlet',
+      'neighbourhood',
+    ]);
+    final rawCity = pick(['city', 'town', 'county']) ?? pick(['municipality']);
+    final province = pick(['state', 'province', 'region']);
+    final isProvinceLevel = _isProvinceLevelCity(rawCity);
+
+    // Nominatim Indonesia dapat menaruh nama provinsi (mis. DKI Jakarta) pada
+    // field city, kotamadya pada city_district, dan kecamatan pada suburb.
+    // Susun ulang menjadi desa/kecamatan/kota/provinsi yang konsisten.
+    var city = rawCity;
+    if (isProvinceLevel) {
+      city = pick(['city_district', 'municipality']) ?? rawCity;
+    }
+
+    final excluded = <String>{
+      if (rawCity != null) _componentKey(rawCity),
+      if (city != null) _componentKey(city),
+      if (province != null) _componentKey(province),
+    };
+
+    String? pickDistrict(List<String> keys) {
+      for (final key in keys) {
+        final value = pick([key]);
+        if (value == null) continue;
+        final valueKey = _componentKey(value);
+        if (valueKey.isEmpty || excluded.contains(valueKey)) continue;
+        return value;
+      }
+      return null;
+    }
+
+    // DKI Jakarta: `suburb` berisi kecamatan dan `city_district` berisi
+    // kotamadya. Di luar DKI, `suburb` umumnya kelurahan sehingga tidak
+    // dipakai sebagai kecamatan.
+    final district = isProvinceLevel
+        ? pickDistrict(['district', 'suburb', 'municipality', 'city_district'])
+        : pickDistrict(['district', 'municipality', 'city_district']);
+    final resolvedProvince = province ?? (isProvinceLevel ? rawCity : null);
+
     return _dedupeAdministrative(
       AdministrativeAddress(
         address: body['display_name']?.toString() ?? '',
-        village: pick([
-          'village',
-          'quarter',
-          'neighbourhood',
-          'hamlet',
-          'suburb',
-        ]),
-        district: pick(['city_district', 'district']),
-        city:
-            pick(['city', 'town', 'municipality']) ?? pick(['county']),
-        province: pick(['state', 'province', 'region']),
+        village: village,
+        district: district,
+        city: city,
+        province: resolvedProvince,
         postalCode: pick(['postcode']),
       ),
     );
+  }
+
+  bool _isProvinceLevelCity(String? value) {
+    final key = _componentKey(value);
+    return key.contains('daerahkhususibukota') ||
+        key == 'dkijakarta' ||
+        key == 'jakartaraya' ||
+        key == 'jakarta';
   }
 
   AdministrativeAddress _detailsFromPlacemark(geocoding.Placemark placemark) {

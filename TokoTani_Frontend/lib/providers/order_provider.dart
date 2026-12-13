@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../core/cache/hive_service.dart';
 import '../models/order.dart';
 import '../services/api_service.dart';
 
@@ -10,10 +11,12 @@ class OrderProvider extends ChangeNotifier {
 
   bool _isLoading = false;
   bool _hasLoaded = false;
+  bool _isFromCache = false;
   String? _errorMessage;
   int _loadSeq = 0;
   int? _userId;
   DateTime? _lastLoaded;
+  DateTime? _lastUpdatedAt;
 
   final Set<int> _loadingDetailIds = <int>{};
   final Set<int> _busyOrderIds = <int>{};
@@ -22,6 +25,8 @@ class OrderProvider extends ChangeNotifier {
   List<OrderModel> get orders => _orders;
   bool get isLoading => _isLoading;
   bool get hasLoaded => _hasLoaded;
+  bool get isFromCache => _isFromCache;
+  DateTime? get lastUpdatedAt => _lastUpdatedAt;
   String? get errorMessage => _errorMessage;
   bool get isEmpty => _orders.isEmpty;
 
@@ -64,19 +69,41 @@ class OrderProvider extends ChangeNotifier {
       if (seq != _loadSeq) return;
       _orders = _sortNewestFirst(result);
       _hasLoaded = true;
+      _isFromCache = false;
       _lastLoaded = DateTime.now();
+      _lastUpdatedAt = _lastLoaded;
+      await HiveCacheService.instance.setOrders(
+        _orders.map((e) => e.toJson()).toList(),
+      );
     } on ApiException catch (e) {
       if (seq != _loadSeq) return;
-      _errorMessage = e.message;
+      if (!_tryLoadFromCache()) {
+        _errorMessage = e.message;
+      }
     } catch (_) {
       if (seq != _loadSeq) return;
-      _errorMessage = 'Pesanan belum dapat dimuat. Silakan coba lagi.';
+      if (!_tryLoadFromCache()) {
+        _errorMessage = 'Pesanan belum dapat dimuat. Silakan coba lagi.';
+      }
     } finally {
       if (seq == _loadSeq) {
         _isLoading = false;
         notifyListeners();
       }
     }
+  }
+
+  bool _tryLoadFromCache() {
+    final cached = HiveCacheService.instance.getOrders();
+    if (cached == null || cached.isEmpty) return false;
+    _orders = _sortNewestFirst(
+      cached.map((e) => OrderModel.fromJson(e)).toList(),
+    );
+    _hasLoaded = true;
+    _isFromCache = true;
+    _lastUpdatedAt = HiveCacheService.instance.getOrdersCachedAt();
+    _errorMessage = null;
+    return true;
   }
 
   /// Memuat rincian pesanan. Mengembalikan pesan galat bila gagal.

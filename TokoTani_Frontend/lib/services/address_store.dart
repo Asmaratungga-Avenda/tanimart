@@ -9,6 +9,11 @@ class SavedAddress {
     this.latitude,
     this.longitude,
     this.accuracy,
+    this.village,
+    this.district,
+    this.city,
+    this.province,
+    this.postalCode,
   });
 
   final String name;
@@ -16,6 +21,11 @@ class SavedAddress {
   final double? latitude;
   final double? longitude;
   final double? accuracy;
+  final String? village;
+  final String? district;
+  final String? city;
+  final String? province;
+  final String? postalCode;
 }
 
 class AddressStore {
@@ -36,9 +46,27 @@ class AddressStore {
         latitude: prefs.getDouble(_key(userId, 'latitude')),
         longitude: prefs.getDouble(_key(userId, 'longitude')),
         accuracy: prefs.getDouble(_key(userId, 'accuracy')),
+        village: prefs.getString(_key(userId, 'village')),
+        district: prefs.getString(_key(userId, 'district')),
+        city: prefs.getString(_key(userId, 'city')),
+        province: prefs.getString(_key(userId, 'province')),
+        postalCode: prefs.getString(_key(userId, 'postal_code')),
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  static Future<void> _saveOptional(
+    SharedPreferences prefs,
+    String key,
+    String? value,
+  ) async {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, trimmed);
     }
   }
 
@@ -62,6 +90,11 @@ class AddressStore {
       } else {
         await prefs.remove(_key(userId, 'accuracy'));
       }
+      await _saveOptional(prefs, _key(userId, 'village'), value.village);
+      await _saveOptional(prefs, _key(userId, 'district'), value.district);
+      await _saveOptional(prefs, _key(userId, 'city'), value.city);
+      await _saveOptional(prefs, _key(userId, 'province'), value.province);
+      await _saveOptional(prefs, _key(userId, 'postal_code'), value.postalCode);
     } catch (_) {
       // Gagal menyimpan alamat tidak boleh menghalangi pesanan.
     }

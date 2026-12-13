@@ -150,13 +150,18 @@ class ShippingService
         $postalCode = trim((string) ($address['postal_code'] ?? ''));
         $addressLine = trim((string) ($address['address'] ?? ''));
 
-        $terms = collect([$village, $district, $city])
+        // Kecamatan adalah acuan utama. Desa/kelurahan hanya dipakai sebagai
+        // pendukung skor dan fallback bila kecamatan tidak tersedia. Kota dan
+        // provinsi wajib dipakai untuk validasi kandidat.
+        $terms = collect([$district, $city, $village])
             ->map(fn ($value) => trim((string) $value))
             ->filter(fn ($value) => $value !== '')
             ->unique()
             ->values();
 
-        if ($terms->isEmpty() || $city === '') {
+        // Tanpa kecamatan maupun desa/kelurahan, kecocokan otomatis tidak dapat
+        // dipastikan. Jangan memilih sembarang destination hanya dari nama kota.
+        if ($city === '' || ($district === '' && $village === '') || $terms->isEmpty()) {
             return $this->destinationResult(
                 false,
                 'incomplete_address',
@@ -164,27 +169,6 @@ class ShippingService
                 [],
                 null,
                 'Komponen alamat administratif tidak lengkap untuk mencocokkan tujuan.'
-            );
-        }
-
-        $usedTerm = null;
-        $candidates = [];
-        foreach ($terms as $term) {
-            $candidates = $this->rajaOngkir->searchDestinations($term, 20, 0);
-            if ($candidates !== []) {
-                $usedTerm = $term;
-                break;
-            }
-        }
-
-        if ($candidates === []) {
-            return $this->destinationResult(
-                false,
-                'not_found',
-                null,
-                [],
-                $usedTerm,
-                'Tujuan pengiriman tidak ditemukan untuk alamat ini. Pilih tujuan secara manual.'
             );
         }
 
@@ -197,34 +181,107 @@ class ShippingService
             $postalCode,
         ], fn ($value) => trim((string) $value) !== '')));
 
+        $usedTerm = null;
+        $candidates = [];
+        $allCandidates = [];
         $scored = [];
         $seen = [];
-        foreach ($candidates as $candidate) {
-            $id = (int) ($candidate['id'] ?? 0);
-            if ($id <= 0 || isset($seen[$id])) {
-                continue;
-            }
-            $seen[$id] = true;
 
-            if (! $this->cityMatches($city, (string) ($candidate['city_name'] ?? ''))) {
-                continue;
-            }
-            if ($province !== '' && ! $this->provinceMatches($province, (string) ($candidate['province_name'] ?? ''))) {
+        // Coba setiap komponen wilayah (kecamatan, kota, lalu desa/kelurahan).
+        // Bila hasil satu komponen tidak lolos validasi wilayah, lanjut ke
+        // komponen berikutnya sebelum menyatakan gagal.
+        foreach ($terms as $term) {
+            $termCandidates = $this->rajaOngkir->searchDestinations($term, 20, 0);
+            if ($termCandidates === []) {
                 continue;
             }
 
-            $scored[] = [
-                'destination' => $candidate,
-                'score' => $this->destinationScore($candidate, $haystack, $postalCode),
-            ];
+            $usedTerm ??= $term;
+            $candidates = $termCandidates;
+
+            foreach ($termCandidates as $candidate) {
+                if (! is_array($candidate)) {
+                    continue;
+                }
+
+                $id = (int) ($candidate['id'] ?? 0);
+                if ($id > 0) {
+                    $allCandidates[$id] = $candidate;
+                }
+                if ($id <= 0 || isset($seen[$id])) {
+                    continue;
+                }
+
+                $candidateCity = (string) ($candidate['city_name'] ?? '');
+                $candidateDistrict = (string) ($candidate['district_name'] ?? '');
+                $candidateSubdistrict = (string) ($candidate['subdistrict_name'] ?? '');
+
+                // Validasi kecamatan. Nominatim kadang menaruh kotamadya pada
+                // field district (mis. "Jakarta Selatan"); dalam kasus itu
+                // kotamadya boleh dicocokkan dengan city_name kandidat.
+                if ($district !== '') {
+                    $districtMatched = $this->districtMatches($district, $candidateDistrict)
+                        || $this->cityMatches($district, $candidateCity);
+
+                    if (! $districtMatched) {
+                        continue;
+                    }
+                }
+
+                // Nominatim kadang menaruh nama provinsi (mis. DKI Jakarta) di
+                // field city dan nama kotamadya di district. Terima kecocokan
+                // kota dari salah satu komponen agar Jakarta tetap valid.
+                $cityMatched = $this->cityMatches($city, $candidateCity)
+                    || ($district !== '' && $this->cityMatches($district, $candidateCity));
+
+                if (! $cityMatched) {
+                    continue;
+                }
+                if ($province !== '' && ! $this->provinceMatches($province, (string) ($candidate['province_name'] ?? ''))) {
+                    continue;
+                }
+
+                // Jika kecamatan tidak tersedia, desa/kelurahan harus benar-benar
+                // cocok agar kandidat dari wilayah lain tidak ikut terpilih.
+                if ($district === '' && $village !== '') {
+                    $villageMatched = $this->districtMatches($village, $candidateSubdistrict)
+                        || $this->districtMatches($village, $candidateDistrict);
+
+                    if (! $villageMatched) {
+                        continue;
+                    }
+                }
+
+                $seen[$id] = true;
+                $scored[] = [
+                    'destination' => $candidate,
+                    'score' => $this->destinationScore($candidate, $haystack, $postalCode),
+                ];
+            }
+
+            if ($scored !== []) {
+                $usedTerm = $term;
+                break;
+            }
         }
 
         if ($scored === []) {
+            if ($allCandidates === []) {
+                return $this->destinationResult(
+                    false,
+                    'not_found',
+                    null,
+                    [],
+                    $usedTerm,
+                    'Tujuan pengiriman tidak ditemukan untuk alamat ini. Pilih tujuan secara manual.'
+                );
+            }
+
             return $this->destinationResult(
                 false,
                 'invalid_region',
                 null,
-                $this->destinationSuggestions($candidates),
+                $this->destinationSuggestions(array_values($allCandidates)),
                 $usedTerm,
                 'Hasil pencarian tidak cocok dengan kota/kabupaten atau provinsi alamat. Pilih tujuan secara manual.'
             );
@@ -285,28 +342,28 @@ class ShippingService
         $score = 0;
 
         $subdistrict = $this->regionBase($this->normalizeRegion((string) ($candidate['subdistrict_name'] ?? '')));
-        if ($subdistrict !== '' && str_contains($haystack, $subdistrict)) {
-            $score += 5;
+        if ($subdistrict !== '' && $this->regionContains($haystack, $subdistrict)) {
+            $score += 6;
         }
 
         $district = $this->regionBase($this->normalizeRegion((string) ($candidate['district_name'] ?? '')));
-        if ($district !== '' && str_contains($haystack, $district)) {
-            $score += 3;
-        }
-
-        $city = $this->regionBase($this->normalizeRegion((string) ($candidate['city_name'] ?? '')));
-        if ($city !== '' && str_contains($haystack, $city)) {
+        if ($district !== '' && $this->regionContains($haystack, $district)) {
             $score += 4;
         }
 
+        $city = $this->regionBase($this->normalizeRegion((string) ($candidate['city_name'] ?? '')));
+        if ($city !== '' && $this->regionContains($haystack, $city)) {
+            $score += 3;
+        }
+
         $province = $this->normalizeProvince((string) ($candidate['province_name'] ?? ''));
-        if ($province !== '' && str_contains($haystack, $province)) {
+        if ($province !== '' && $this->regionContains($haystack, $province)) {
             $score += 2;
         }
 
         $candidatePostal = trim((string) ($candidate['zip_code'] ?? ''));
         if ($postalCode !== '' && $candidatePostal !== '' && $candidatePostal === $postalCode) {
-            $score += 2;
+            $score += 3;
         }
 
         return $score;
@@ -342,6 +399,34 @@ class ShippingService
         }
 
         return $expectedType === '' || $actualType === '' || $expectedType === $actualType;
+    }
+
+    /**
+     * Mencocokkan nama kecamatan/kelurahan tanpa membedakan prefiks
+     * KECAMATAN/KELURAHAN/DESA yang kadang ditambahkan provider geocoding.
+     */
+    private function districtMatches(string $expected, string $actual): bool
+    {
+        $expected = $this->normalizeRegion($expected);
+        $actual = $this->normalizeRegion($actual);
+
+        if ($expected === '' || $actual === '') {
+            return false;
+        }
+
+        [, $expectedBase] = $this->regionParts($expected);
+        [, $actualBase] = $this->regionParts($actual);
+
+        return $expectedBase !== '' && $actualBase !== '' && $expectedBase === $actualBase;
+    }
+
+    private function regionContains(string $haystack, string $needle): bool
+    {
+        if ($haystack === '' || $needle === '') {
+            return false;
+        }
+
+        return preg_match('/\b'.preg_quote($needle, '/').'\b/', $haystack) === 1;
     }
 
     private function provinceMatches(string $expected, string $actual): bool

@@ -12,6 +12,7 @@ import '../models/courier.dart';
 import '../models/destination_resolution.dart';
 import '../models/order.dart';
 import '../models/payment_method.dart';
+import '../models/payment_transaction.dart';
 import '../models/product.dart';
 import '../models/shipping_destination.dart';
 import '../models/shipping_quote.dart';
@@ -117,8 +118,9 @@ class ApiService {
   }
 
   static Uri _uri(String path, [Map<String, String>? query]) {
-    return Uri.parse('${ApiConfig.baseUrl}$path')
-        .replace(queryParameters: query);
+    return Uri.parse(
+      '${ApiConfig.baseUrl}$path',
+    ).replace(queryParameters: query);
   }
 
   static Map<String, dynamic> _decodeResponse(http.Response response) {
@@ -375,14 +377,13 @@ class ApiService {
         if (cari != null && cari.isNotEmpty) 'cari': cari,
       };
       final response = await httpClient
-          .get(
-            _uri('/produk', query),
-            headers: await _headers(),
-          )
+          .get(_uri('/produk', query), headers: await _headers())
           .timeout(ApiConfig.timeout);
       final body = _decodeResponse(response);
       final data = _extractData(body);
-      final meta = body['meta'] is Map ? Map<String, dynamic>.from(body['meta']) : <String, dynamic>{};
+      final meta = body['meta'] is Map
+          ? Map<String, dynamic>.from(body['meta'])
+          : <String, dynamic>{};
 
       List<dynamic> rawList;
       int currentPage = 1;
@@ -399,7 +400,9 @@ class ApiService {
         // Ambil pagination dari meta bila tersedia
         currentPage = int.tryParse('${meta['current_page'] ?? 1}') ?? 1;
         lastPage = int.tryParse('${meta['last_page'] ?? 1}') ?? 1;
-        total = int.tryParse('${meta['total'] ?? rawList.length}') ?? rawList.length;
+        total =
+            int.tryParse('${meta['total'] ?? rawList.length}') ??
+            rawList.length;
       } else {
         throw _invalidResponse('produk');
       }
@@ -463,7 +466,9 @@ class ApiService {
           _requireMap(item, 'kategori'),
         );
         if (category.nama.trim().isNotEmpty &&
-            !names.any((c) => c.nama.toLowerCase() == category.nama.toLowerCase())) {
+            !names.any(
+              (c) => c.nama.toLowerCase() == category.nama.toLowerCase(),
+            )) {
           names.add(category);
         }
       }
@@ -518,8 +523,14 @@ class ApiService {
 
     final stream = http.ByteStream(image.openRead());
     final length = await image.length();
-    request.files.add(http.MultipartFile('gambar', stream, length,
-        filename: image.path.split('/').last));
+    request.files.add(
+      http.MultipartFile(
+        'gambar',
+        stream,
+        length,
+        filename: image.path.split('/').last,
+      ),
+    );
 
     request.fields['nama'] = nama;
     request.fields['harga'] = harga.toString();
@@ -566,8 +577,14 @@ class ApiService {
 
       final stream = http.ByteStream(image.openRead());
       final length = await image.length();
-      request.files.add(http.MultipartFile('gambar', stream, length,
-          filename: image.path.split('/').last));
+      request.files.add(
+        http.MultipartFile(
+          'gambar',
+          stream,
+          length,
+          filename: image.path.split('/').last,
+        ),
+      );
 
       request.fields['nama'] = nama;
       request.fields['harga'] = harga.toString();
@@ -580,7 +597,9 @@ class ApiService {
       request.fields['_method'] = 'PUT';
 
       try {
-        final streamedResponse = await request.send().timeout(ApiConfig.timeout);
+        final streamedResponse = await request.send().timeout(
+          ApiConfig.timeout,
+        );
         final response = await http.Response.fromStream(streamedResponse);
         final body = _decodeResponse(response);
         return body;
@@ -642,9 +661,7 @@ class ApiService {
       final couriers = rawCouriers is List
           ? rawCouriers
                 .whereType<Map>()
-                .map(
-                  (e) => Courier.fromJson(Map<String, dynamic>.from(e)),
-                )
+                .map((e) => Courier.fromJson(Map<String, dynamic>.from(e)))
                 .where((c) => c.aktif)
                 .toList()
           : <Courier>[];
@@ -722,9 +739,7 @@ class ApiService {
       }
       final services = rawServices
           .whereType<Map>()
-          .map(
-            (e) => ShippingQuote.fromJson(Map<String, dynamic>.from(e)),
-          )
+          .map((e) => ShippingQuote.fromJson(Map<String, dynamic>.from(e)))
           .where((quote) => quote.service.isNotEmpty && quote.cost >= 0)
           .toList();
       return ShippingQuoteResult(
@@ -746,9 +761,7 @@ class ApiService {
       final list = _requireList(data, 'metode pembayaran');
       return list
           .map(
-            (e) => PaymentMethod.fromJson(
-              _requireMap(e, 'metode pembayaran'),
-            ),
+            (e) => PaymentMethod.fromJson(_requireMap(e, 'metode pembayaran')),
           )
           .toList();
     } catch (e) {
@@ -845,6 +858,138 @@ class ApiService {
         );
       }
       return OrderModel.fromJson(Map<String, dynamic>.from(data));
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  static Future<Map<String, dynamic>> getMidtransBanks() async {
+    try {
+      final response = await httpClient
+          .get(_uri('/pembayaran/banks'), headers: await _headers())
+          .timeout(ApiConfig.timeout);
+      final body = _decodeResponse(response);
+      final data = _extractData(body);
+      if (data is! Map) {
+        throw const ApiException(
+          statusCode: 500,
+          message: 'Daftar bank tidak dikenali.',
+          errorType: ApiErrorType.other,
+        );
+      }
+      final map = Map<String, dynamic>.from(data);
+      final list = map['banks'] is List ? map['banks'] as List : const [];
+      return {
+        'configured': map['configured'] == true,
+        'banks': list
+            .whereType<Map>()
+            .map((item) => BankOption.fromJson(Map<String, dynamic>.from(item)))
+            .toList(),
+      };
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  static Future<PaymentTransactionModel> startMidtransPayment(
+    int orderId,
+    String bank,
+  ) async {
+    try {
+      final response = await _send(
+        'POST',
+        '/pesanan/$orderId/pembayaran/midtrans',
+        {'bank': bank},
+      );
+      final data = _extractData(response);
+      if (data is! Map || data['payment'] is! Map) {
+        throw const ApiException(
+          statusCode: 500,
+          message: 'Respons instruksi pembayaran tidak valid.',
+          errorType: ApiErrorType.other,
+        );
+      }
+      return PaymentTransactionModel.fromJson(
+        Map<String, dynamic>.from(data['payment'] as Map),
+      );
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  static Future<Map<String, dynamic>> getMidtransPayment(int orderId) async {
+    try {
+      final response = await httpClient
+          .get(_uri('/pesanan/$orderId/pembayaran'), headers: await _headers())
+          .timeout(ApiConfig.timeout);
+      final body = _decodeResponse(response);
+      final data = _extractData(body);
+      if (data is! Map) {
+        return {'payment': null, 'history': <PaymentTransactionModel>[]};
+      }
+      final map = Map<String, dynamic>.from(data);
+      final paymentData = map['payment'];
+      final historyData = map['history'];
+      return {
+        'payment': paymentData is Map
+            ? PaymentTransactionModel.fromJson(
+                Map<String, dynamic>.from(paymentData),
+              )
+            : null,
+        'history': historyData is List
+            ? historyData
+                  .whereType<Map>()
+                  .map(
+                    (item) => PaymentTransactionModel.fromJson(
+                      Map<String, dynamic>.from(item),
+                    ),
+                  )
+                  .toList()
+            : const <PaymentTransactionModel>[],
+      };
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  static Future<Map<String, dynamic>> refreshMidtransPayment(
+    int orderId,
+  ) async {
+    return getMidtransPaymentFromRefresh(orderId);
+  }
+
+  static Future<Map<String, dynamic>> getMidtransPaymentFromRefresh(
+    int orderId,
+  ) async {
+    try {
+      final response = await _send(
+        'POST',
+        '/pesanan/$orderId/pembayaran/refresh',
+      );
+      final data = _extractData(response);
+      if (data is! Map) {
+        return {'payment': null, 'history': <PaymentTransactionModel>[]};
+      }
+      final map = Map<String, dynamic>.from(data);
+      final paymentData = map['payment'];
+      final historyData = map['history'];
+      return {
+        'payment': paymentData is Map
+            ? PaymentTransactionModel.fromJson(
+                Map<String, dynamic>.from(paymentData),
+              )
+            : null,
+        'history': historyData is List
+            ? historyData
+                  .whereType<Map>()
+                  .map(
+                    (item) => PaymentTransactionModel.fromJson(
+                      Map<String, dynamic>.from(item),
+                    ),
+                  )
+                  .toList()
+            : const <PaymentTransactionModel>[],
+      };
     } catch (e) {
       throw _handleNetworkError(e);
     }

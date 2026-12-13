@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/app_palette.dart';
@@ -25,6 +27,7 @@ import '../widgets/inline_banner.dart';
 import '../widgets/option_tile.dart';
 import '../widgets/state_views.dart';
 import 'location_picker_page.dart';
+import 'bank_selection_page.dart';
 import 'order_detail_page.dart';
 
 /// Checkout satu halaman: alamat, tujuan ongkir, kurir, pembayaran, ringkasan.
@@ -63,6 +66,11 @@ class _CheckoutViewState extends State<_CheckoutView> {
   final _address = TextEditingController();
   final _destinationSearch = TextEditingController();
   String? _destinationMatchNote;
+  bool _destinationAutoMatched = false;
+  bool _courierChosen = false;
+  CartProvider? _cart;
+  String? _cartSignature;
+  bool _cartInvalidationScheduled = false;
 
   @override
   void initState() {
@@ -74,7 +82,44 @@ class _CheckoutViewState extends State<_CheckoutView> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final cart = context.read<CartProvider>();
+    if (identical(cart, _cart)) return;
+    _cart?.removeListener(_onCartChanged);
+    _cart = cart..addListener(_onCartChanged);
+    _cartSignature = _signatureOf(cart);
+  }
+
+  void _onCartChanged() {
+    if (!mounted) return;
+    final signature = _signatureOf(_cart!);
+    if (_cartSignature == signature) return;
+    _cartSignature = signature;
+    if (_cartInvalidationScheduled) return;
+    _cartInvalidationScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _cartInvalidationScheduled = false;
+      if (!mounted) return;
+      final shipping = context.read<ShippingProvider>();
+      final checkout = context.read<CheckoutProvider>();
+      shipping.invalidateQuotes();
+      if (_courierChosen) {
+        unawaited(_loadServicesForCourier(checkout.courier));
+      }
+    });
+  }
+
+  String _signatureOf(CartProvider cart) {
+    final entries = [
+      for (final item in cart.items) '${item.produkId}:${item.jumlah}',
+    ]..sort();
+    return entries.join('|');
+  }
+
+  @override
   void dispose() {
+    _cart?.removeListener(_onCartChanged);
     _name.dispose();
     _address.dispose();
     _destinationSearch.dispose();
@@ -102,6 +147,11 @@ class _CheckoutViewState extends State<_CheckoutView> {
           latitude: latitude,
           longitude: longitude,
           accuracy: saved.accuracy,
+          village: saved.village,
+          district: saved.district,
+          city: saved.city,
+          province: saved.province,
+          postalCode: saved.postalCode,
         );
         if (location.isValid) checkout.setDeliveryLocation(location);
       }
@@ -130,14 +180,17 @@ class _CheckoutViewState extends State<_CheckoutView> {
       checkout.clearShippingErrors();
       _destinationSearch.text = destination.label;
       setState(() {
-        _destinationMatchNote =
-            'Tujuan dipilih otomatis dari lokasi peta: ${destination.label}';
+        _destinationAutoMatched = true;
+        _destinationMatchNote = null;
       });
-      unawaited(_refreshQuotes());
+      if (_courierChosen) {
+        unawaited(_loadServicesForCourier(checkout.courier));
+      }
     } else {
       shipping.clearDestination();
       _destinationSearch.text = '';
       setState(() {
+        _destinationAutoMatched = false;
         _destinationMatchNote =
             selection.matchMessage ??
             'Tujuan belum cocok otomatis. Cari tujuan secara manual.';
@@ -162,20 +215,29 @@ class _CheckoutViewState extends State<_CheckoutView> {
     if (picked != null && mounted) checkout.setDeliveryDate(picked);
   }
 
-  Future<void> _refreshQuotes() async {
-    final cart = context.read<CartProvider>();
-    final checkout = context.read<CheckoutProvider>();
+  Future<void> _loadServicesForCourier(Courier? courier) async {
+    if (!mounted) return;
     final shipping = context.read<ShippingProvider>();
-    await shipping.loadQuotes(
+    if (courier == null ||
+        !courier.hasRajaOngkirCode ||
+        !shipping.isConfigured ||
+        shipping.destination == null) {
+      return;
+    }
+    final cart = context.read<CartProvider>();
+    await shipping.loadQuotesForCourier(
+      courierCode: courier.kode!,
       items: [
         for (final item in cart.items)
           {'product_id': item.produkId, 'quantity': item.jumlah},
       ],
-      couriers: [
-        for (final courier in checkout.couriers)
-          if (courier.hasRajaOngkirCode) courier.kode!,
-      ],
     );
+  }
+
+  Future<void> _reloadServices() async {
+    if (!mounted) return;
+    final checkout = context.read<CheckoutProvider>();
+    await _loadServicesForCourier(checkout.courier);
   }
 
   void _selectDestination(ShippingDestination destination) {
@@ -184,16 +246,28 @@ class _CheckoutViewState extends State<_CheckoutView> {
     shipping.selectDestination(destination);
     checkout.clearShippingErrors();
     _destinationSearch.text = destination.label;
-    if (_destinationMatchNote != null) {
-      setState(() => _destinationMatchNote = null);
+    if (_destinationMatchNote != null || _destinationAutoMatched) {
+      setState(() {
+        _destinationMatchNote = null;
+        _destinationAutoMatched = false;
+      });
     }
-    unawaited(_refreshQuotes());
+    if (_courierChosen) {
+      unawaited(_loadServicesForCourier(checkout.courier));
+    }
   }
 
   void _selectCourier(Courier courier) {
     final checkout = context.read<CheckoutProvider>();
+    final shipping = context.read<ShippingProvider>();
+    final changed = checkout.courier?.id != courier.id;
+    setState(() => _courierChosen = true);
     checkout.selectCourier(courier);
     checkout.clearShippingErrors();
+    if (changed) {
+      shipping.invalidateQuotes();
+    }
+    unawaited(_loadServicesForCourier(courier));
   }
 
   void _selectQuote(ShippingQuote quote) {
@@ -214,6 +288,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
       );
       return;
     }
+    setState(() => _courierChosen = true);
     shipping.selectQuote(quote);
     checkout.selectCourier(matched);
     checkout.clearShippingErrors();
@@ -271,15 +346,157 @@ class _CheckoutViewState extends State<_CheckoutView> {
     );
     if (!mounted) return;
     if (order != null) {
+      final methodName = payment.nama.toLowerCase();
+      final useMidtrans =
+          methodName.contains('transfer') ||
+          methodName.contains('bank') ||
+          methodName.contains('midtrans');
       await navigator.pushReplacement(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              OrderDetailPage(orderId: order.id, initialOrder: order),
+          builder: (_) => useMidtrans
+              ? BankSelectionPage(order: order)
+              : OrderDetailPage(orderId: order.id, initialOrder: order),
         ),
       );
     } else if (checkout.serverErrors.isNotEmpty) {
       _formKey.currentState?.validate();
     }
+  }
+
+  String _structuredAddress(DeliveryLocation location) {
+    final values = <String>[
+      if ((location.village ?? '').trim().isNotEmpty)
+        'Kel./Desa ${location.village!.trim()}',
+      if ((location.district ?? '').trim().isNotEmpty)
+        'Kec. ${location.district!.trim()}',
+      if ((location.city ?? '').trim().isNotEmpty) location.city!.trim(),
+      if ((location.province ?? '').trim().isNotEmpty)
+        location.province!.trim(),
+      if ((location.postalCode ?? '').trim().isNotEmpty)
+        location.postalCode!.trim(),
+    ];
+    if (values.isEmpty) return location.address;
+    final seen = <String>{};
+    final unique = <String>[];
+    for (final value in values) {
+      if (seen.add(value.toLowerCase())) unique.add(value);
+    }
+    return unique.join(', ');
+  }
+
+  Widget _serviceSection({
+    required ShippingProvider shipping,
+    required Courier? selectedCourier,
+    required bool quoteMatchesCourier,
+    required AppPalette palette,
+    required TextTheme text,
+  }) {
+    if (selectedCourier == null) {
+      return Text(
+        'Pilih kurir terlebih dahulu untuk melihat layanan pengiriman.',
+        style: text.bodySmall?.copyWith(color: palette.textSecondary),
+      );
+    }
+    if (!selectedCourier.hasRajaOngkirCode) {
+      return Text(
+        'Kurir toko memakai tarif tetap ${formatRupiah(selectedCourier.tarif)}.',
+        style: text.bodySmall?.copyWith(color: palette.textSecondary),
+      );
+    }
+    if (!shipping.isConfigured) {
+      return Text(
+        'Ongkir otomatis belum aktif. Tarif kurir toko digunakan.',
+        style: text.bodySmall?.copyWith(color: palette.warning),
+      );
+    }
+    if (shipping.destination == null) {
+      return Text(
+        'Pilih tujuan pengiriman pada bagian Alamat Pengiriman terlebih dahulu.',
+        style: text.bodySmall?.copyWith(color: palette.textSecondary),
+      );
+    }
+    if (shipping.isLoadingQuotes) {
+      return Row(
+        children: [
+          const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Memuat layanan ${selectedCourier.nama}...',
+              style: text.bodySmall?.copyWith(color: palette.textSecondary),
+            ),
+          ),
+        ],
+      );
+    }
+    if (shipping.quoteError != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            shipping.quoteError!,
+            style: text.bodySmall?.copyWith(color: palette.danger),
+          ),
+          TextButton.icon(
+            onPressed: _reloadServices,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Coba lagi'),
+          ),
+        ],
+      );
+    }
+
+    final quotes = shipping.quotes
+        .where((quote) => quote.courierCode == selectedCourier.kode)
+        .toList(growable: false);
+    if (quotes.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Belum ada layanan pengiriman untuk kurir dan tujuan ini.',
+            style: text.bodySmall?.copyWith(color: palette.textSecondary),
+          ),
+          TextButton.icon(
+            onPressed: _reloadServices,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Coba lagi'),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final quote in quotes) ...[
+          OptionTile(
+            title: quote.label,
+            subtitle: [
+              if ((quote.description ?? '').trim().isNotEmpty)
+                quote.description!,
+              if ((quote.etd ?? '').trim().isNotEmpty) 'Estimasi ${quote.etd}',
+            ].join(' · '),
+            trailing: formatRupiah(quote.cost),
+            selected:
+                quoteMatchesCourier &&
+                shipping.quote?.courierCode == quote.courierCode &&
+                shipping.quote?.service == quote.service,
+            onTap: () => _selectQuote(quote),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (shipping.weightGram > 0)
+          Text(
+            'Berat total: ${shipping.weightGram} gram',
+            style: text.bodySmall?.copyWith(color: palette.textSecondary),
+          ),
+      ],
+    );
   }
 
   @override
@@ -290,13 +507,22 @@ class _CheckoutViewState extends State<_CheckoutView> {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
 
+    final selectedCourier = checkout.courier;
     final selectedQuote = shipping.quote;
+    final needsQuote =
+        shipping.isConfigured && (selectedCourier?.hasRajaOngkirCode ?? false);
     final quoteMatchesCourier =
         selectedQuote != null &&
-        checkout.courier?.kode == selectedQuote.courierCode;
+        selectedCourier?.kode == selectedQuote.courierCode &&
+        shipping.quotesCourierCode == selectedCourier?.kode;
     final shippingCost = quoteMatchesCourier
         ? selectedQuote.cost
-        : checkout.courier?.tarif ?? 0;
+        : needsQuote
+        ? 0
+        : selectedCourier?.tarif ?? 0;
+    final shippingCostLabel = needsQuote && !quoteMatchesCourier
+        ? '—'
+        : formatRupiah(shippingCost);
     final shippingError =
         checkout.serverErrors['shipping.destination_id'] ??
         checkout.serverErrors['shipping.courier_code'] ??
@@ -365,6 +591,10 @@ class _CheckoutViewState extends State<_CheckoutView> {
               title: 'Alamat Pengiriman',
               child: Column(
                 children: [
+                  if (checkout.deliveryLocation != null) ...[
+                    _LocationPreviewMap(location: checkout.deliveryLocation!),
+                    const SizedBox(height: 12),
+                  ],
                   TextFormField(
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
@@ -424,12 +654,24 @@ class _CheckoutViewState extends State<_CheckoutView> {
                         color: p.brandSoft,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Text(
-                        'Lokasi terkonfirmasi · '
-                        '${checkout.deliveryLocation!.latitude.toStringAsFixed(6)}, '
-                        '${checkout.deliveryLocation!.longitude.toStringAsFixed(6)}'
-                        '${checkout.deliveryLocation!.accuracy == null ? '' : ' · akurasi ±${checkout.deliveryLocation!.accuracy!.round()} m'}',
-                        style: text.bodySmall?.copyWith(color: p.brandText),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _structuredAddress(checkout.deliveryLocation!),
+                            style: text.bodySmall?.copyWith(
+                              color: p.brandText,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Lat ${checkout.deliveryLocation!.latitude.toStringAsFixed(6)} · '
+                            'Lon ${checkout.deliveryLocation!.longitude.toStringAsFixed(6)}'
+                            '${checkout.deliveryLocation!.accuracy == null ? '' : ' · akurasi ±${checkout.deliveryLocation!.accuracy!.round()} m'}',
+                            style: text.bodySmall?.copyWith(color: p.brandText),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -461,24 +703,93 @@ class _CheckoutViewState extends State<_CheckoutView> {
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-            if (shipping.isConfigured && shipping.hasMappedCouriers) ...[
-              const SizedBox(height: 12),
-              _Section(
-                icon: Icons.explore_outlined,
-                title: 'Tujuan & Ongkir Otomatis',
-                error: shippingError,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                  if (shipping.isConfigured && shipping.hasMappedCouriers) ...[
+                    const SizedBox(height: 16),
+                    const Divider(height: 1),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.explore_outlined,
+                          size: 18,
+                          color: p.brandText,
+                        ),
+                        const SizedBox(width: 8),
+                        Text('Tujuan Pengiriman', style: text.titleSmall),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (shipping.destination != null)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: p.brandSoft,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.check_circle_outline_rounded,
+                              size: 18,
+                              color: p.brandText,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${_destinationAutoMatched ? 'Cocok otomatis' : 'Dipilih manual'}: '
+                                '${shipping.destination!.label}',
+                                style: text.bodySmall?.copyWith(
+                                  color: p.brandText,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (_destinationMatchNote != null)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: p.neutralSoft,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.info_outline_rounded,
+                              size: 18,
+                              color: p.warning,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _destinationMatchNote!,
+                                style: text.bodySmall?.copyWith(
+                                  color: p.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (checkout.deliveryLocation != null)
+                      Text(
+                        'Tujuan otomatis belum dipilih. Cari kecamatan atau kota tujuan secara manual.',
+                        style: text.bodySmall?.copyWith(color: p.textSecondary),
+                      ),
+                    const SizedBox(height: 8),
                     TextField(
                       controller: _destinationSearch,
                       onChanged: shipping.searchDestinations,
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
-                        hintText: 'Cari kecamatan atau kota tujuan',
+                        hintText: shipping.destination != null
+                            ? 'Cari manual untuk mengganti tujuan'
+                            : 'Cari kecamatan atau kota tujuan',
                         prefixIcon: const Icon(Icons.search_rounded),
                         suffixIcon: shipping.isSearching
                             ? const Padding(
@@ -531,124 +842,76 @@ class _CheckoutViewState extends State<_CheckoutView> {
                           ),
                         ),
                       ),
-                    if (shipping.destination != null) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: p.brandSoft,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.place_rounded,
-                              size: 18,
-                              color: p.brandText,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                shipping.destination!.label,
-                                style: text.bodySmall?.copyWith(
-                                  color: p.brandText,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      if (shipping.isLoadingQuotes)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 12),
-                          child: Center(
-                            child: SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          ),
-                        )
-                      else if (shipping.quoteError != null)
-                        Text(
-                          shipping.quoteError!,
-                          style: text.bodySmall?.copyWith(color: p.danger),
-                        )
-                      else ...[
-                        for (final quote in shipping.quotes) ...[
-                          OptionTile(
-                            title: quote.label,
-                            subtitle: [
-                              if ((quote.description ?? '').trim().isNotEmpty)
-                                quote.description!,
-                              if ((quote.etd ?? '').trim().isNotEmpty)
-                                'Estimasi ${quote.etd}',
-                            ].join(' · '),
-                            trailing: formatRupiah(quote.cost),
-                            selected:
-                                shipping.quote?.courierCode ==
-                                    quote.courierCode &&
-                                shipping.quote?.service == quote.service,
-                            onTap: () => _selectQuote(quote),
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        if (shipping.weightGram > 0)
-                          Text(
-                            'Berat total: ${shipping.weightGram} gram',
-                            style: text.bodySmall?.copyWith(
-                              color: p.textSecondary,
-                            ),
-                          ),
-                      ],
-                    ],
                   ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            _Section(
-              icon: Icons.local_shipping_outlined,
-              title: 'Kurir Pengiriman',
-              error: checkout.serverErrors['kurir_id'],
-              child: Column(
-                children: [
-                  for (final courier in checkout.couriers) ...[
-                    OptionTile(
-                      title: courier.nama,
-                      subtitle: courier.hasRajaOngkirCode
-                          ? quoteMatchesCourier &&
-                                    checkout.courier?.id == courier.id
-                                ? '${selectedQuote.label} · estimasi ${selectedQuote.etd ?? '-'}'
-                                : 'Pilih layanan ongkir otomatis di atas'
-                          : null,
-                      trailing: formatRupiah(
-                        quoteMatchesCourier &&
-                                checkout.courier?.id == courier.id
-                            ? selectedQuote.cost
-                            : courier.tarif,
-                      ),
-                      selected: checkout.courier?.id == courier.id,
-                      onTap: () => _selectCourier(courier),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      shippingNote,
-                      style: text.bodySmall?.copyWith(
-                        color: shipping.statusError != null
-                            ? p.warning
-                            : p.textSecondary,
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
+            const SizedBox(height: 12),
+            _Section(
+              icon: Icons.local_shipping_outlined,
+              title: 'Pilih Kurir',
+              error: checkout.serverErrors['kurir_id'],
+              child: Column(
+                children: [
+                  if (shipping.isLoadingStatus)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Center(
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    )
+                  else ...[
+                    for (final courier in checkout.couriers) ...[
+                      OptionTile(
+                        title: courier.nama,
+                        subtitle: courier.isExternal
+                            ? 'Kurir eksternal · ongkir dihitung dari RajaOngkir'
+                            : 'Kurir toko · tarif tetap',
+                        trailing: courier.isExternal
+                            ? (quoteMatchesCourier &&
+                                      checkout.courier?.id == courier.id
+                                  ? formatRupiah(selectedQuote.cost)
+                                  : 'Pilih layanan')
+                            : formatRupiah(courier.tarif),
+                        selected: checkout.courier?.id == courier.id,
+                        onTap: () => _selectCourier(courier),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        shippingNote,
+                        style: text.bodySmall?.copyWith(
+                          color: shipping.statusError != null
+                              ? p.warning
+                              : p.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (_courierChosen) ...[
+              const SizedBox(height: 12),
+              _Section(
+                icon: Icons.route_outlined,
+                title: 'Pilih Layanan Pengiriman',
+                error: shippingError,
+                child: _serviceSection(
+                  shipping: shipping,
+                  selectedCourier: selectedCourier,
+                  quoteMatchesCourier: quoteMatchesCourier,
+                  palette: p,
+                  text: text,
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             _Section(
               icon: Icons.account_balance_wallet_outlined,
@@ -692,7 +955,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
                   const Divider(height: 20),
                   _SummaryRow('Subtotal produk', formatRupiah(cart.subtotal)),
                   const SizedBox(height: 6),
-                  _SummaryRow('Ongkos kirim', formatRupiah(shippingCost)),
+                  _SummaryRow('Ongkos kirim', shippingCostLabel),
                   const SizedBox(height: 10),
                   _SummaryRow(
                     'Perkiraan total',
@@ -716,9 +979,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
     }
 
     final quoteReady =
-        !shipping.isConfigured ||
-        checkout.courier?.hasRajaOngkirCode != true ||
-        (shipping.destination != null && quoteMatchesCourier);
+        !needsQuote || (shipping.destination != null && quoteMatchesCourier);
     final canSubmit =
         cart.hasLoaded &&
         !cart.isEmpty &&
@@ -752,6 +1013,74 @@ class _CheckoutViewState extends State<_CheckoutView> {
               ),
             )
           : null,
+    );
+  }
+}
+
+class _LocationPreviewMap extends StatelessWidget {
+  const _LocationPreviewMap({required this.location});
+
+  final DeliveryLocation location;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final center = LatLng(location.latitude, location.longitude);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        height: 150,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: FlutterMap(
+                  options: MapOptions(
+                    initialCenter: center,
+                    initialZoom: 16,
+                    minZoom: 3,
+                    maxZoom: 19,
+                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.example.tokotani',
+                      maxNativeZoom: 19,
+                    ),
+                    MarkerLayer(
+                      markers: [
+                        Marker(
+                          point: center,
+                          width: 44,
+                          height: 44,
+                          child: Icon(
+                            Icons.location_pin,
+                            size: 40,
+                            color: p.warning,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              right: 6,
+              bottom: 4,
+              child: Text(
+                '© OpenStreetMap',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: p.textSecondary,
+                  backgroundColor: p.surface.withValues(alpha: 0.8),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
