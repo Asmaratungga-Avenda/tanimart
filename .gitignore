@@ -1,3 +1,5 @@
-.agent/
+.agents/
 .opencode/
 AGENTS.md
+.gitignore
+skills-lock.json

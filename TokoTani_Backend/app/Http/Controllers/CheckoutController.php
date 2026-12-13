@@ -72,7 +72,7 @@ class CheckoutController extends Controller
 
     public function index()
     {
-        $orders = Order::with(['items.product', 'courier', 'paymentMethod'])
+        $orders = Order::with(['items.product', 'courier', 'paymentMethod', 'latestPayment'])
             ->where('customer_id', request()->user()->id)
             ->latest()
             ->get();
@@ -87,7 +87,7 @@ class CheckoutController extends Controller
 
     public function show($id)
     {
-        $order = Order::with(['items.product', 'courier', 'paymentMethod'])
+        $order = Order::with(['items.product', 'courier', 'paymentMethod', 'latestPayment', 'payments'])
             ->where('customer_id', request()->user()->id)
             ->find($id);
 
@@ -188,6 +188,14 @@ class CheckoutController extends Controller
                 'gagal',
                 409,
                 'Pembayaran hanya dapat dikonfirmasi pada pesanan yang masih menunggu pembayaran.'
+            );
+        }
+
+        if (\App\Models\PaymentTransaction::where('order_id', $order->id)->exists()) {
+            return $this->jsonResponse(
+                'gagal',
+                409,
+                'Pesanan ini menggunakan pembayaran Midtrans. Buka instruksi pembayaran untuk melanjutkan.'
             );
         }
 

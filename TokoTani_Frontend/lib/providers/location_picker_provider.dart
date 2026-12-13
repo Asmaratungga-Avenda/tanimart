@@ -96,9 +96,7 @@ class LocationPickerProvider extends ChangeNotifier {
       _isResolvingAddress = true;
       _notify();
       unawaited(
-        resolveAddress(
-          LatLng(_location!.latitude, _location!.longitude),
-        ),
+        resolveAddress(LatLng(_location!.latitude, _location!.longitude)),
       );
     }
   }
@@ -302,6 +300,11 @@ class LocationPickerProvider extends ChangeNotifier {
         latitude: point.latitude,
         longitude: point.longitude,
         accuracy: current.accuracy,
+        village: resolved.village,
+        district: resolved.district,
+        city: resolved.city,
+        province: resolved.province,
+        postalCode: resolved.postalCode,
       );
       _query = resolved.address;
       _isResolvingAddress = false;

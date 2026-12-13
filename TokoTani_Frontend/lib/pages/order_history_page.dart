@@ -121,7 +121,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
             ),
           );
         } else {
-          final hasBanner = provider.errorMessage != null;
+          final hasBanner = provider.errorMessage != null || provider.isFromCache;
           body = RefreshIndicator(
             onRefresh: provider.loadOrders,
             child: ListView.separated(
@@ -132,9 +132,13 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
               itemBuilder: (context, index) {
                 if (hasBanner) {
                   if (index == 0) {
+                    final bannerMsg = provider.errorMessage ??
+                        'Menampilkan data tersimpan (offline). Tarik untuk memperbarui.';
                     return InlineBanner(
-                      message: provider.errorMessage!,
-                      icon: Icons.info_outline_rounded,
+                      message: bannerMsg,
+                      icon: provider.isFromCache
+                          ? Icons.cloud_off_rounded
+                          : Icons.info_outline_rounded,
                       actionLabel: 'Muat ulang',
                       onAction: provider.loadOrders,
                     );

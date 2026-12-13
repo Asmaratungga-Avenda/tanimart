@@ -4,6 +4,8 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\KurirController;
+use App\Http\Controllers\MidtransNotificationController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ShippingController;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +24,9 @@ Route::get('/couriers', [CheckoutController::class, 'couriers']);
 Route::get('/metode-pembayaran', [CheckoutController::class, 'paymentMethods']);
 Route::get('/payment-methods', [CheckoutController::class, 'paymentMethods']);
 Route::get('/wilayah', [KurirController::class, 'index']);
+
+Route::post('/midtrans/notification', [MidtransNotificationController::class, 'handle'])
+    ->middleware('throttle:120,1');
 
 Route::get('/banners', [ProductController::class, 'banners']);
 Route::get('/banner', [ProductController::class, 'banners']);
@@ -53,6 +58,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/pesanan/{id}', [CheckoutController::class, 'show']);
     Route::post('/pesanan/{id}/pembayaran', [CheckoutController::class, 'pembayaran']);
     Route::post('/pesanan/{id}/selesai', [CheckoutController::class, 'selesai']);
+    Route::get('/pembayaran/banks', [PaymentController::class, 'banks']);
+    Route::post('/pesanan/{id}/pembayaran/midtrans', [PaymentController::class, 'start']);
+    Route::get('/pesanan/{id}/pembayaran', [PaymentController::class, 'show']);
+    Route::post('/pesanan/{id}/pembayaran/refresh', [PaymentController::class, 'refresh']);
+    Route::get('/pesanan/{id}/pembayaran/riwayat', [PaymentController::class, 'history']);
     Route::get('/orders', [CheckoutController::class, 'index']);
     Route::get('/orders/{id}', [CheckoutController::class, 'show']);
 

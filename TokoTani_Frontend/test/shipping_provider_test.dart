@@ -262,6 +262,101 @@ void main() {
     },
   );
 
+  test(
+    'layanan hanya dimuat untuk kurir terpilih dan tidak tercampur',
+    () async {
+      final postedCouriers = <List<dynamic>>[];
+      ApiService.httpClient = MockClient((request) async {
+        if (request.method == 'POST' &&
+            request.url.path.endsWith('/shipping/cost')) {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          postedCouriers.add(body['couriers'] as List<dynamic>);
+          return _json({
+            'status': 'sukses',
+            'data': {
+              'destination_id': 22,
+              'weight_gram': 1000,
+              'services': [
+                {
+                  'courier_code': 'jne',
+                  'courier_name': 'JNE',
+                  'service': 'REG',
+                  'cost': 12000,
+                },
+                {
+                  'courier_code': 'pos',
+                  'courier_name': 'POS',
+                  'service': 'REG',
+                  'cost': 15000,
+                },
+              ],
+            },
+          });
+        }
+        return _json({'status': 'gagal', 'message': 'Tidak ditemukan'}, 404);
+      });
+
+      final provider = ShippingProvider();
+      provider.selectDestination(
+        const ShippingDestination(id: 22, label: 'Coblong, Bandung'),
+      );
+
+      await provider.loadQuotesForCourier(courierCode: 'jne', items: const []);
+      expect(provider.quotesCourierCode, 'jne');
+      expect(provider.quotes, hasLength(1));
+      expect(provider.quotes.single.courierCode, 'jne');
+      provider.selectQuote(provider.quotes.single);
+
+      await provider.loadQuotesForCourier(courierCode: 'pos', items: const []);
+      expect(provider.quotesCourierCode, 'pos');
+      expect(provider.quotes, hasLength(1));
+      expect(provider.quotes.single.courierCode, 'pos');
+      expect(provider.quote, isNull);
+      expect(postedCouriers, [
+        ['jne'],
+        ['pos'],
+      ]);
+    },
+  );
+
+  test(
+    'invalidateQuotes menghapus tarif lama tanpa menghapus tujuan',
+    () async {
+      ApiService.httpClient = MockClient((request) async {
+        return _json({
+          'status': 'sukses',
+          'data': {
+            'weight_gram': 1000,
+            'services': [
+              {
+                'courier_code': 'jne',
+                'courier_name': 'JNE',
+                'service': 'REG',
+                'cost': 12000,
+              },
+            ],
+          },
+        });
+      });
+
+      final provider = ShippingProvider();
+      provider.selectDestination(
+        const ShippingDestination(id: 22, label: 'Coblong, Bandung'),
+      );
+      await provider.loadQuotesForCourier(courierCode: 'jne', items: const []);
+      provider.selectQuote(provider.quotes.single);
+      expect(provider.quote, isNotNull);
+
+      provider.invalidateQuotes();
+
+      expect(provider.destination?.id, 22);
+      expect(provider.quotes, isEmpty);
+      expect(provider.quote, isNull);
+      expect(provider.quotesCourierCode, isNull);
+      expect(provider.weightGram, 0);
+    },
+  );
+
   test('pencarian beberapa lokasi mengembalikan id yang berbeda', () async {
     ApiService.httpClient = MockClient((request) async {
       final query = request.url.queryParameters['search'];
@@ -281,11 +376,7 @@ void main() {
     });
 
     final provider = ShippingProvider(searchDebounce: Duration.zero);
-    const expectedIds = {
-      'Tanjungrejo': 46776,
-      'Bandung': 22,
-      'Surabaya': 444,
-    };
+    const expectedIds = {'Tanjungrejo': 46776, 'Bandung': 22, 'Surabaya': 444};
 
     for (final entry in expectedIds.entries) {
       provider.searchDestinations(entry.key);
@@ -368,10 +459,7 @@ void main() {
 
     final provider = ShippingProvider();
     const destinations = [
-      ShippingDestination(
-        id: 46776,
-        label: 'Tanjungrejo, Sukun, Kota Malang',
-      ),
+      ShippingDestination(id: 46776, label: 'Tanjungrejo, Sukun, Kota Malang'),
       ShippingDestination(id: 22, label: 'Coblong, Kota Bandung'),
       ShippingDestination(id: 444, label: 'Gubeng, Kota Surabaya'),
     ];

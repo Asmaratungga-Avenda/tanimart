@@ -1057,6 +1057,244 @@ class ShippingTest extends TestCase
         });
     }
 
+    public function test_resolve_destination_accepts_jakarta_when_city_field_is_province(): void
+    {
+        $this->configureRajaOngkir();
+        Http::fake([
+            'rajaongkir.test/api/v1/destination/domestic-destination*' => Http::response([
+                'meta' => ['code' => 200, 'status' => 'success'],
+                'data' => [
+                    [
+                        'id' => 17569,
+                        'label' => 'RAGUNAN, PASAR MINGGU, JAKARTA SELATAN, DKI JAKARTA, 12550',
+                        'province_name' => 'DKI JAKARTA',
+                        'city_name' => 'JAKARTA SELATAN',
+                        'district_name' => 'PASAR MINGGU',
+                        'subdistrict_name' => 'RAGUNAN',
+                        'zip_code' => '12550',
+                    ],
+                ],
+            ]),
+        ]);
+
+        // Nominatim menaruh provinsi DKI di field city dan kotamadya di district.
+        $this->postJson('/api/shipping/resolve-destination', [
+            'address' => 'Ragunan, Pasar Minggu, Jakarta Selatan, Daerah Khusus Ibukota Jakarta',
+            'village' => 'Ragunan',
+            'district' => 'Jakarta Selatan',
+            'city' => 'Daerah Khusus Ibukota Jakarta',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.matched', true)
+            ->assertJsonPath('data.destination.id', 17569);
+    }
+
+    public function test_resolve_destination_tries_next_component_when_first_results_fail_region(): void
+    {
+        $this->configureRajaOngkir();
+        Http::fake(function ($request) {
+            $search = (string) ($request['search'] ?? '');
+
+            if (stripos($search, 'Tanjungrejo') !== false) {
+                return Http::response([
+                    'meta' => ['code' => 200, 'status' => 'success'],
+                    'data' => [
+                        [
+                            'id' => 39872,
+                            'label' => 'TANJUNGREJO, MADIUN, JAWA TIMUR',
+                            'province_name' => 'JAWA TIMUR',
+                            'city_name' => 'MADIUN',
+                            'district_name' => 'MADIUN',
+                            'subdistrict_name' => 'TANJUNGREJO',
+                            'zip_code' => '63151',
+                        ],
+                    ],
+                ]);
+            }
+
+            if (stripos($search, 'Sukun') !== false) {
+                return Http::response([
+                    'meta' => ['code' => 200, 'status' => 'success'],
+                    'data' => [
+                        [
+                            'id' => 46776,
+                            'label' => 'TANJUNGREJO, SUKUN, MALANG, JAWA TIMUR, 65147',
+                            'province_name' => 'JAWA TIMUR',
+                            'city_name' => 'MALANG',
+                            'district_name' => 'SUKUN',
+                            'subdistrict_name' => 'TANJUNGREJO',
+                            'zip_code' => '65147',
+                        ],
+                    ],
+                ]);
+            }
+
+            return Http::response([
+                'meta' => ['code' => 404, 'status' => 'error', 'message' => 'Domestic Destinations Data not found'],
+            ], 404);
+        });
+
+        $this->postJson('/api/shipping/resolve-destination', [
+            'address' => 'Tanjungrejo, Kec. Sukun, Kota Malang, Jawa Timur 65147',
+            'village' => 'Tanjungrejo',
+            'district' => 'Sukun',
+            'city' => 'Kota Malang',
+            'province' => 'Jawa Timur',
+            'postal_code' => '65147',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.matched', true)
+            ->assertJsonPath('data.destination.id', 46776)
+            ->assertJsonPath('data.query', 'Sukun');
+    }
+
+    public function test_resolve_destination_uses_district_before_village_with_same_name(): void
+    {
+        $this->configureRajaOngkir();
+
+        Http::fake(function ($request) {
+            $search = (string) ($request['search'] ?? '');
+
+            if (stripos($search, 'Cimaung') !== false) {
+                return Http::response([
+                    'meta' => ['code' => 200, 'status' => 'success'],
+                    'data' => [
+                        [
+                            'id' => 5062,
+                            'label' => 'SUKAMAJU, CIMAUNG, BANDUNG, JAWA BARAT, 40374',
+                            'province_name' => 'JAWA BARAT',
+                            'city_name' => 'BANDUNG',
+                            'district_name' => 'CIMAUNG',
+                            'subdistrict_name' => 'SUKAMAJU',
+                            'zip_code' => '40374',
+                        ],
+                    ],
+                ]);
+            }
+
+            if (stripos($search, 'Sukamaju') !== false) {
+                return Http::response([
+                    'meta' => ['code' => 200, 'status' => 'success'],
+                    'data' => [
+                        [
+                            'id' => 4908,
+                            'label' => 'SUKAMAJU, CIBEUNYING KIDUL, BANDUNG, JAWA BARAT, 40121',
+                            'province_name' => 'JAWA BARAT',
+                            'city_name' => 'BANDUNG',
+                            'district_name' => 'CIBEUNYING KIDUL',
+                            'subdistrict_name' => 'SUKAMAJU',
+                            'zip_code' => '40121',
+                        ],
+                    ],
+                ]);
+            }
+
+            return Http::response(['meta' => ['code' => 404, 'message' => 'not found']], 404);
+        });
+
+        // Desa Sukamaju ada di banyak kecamatan. Pencarian harus memakai
+        // kecamatan Cimaung lebih dulu, bukan desa Sukamaju yang lebih umum.
+        $this->postJson('/api/shipping/resolve-destination', [
+            'address' => 'Sukamaju, Kec. Cimaung, Kabupaten Bandung, Jawa Barat 40374',
+            'village' => 'Sukamaju',
+            'district' => 'Cimaung',
+            'city' => 'Kabupaten Bandung',
+            'province' => 'Jawa Barat',
+            'postal_code' => '40374',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.matched', true)
+            ->assertJsonPath('data.destination.id', 5062)
+            ->assertJsonPath('data.query', 'Cimaung');
+    }
+
+    public function test_resolve_destination_rejects_candidate_from_another_city(): void
+    {
+        $this->configureRajaOngkir();
+
+        Http::fake([
+            'rajaongkir.test/api/v1/destination/domestic-destination*' => Http::response([
+                'meta' => ['code' => 200, 'status' => 'success'],
+                'data' => [
+                    [
+                        'id' => 998,
+                        'label' => 'COBLONG, CIMAHI TENGAH, CIMAHI, JAWA BARAT',
+                        'province_name' => 'JAWA BARAT',
+                        'city_name' => 'CIMAHI',
+                        'district_name' => 'CIMAHI TENGAH',
+                        'subdistrict_name' => 'COBLONG',
+                        'zip_code' => '40511',
+                    ],
+                ],
+            ]),
+        ]);
+
+        $this->postJson('/api/shipping/resolve-destination', [
+            'address' => 'Coblong, Kota Bandung, Jawa Barat',
+            'village' => 'Coblong',
+            'district' => 'Coblong',
+            'city' => 'Kota Bandung',
+            'province' => 'Jawa Barat',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.matched', false)
+            ->assertJsonPath('data.reason', 'invalid_region')
+            ->assertJsonPath('data.destination', null);
+    }
+
+    public function test_resolve_destination_does_not_guess_from_city_alone(): void
+    {
+        $this->configureRajaOngkir();
+        Http::fake();
+
+        $this->postJson('/api/shipping/resolve-destination', [
+            'address' => 'Kota Bandung, Jawa Barat',
+            'city' => 'Kota Bandung',
+            'province' => 'Jawa Barat',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.matched', false)
+            ->assertJsonPath('data.reason', 'incomplete_address')
+            ->assertJsonPath('data.destination', null);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_resolve_destination_uses_district_for_jakarta_kecamatan(): void
+    {
+        $this->configureRajaOngkir();
+
+        Http::fake([
+            'rajaongkir.test/api/v1/destination/domestic-destination*' => Http::response([
+                'meta' => ['code' => 200, 'status' => 'success'],
+                'data' => [
+                    [
+                        'id' => 17569,
+                        'label' => 'RAGUNAN, PASAR MINGGU, JAKARTA SELATAN, DKI JAKARTA, 12550',
+                        'province_name' => 'DKI JAKARTA',
+                        'city_name' => 'JAKARTA SELATAN',
+                        'district_name' => 'PASAR MINGGU',
+                        'subdistrict_name' => 'RAGUNAN',
+                        'zip_code' => '12550',
+                    ],
+                ],
+            ]),
+        ]);
+
+        $this->postJson('/api/shipping/resolve-destination', [
+            'address' => 'Ragunan, Pasar Minggu, Jakarta Selatan, DKI Jakarta 12550',
+            'village' => 'Ragunan',
+            'district' => 'Pasar Minggu',
+            'city' => 'Jakarta Selatan',
+            'province' => 'DKI Jakarta',
+            'postal_code' => '12550',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.matched', true)
+            ->assertJsonPath('data.destination.id', 17569)
+            ->assertJsonPath('data.query', 'Pasar Minggu');
+    }
+
     private function configureRajaOngkir(): void
     {
         config([

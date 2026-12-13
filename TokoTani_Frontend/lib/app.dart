@@ -10,6 +10,7 @@ import 'providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
 import 'providers/navigation_provider.dart';
 import 'providers/order_provider.dart';
+import 'providers/payment_provider.dart';
 import 'providers/product_provider.dart';
 import 'providers/theme_provider.dart';
 import 'widgets/app_button.dart';
@@ -45,6 +46,7 @@ class TaniMartApp extends StatelessWidget {
           create: (_) => OrderProvider(),
           update: (_, auth, orders) => orders!..bindUser(auth.userId),
         ),
+        ChangeNotifierProvider(create: (_) => PaymentProvider()),
       ],
       child: _AppView(home: home),
     );

@@ -4,12 +4,22 @@ class DeliveryLocation {
     required this.latitude,
     required this.longitude,
     this.accuracy,
+    this.village,
+    this.district,
+    this.city,
+    this.province,
+    this.postalCode,
   });
 
   final String address;
   final double latitude;
   final double longitude;
   final double? accuracy;
+  final String? village;
+  final String? district;
+  final String? city;
+  final String? province;
+  final String? postalCode;
 
   bool get isValid =>
       address.trim().isNotEmpty &&

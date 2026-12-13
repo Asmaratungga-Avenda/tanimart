@@ -8,12 +8,15 @@ import '../core/utils/ui.dart';
 import '../models/order.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/order_provider.dart';
+import '../providers/payment_provider.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/product_image.dart';
 import '../widgets/state_views.dart';
 import '../widgets/status_badge.dart';
+import 'bank_selection_page.dart';
+import 'payment_instruction_page.dart';
 
 /// Rincian pesanan: status, pengiriman, produk, pembayaran, dan aksi pelanggan.
 class OrderDetailPage extends StatefulWidget {
@@ -30,7 +33,12 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _load();
+      if (mounted) {
+        context.read<PaymentProvider>().loadPayment(widget.orderId);
+      }
+    });
   }
 
   Future<void> _load() async {
@@ -38,13 +46,33 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   }
 
   Future<void> _pay(OrderModel order) async {
+    final methodName = (order.paymentMethod?.nama ?? '').toLowerCase();
+    final useMidtrans =
+        methodName.contains('transfer') ||
+        methodName.contains('bank') ||
+        methodName.contains('midtrans');
+    if (useMidtrans) {
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => BankSelectionPage(order: order),
+        ),
+      );
+      return;
+    }
     final provider = context.read<OrderProvider>();
-    final error = await provider.confirmPayment(order.id, order.paymentMethodId);
+    final error = await provider.confirmPayment(
+      order.id,
+      order.paymentMethodId,
+    );
     if (!mounted) return;
     if (error != null) {
       showAppSnack(context, error, error: true);
     } else {
-      showAppSnack(context, 'Konfirmasi pembayaran terkirim. Menunggu verifikasi.');
+      showAppSnack(
+        context,
+        'Konfirmasi pembayaran terkirim. Menunggu verifikasi.',
+      );
     }
   }
 
@@ -69,6 +97,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<OrderProvider>();
+    final paymentProvider = context.watch<PaymentProvider>();
     final order = provider.detail(widget.orderId) ?? widget.initialOrder;
     final loadError = provider.detailError(widget.orderId);
     final p = context.palette;
@@ -221,6 +250,51 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ),
               ],
             ),
+            if (paymentProvider.payment != null) ...[
+              const SizedBox(height: 12),
+              _Block(
+                title: 'Riwayat Pembayaran Midtrans',
+                icon: Icons.receipt_long_outlined,
+                children: [
+                  _Line('Bank', paymentProvider.payment!.bankName),
+                  _Line('Metode', paymentProvider.payment!.paymentTypeLabel),
+                  _Line('Status', paymentProvider.payment!.statusLabel),
+                  _Line(
+                    'Nominal',
+                    formatRupiah(paymentProvider.payment!.grossAmount),
+                  ),
+                  _Line(
+                    'Order ID',
+                    paymentProvider.payment!.midtransOrderId ?? '-',
+                  ),
+                  _Line(
+                    'Waktu',
+                    formatDateTime(paymentProvider.payment!.transactionTime),
+                  ),
+                  _Line(
+                    'Batas',
+                    formatDateTime(paymentProvider.payment!.expiryTime),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => PaymentInstructionPage(
+                              order: order,
+                              initialPayment: paymentProvider.payment,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.visibility_outlined),
+                      label: const Text('Lihat instruksi'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -236,8 +310,19 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: canPay
                       ? PrimaryButton(
-                          label: 'Konfirmasi Pembayaran',
-                          icon: Icons.verified_outlined,
+                          label:
+                              (order.paymentMethod?.nama ?? '')
+                                      .toLowerCase()
+                                      .contains('bank') ||
+                                  (order.paymentMethod?.nama ?? '')
+                                      .toLowerCase()
+                                      .contains('transfer') ||
+                                  (order.paymentMethod?.nama ?? '')
+                                      .toLowerCase()
+                                      .contains('midtrans')
+                              ? 'Bayar Sekarang'
+                              : 'Konfirmasi Pembayaran',
+                          icon: Icons.account_balance_outlined,
                           loading: busy,
                           onPressed: () => _pay(order),
                         )
@@ -265,7 +350,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     icon: Icons.storefront_outlined,
                     onPressed: () {
                       Navigator.of(context).popUntil((route) => route.isFirst);
-                      context.read<NavigationProvider>().select(AppTab.products);
+                      context.read<NavigationProvider>().select(
+                        AppTab.products,
+                      );
                     },
                   ),
                 ),
@@ -331,7 +418,13 @@ class _StatusStepper extends StatelessWidget {
     }
 
     // Tahap aktif: 0 dibuat/menunggu bayar, 1 diproses, 2 dikirim, 3 selesai.
-    final current = rank <= 1 ? 0 : rank <= 3 ? 1 : rank <= 5 ? 2 : 3;
+    final current = rank <= 1
+        ? 0
+        : rank <= 3
+        ? 1
+        : rank <= 5
+        ? 2
+        : 3;
     final allDone = rank == 6;
 
     Widget node(int i) {
@@ -400,7 +493,9 @@ class _StatusStepper extends StatelessWidget {
                     color: i <= current || allDone
                         ? p.textPrimary
                         : p.textSecondary,
-                    fontWeight: i == current ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: i == current
+                        ? FontWeight.w700
+                        : FontWeight.w500,
                   ),
                 ),
               ),

@@ -54,4 +54,29 @@ return [
         'cache_ttl' => (int) env('RAJAONGKIR_CACHE_TTL', 600),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Midtrans
+    |--------------------------------------------------------------------------
+    |
+    | Server Key dan notification secret hanya boleh berada di backend. Flutter
+    | tidak pernah menerima kredensial ini; aplikasi hanya menerima nomor VA,
+    | Bill Key, Biller Code, nominal, status, dan batas pembayaran.
+    |
+    */
+
+    'midtrans' => [
+        'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
+        'merchant_id' => env('MIDTRANS_MERCHANT_ID'),
+        'server_key' => env('MIDTRANS_SERVER_KEY'),
+        'notification_secret' => env('MIDTRANS_NOTIFICATION_SECRET'),
+        'base_url' => rtrim((string) env('MIDTRANS_BASE_URL', 'https://api.sandbox.midtrans.com'), '/'),
+        'enabled_banks' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('MIDTRANS_ENABLED_BANKS', 'bca,bni,bri,mandiri,permata'))
+        ))),
+        'expiry_hours' => (int) env('MIDTRANS_EXPIRY_HOURS', 24),
+        'timeout' => (int) env('MIDTRANS_TIMEOUT', 20),
+    ],
+
 ];
