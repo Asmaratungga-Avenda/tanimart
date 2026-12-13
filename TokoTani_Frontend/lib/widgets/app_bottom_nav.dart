@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
+import '../core/theme/app_tokens.dart';
+import 'motion/spring_press.dart';
 
 /// Navigasi bawah lima item. Keranjang berada di tengah sebagai tombol bulat
-/// menonjol dengan lencana jumlah, mengikuti desain Figma.
+/// yang sedikit terangkat, sisanya memakai penanda pil tipis saat aktif.
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({
     super.key,
@@ -16,8 +19,8 @@ class AppBottomNav extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final int cartCount;
 
-  static const double _barHeight = 62;
-  static const double _bump = 18;
+  static const double _barHeight = 66;
+  static const double _bump = 14;
 
   @override
   Widget build(BuildContext context) {
@@ -39,15 +42,30 @@ class AppBottomNav extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(selected ? activeIcon : icon, size: 24, color: color),
+                  AnimatedContainer(
+                    duration: AppMotion.interaction,
+                    curve: AppMotion.springCurve,
+                    width: 46,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: selected ? p.brandSoft : Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Icon(
+                      selected ? activeIcon : icon,
+                      size: 22,
+                      color: color,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: text.labelSmall?.copyWith(
+                      fontSize: 10.5,
                       color: color,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
                 ],
@@ -64,9 +82,6 @@ class AppBottomNav extends StatelessWidget {
       decoration: BoxDecoration(
         color: p.surface,
         border: Border(top: BorderSide(color: p.border)),
-        boxShadow: [
-          BoxShadow(color: p.shadow, blurRadius: 12, offset: const Offset(0, -2)),
-        ],
       ),
       child: SafeArea(
         top: false,
@@ -92,17 +107,18 @@ class AppBottomNav extends StatelessWidget {
                       child: Align(
                         alignment: Alignment.bottomCenter,
                         child: Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.only(bottom: 7),
                           child: Text(
                             'Keranjang',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: text.labelSmall?.copyWith(
+                              fontSize: 10.5,
                               color: cartSelected
                                   ? p.brandText
                                   : p.textSecondary,
                               fontWeight: cartSelected
-                                  ? FontWeight.w700
+                                  ? FontWeight.w600
                                   : FontWeight.w500,
                             ),
                           ),
@@ -159,61 +175,90 @@ class _CartButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: count > 0 ? 'Keranjang, $count produk' : 'Keranjang',
-      child: SizedBox(
-        width: 64,
-        height: 56,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            Material(
-              color: p.brand,
-              shape: CircleBorder(side: BorderSide(color: p.surface, width: 3)),
-              elevation: 3,
-              shadowColor: p.shadow,
-              child: InkWell(
-                onTap: onTap,
-                customBorder: const CircleBorder(),
-                child: SizedBox(
-                  width: 54,
-                  height: 54,
-                  child: Icon(
-                    Icons.shopping_bag_rounded,
-                    color: p.onBrand,
-                    size: 26,
-                  ),
+    return SpringPress(
+      scale: 0.94,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: count > 0 ? 'Keranjang, $count produk' : 'Keranjang',
+        child: SizedBox(
+          width: 62,
+          height: 54,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              AnimatedContainer(
+                duration: AppMotion.interaction,
+                curve: AppMotion.springCurve,
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  color: p.brand,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: p.surface, width: 3),
+                  boxShadow: [
+                    BoxShadow(
+                      color: p.shadow,
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
-              ),
-            ),
-            if (count > 0)
-              Positioned(
-                top: 0,
-                right: 2,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                  decoration: BoxDecoration(
-                    color: scheme.error,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: p.surface, width: 1.5),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    count > 99 ? '99+' : '$count',
-                    style: TextStyle(
-                      color: scheme.onError,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      height: 1.2,
+                child: Material(
+                  color: Colors.transparent,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    onTap: onTap,
+                    customBorder: const CircleBorder(),
+                    child: Icon(
+                      Icons.shopping_bag_rounded,
+                      color: p.onBrand,
+                      size: 24,
                     ),
                   ),
                 ),
               ),
-          ],
+              if (count > 0)
+                Positioned(
+                  top: 0,
+                  right: 3,
+                  child: AnimatedSwitcher(
+                    duration: AppMotion.micro,
+                    switchInCurve: AppMotion.springCurve,
+                    switchOutCurve: AppMotion.exitCurve,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(scale: animation, child: child),
+                    ),
+                    child: Container(
+                      key: ValueKey<int>(count),
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      constraints: const BoxConstraints(
+                        minWidth: 18,
+                        minHeight: 18,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.error,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: p.surface, width: 1.5),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        count > 99 ? '99+' : '$count',
+                        style: TextStyle(
+                          color: scheme.onError,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/navigation/app_route.dart';
 import '../core/theme/app_palette.dart';
+import '../core/theme/app_tokens.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/order_status.dart';
 import '../core/utils/ui.dart';
@@ -13,6 +15,8 @@ import '../providers/payment_provider.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/inline_banner.dart';
+import '../widgets/motion/staggered_entrance.dart';
+import '../widgets/payment/payment_history_tile.dart';
 import '../widgets/product_image.dart';
 import '../widgets/state_views.dart';
 import '../widgets/status_badge.dart';
@@ -60,17 +64,54 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   ) {
     final sorted = List<PaymentTransactionModel>.of(history)
       ..sort((a, b) => b.id.compareTo(a.id));
-    return [
-      for (var i = 0; i < sorted.length; i++)
-        Padding(
-          padding: EdgeInsets.only(bottom: i == sorted.length - 1 ? 0 : 10),
-          child: _PaymentAttemptCard(
-            payment: sorted[i],
-            isLatest: i == 0,
-            order: order,
-          ),
+    if (sorted.isEmpty) return const [];
+
+    final latestId = sorted.first.id;
+    final active = sorted.where((payment) => payment.isPending).toList();
+    final previous = sorted.where((payment) => !payment.isPending).toList();
+
+    var staggerIndex = 0;
+
+    Widget tile(PaymentTransactionModel payment, {required bool isLatest}) {
+      final index = staggerIndex++;
+      return StaggeredEntrance(
+        index: index,
+        playKey: 'order-payment-${payment.id}',
+        child: PaymentHistoryTile(
+          payment: payment,
+          isLatest: isLatest,
+          isActive: payment.isPending,
+          onOpenInstruction: () {
+            Navigator.of(context).push(
+              AppRoute<void>(
+                builder: (_) => PaymentInstructionPage(
+                  order: order,
+                  initialPayment: payment,
+                ),
+              ),
+            );
+          },
         ),
-    ];
+      );
+    }
+
+    final widgets = <Widget>[];
+    if (active.isNotEmpty) {
+      widgets.add(const PaymentHistoryGroupLabel('Transaksi aktif'));
+      for (var i = 0; i < active.length; i++) {
+        if (i > 0) widgets.add(const Divider(height: 1, indent: 58));
+        widgets.add(tile(active[i], isLatest: active[i].id == latestId));
+      }
+    }
+    if (previous.isNotEmpty) {
+      if (widgets.isNotEmpty) widgets.add(const SizedBox(height: 14));
+      widgets.add(const PaymentHistoryGroupLabel('Riwayat sebelumnya'));
+      for (var i = 0; i < previous.length; i++) {
+        if (i > 0) widgets.add(const Divider(height: 1, indent: 58));
+        widgets.add(tile(previous[i], isLatest: previous[i].id == latestId));
+      }
+    }
+    return widgets;
   }
 
   Future<void> _pay(OrderModel order) async {
@@ -81,11 +122,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         methodName.contains('midtrans');
     if (useMidtrans) {
       if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => BankSelectionPage(order: order),
-        ),
-      );
+      await Navigator.of(
+        context,
+      ).push(AppRoute<void>(builder: (_) => BankSelectionPage(order: order)));
       return;
     }
     final provider = context.read<OrderProvider>();
@@ -146,6 +185,12 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     final busy = provider.isBusy(order.id);
     final canPay = OrderStatus.canPay(order.status);
     final canComplete = OrderStatus.canComplete(order.status);
+    final orderPayments = paymentProvider.history
+        .where((payment) => payment.orderId == order.id)
+        .toList();
+    final currentPayment = paymentProvider.payment?.orderId == order.id
+        ? paymentProvider.payment
+        : null;
 
     return Scaffold(
       appBar: AppBar(title: Text('Pesanan #${order.id}')),
@@ -153,7 +198,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
           children: [
             if (loadError != null) ...[
               InlineBanner(
@@ -162,7 +207,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 actionLabel: 'Muat ulang',
                 onAction: _load,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
             ],
             AppCard(
               child: Column(
@@ -194,7 +239,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md + 2),
             _Block(
               title: 'Pengiriman',
               icon: Icons.local_shipping_outlined,
@@ -205,7 +250,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 _Line('Tanggal antar', formatDate(order.tanggalAntar)),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md + 2),
             _Block(
               title: 'Produk Pesanan',
               icon: Icons.shopping_basket_outlined,
@@ -258,7 +303,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                   ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md + 2),
             _Block(
               title: 'Ringkasan Pembayaran',
               icon: Icons.account_balance_wallet_outlined,
@@ -279,20 +324,20 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               ],
             ),
             if (_isMidtransOrder(order) ||
-                paymentProvider.payment != null ||
-                paymentProvider.history.isNotEmpty) ...[
+                currentPayment != null ||
+                orderPayments.isNotEmpty) ...[
               const SizedBox(height: 12),
               _Block(
                 title: 'Riwayat Pembayaran Midtrans',
                 icon: Icons.receipt_long_outlined,
                 children: [
-                  if (paymentProvider.history.isEmpty)
+                  if (orderPayments.isEmpty)
                     Text(
                       'Belum ada transaksi pembayaran.',
                       style: text.bodySmall?.copyWith(color: p.textSecondary),
                     )
                   else
-                    ..._paymentHistory(paymentProvider.history, order, context),
+                    ..._paymentHistory(orderPayments, order, context),
                 ],
               ),
             ],
@@ -308,7 +353,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                   child: canPay
                       ? PrimaryButton(
                           label:
@@ -345,7 +390,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                   child: SecondaryButton(
                     label: 'Belanja Kebutuhan Lainnya',
                     icon: Icons.storefront_outlined,
@@ -383,113 +428,6 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       default:
         return 'Status pesanan: ${OrderStatus.label(status)}.';
     }
-  }
-}
-
-class _PaymentAttemptCard extends StatelessWidget {
-  const _PaymentAttemptCard({
-    required this.payment,
-    required this.isLatest,
-    required this.order,
-  });
-
-  final PaymentTransactionModel payment;
-  final bool isLatest;
-  final OrderModel order;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final text = Theme.of(context).textTheme;
-    final statusColor = payment.isSettlement
-        ? p.success
-        : payment.isPending
-        ? p.info
-        : p.danger;
-    final statusBackground = payment.isSettlement
-        ? p.successSoft
-        : payment.isPending
-        ? p.infoSoft
-        : p.dangerSoft;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isLatest ? p.brand : p.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  payment.bankName.isEmpty ? payment.bank : payment.bankName,
-                  style: text.titleSmall,
-                ),
-              ),
-              if (isLatest)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.brandSoft,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    'Terbaru',
-                    style: text.labelSmall?.copyWith(color: p.brandText),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: statusBackground,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              payment.statusLabel.isEmpty
-                  ? payment.status
-                  : payment.statusLabel,
-              style: text.labelSmall?.copyWith(
-                color: statusColor,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _Line('Metode', payment.paymentTypeLabel),
-          _Line('Nominal', formatRupiah(payment.grossAmount)),
-          _Line('Waktu', formatDateTime(payment.transactionTime)),
-          _Line('Batas', formatDateTime(payment.expiryTime)),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => PaymentInstructionPage(
-                      order: order,
-                      initialPayment: payment,
-                    ),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.visibility_outlined),
-              label: const Text('Lihat instruksi'),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -629,17 +567,31 @@ class _Block extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 20, color: p.brandText),
-              const SizedBox(width: 8),
-              Text(title, style: Theme.of(context).textTheme.titleSmall),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: p.brandSoft,
+                  borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+                ),
+                child: Icon(icon, size: AppIconSize.md, color: p.brandText),
+              ),
+              const SizedBox(width: AppSpacing.sm + 2),
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           ...children,
         ],
       ),

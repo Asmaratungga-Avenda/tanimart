@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_palette.dart';
+import '../core/theme/app_tokens.dart';
 import '../widgets/app_logo.dart';
 
 /// Layar pembuka saat sesi diperiksa.
@@ -10,45 +11,39 @@ class SplashPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final text = Theme.of(context).textTheme;
     return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [p.brandSoft, p.background],
-          ),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const AppLogo(full: true, size: 120),
-              const SizedBox(height: 16),
-              Text(
-                'TaniMart',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: p.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
+      backgroundColor: p.background,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const AppLogo(full: true, size: 120),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'TaniMart',
+              textAlign: TextAlign.center,
+              style: text.headlineSmall?.copyWith(
+                color: p.textPrimary,
+                fontWeight: FontWeight.w600,
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Belanja Mudah, Hasil Bumi Berkualitas',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: p.textSecondary,
-                ),
+            ),
+            const SizedBox(height: AppSpacing.xs + 2),
+            Text(
+              'Belanja mudah, hasil bumi berkualitas',
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(color: p.textSecondary),
+            ),
+            const SizedBox(height: AppSpacing.xxxl),
+            SizedBox(
+              width: 26,
+              height: 26,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.6,
+                color: p.brand,
               ),
-              const SizedBox(height: 32),
-              const SizedBox(
-                width: 32,
-                height: 32,
-                child: CircularProgressIndicator(strokeWidth: 3),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

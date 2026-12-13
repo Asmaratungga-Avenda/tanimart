@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -301,8 +300,7 @@ void main() {
       final provider = ProductProvider();
       await provider.ensureLoaded();
 
-      final produkSebelumnya =
-          provider.all.map((p) => p.id).toList();
+      final produkSebelumnya = provider.all.map((p) => p.id).toList();
 
       ApiService.httpClient = MockClient((request) async {
         throw Exception('Koneksi terputus');
@@ -310,10 +308,7 @@ void main() {
 
       await provider.refresh();
 
-      expect(
-        provider.all.map((p) => p.id).toList(),
-        produkSebelumnya,
-      );
+      expect(provider.all.map((p) => p.id).toList(), produkSebelumnya);
       expect(
         provider.refreshError,
         'Terjadi gangguan pada sistem. Silakan coba beberapa saat lagi.',
@@ -326,16 +321,10 @@ void main() {
       await provider.ensureLoaded();
 
       provider.setSort(ProductSort.priceAsc);
-      expect(
-        provider.filtered.map((p) => p.nama).toList(),
-        ['Tomat', 'Apel'],
-      );
+      expect(provider.filtered.map((p) => p.nama).toList(), ['Tomat', 'Apel']);
 
       provider.setSort(ProductSort.name);
-      expect(
-        provider.filtered.map((p) => p.nama).toList(),
-        ['Apel', 'Tomat'],
-      );
+      expect(provider.filtered.map((p) => p.nama).toList(), ['Apel', 'Tomat']);
     });
   });
 }

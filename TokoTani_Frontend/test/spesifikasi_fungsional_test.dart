@@ -123,9 +123,7 @@ void main() {
     },
   );
 
-  testWidgets('Riwayat pesanan menampilkan kegagalan API', (
-    tester,
-  ) async {
+  testWidgets('Riwayat pesanan menampilkan kegagalan API', (tester) async {
     await tester.pumpWidget(testApp(const OrderHistoryPage()));
     await tester.pumpAndSettle();
     expect(find.text('Pesanan Saya'), findsOneWidget);

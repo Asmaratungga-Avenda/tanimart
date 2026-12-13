@@ -185,14 +185,16 @@ class _BannerMessage extends StatelessWidget {
         aspectRatio: 2,
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, color: palette.textSecondary),
-                const SizedBox(height: 8),
+                Icon(icon, size: 20, color: palette.textSecondary),
+                const SizedBox(height: 4),
                 Text(
                   message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: Theme.of(
                     context,
@@ -201,6 +203,11 @@ class _BannerMessage extends StatelessWidget {
                 if (onRetry != null)
                   TextButton(
                     onPressed: onRetry,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
                     child: const Text('Coba lagi'),
                   ),
               ],
