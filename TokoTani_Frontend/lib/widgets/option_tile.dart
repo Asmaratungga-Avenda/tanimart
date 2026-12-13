@@ -12,12 +12,14 @@ class OptionTile extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.icon,
+    this.leading,
   });
 
   final String title;
   final String? subtitle;
   final String? trailing;
   final IconData? icon;
+  final Widget? leading;
   final bool selected;
   final VoidCallback onTap;
 
@@ -42,7 +44,10 @@ class OptionTile extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             child: Row(
               children: [
-                if (icon != null) ...[
+                if (leading != null) ...[
+                  leading!,
+                  const SizedBox(width: 10),
+                ] else if (icon != null) ...[
                   Icon(icon, color: selected ? p.brandText : p.textSecondary),
                   const SizedBox(width: 10),
                 ],

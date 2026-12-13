@@ -28,7 +28,6 @@ class MidtransPaymentTest extends TestCase
             'services.midtrans.is_production' => false,
             'services.midtrans.merchant_id' => 'merchant-test',
             'services.midtrans.server_key' => 'server-key-test',
-            'services.midtrans.notification_secret' => 'notification-secret-test',
             'services.midtrans.base_url' => 'https://api.sandbox.midtrans.com',
             'services.midtrans.enabled_banks' => ['bca', 'bni', 'bri', 'mandiri', 'permata'],
             'services.midtrans.expiry_hours' => 24,
@@ -164,6 +163,160 @@ class MidtransPaymentTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_repeated_concurrent_style_requests_create_one_charge(): void
+    {
+        $order = $this->makeOrder();
+        $this->fakeCharge();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson("/api/pesanan/{$order->id}/pembayaran/midtrans", ['bank' => 'bca'])
+                ->assertCreated();
+        }
+
+        $this->assertSame(1, PaymentTransaction::count());
+        Http::assertSentCount(1);
+    }
+
+    public function test_different_bank_cannot_replace_active_pending_payment(): void
+    {
+        $order = $this->makeOrder();
+        $this->fakeCharge();
+
+        $this->postJson("/api/pesanan/{$order->id}/pembayaran/midtrans", ['bank' => 'bca'])
+            ->assertCreated();
+
+        $this->postJson("/api/pesanan/{$order->id}/pembayaran/midtrans", ['bank' => 'mandiri'])
+            ->assertStatus(409)
+            ->assertJsonFragment([
+                'message' => 'Transaksi pembayaran sebelumnya masih aktif. Selesaikan pembayaran atau tunggu hingga kedaluwarsa.',
+            ]);
+
+        $this->assertSame(1, PaymentTransaction::count());
+        Http::assertSentCount(1);
+    }
+
+    public function test_new_attempt_is_allowed_after_payment_is_terminal(): void
+    {
+        $order = $this->makeOrder();
+        $this->fakeCharge();
+
+        $this->postJson("/api/pesanan/{$order->id}/pembayaran/midtrans", ['bank' => 'bca'])
+            ->assertCreated();
+
+        PaymentTransaction::firstOrFail()->update([
+            'status' => PaymentTransaction::STATUS_EXPIRE,
+        ]);
+
+        $this->postJson("/api/pesanan/{$order->id}/pembayaran/midtrans", ['bank' => 'bni'])
+            ->assertCreated();
+
+        $this->assertSame(2, PaymentTransaction::count());
+        $this->assertSame('bni', PaymentTransaction::latest('id')->firstOrFail()->bank);
+    }
+
+    public function test_total_mismatch_rejected_before_midtrans_charge(): void
+    {
+        $order = $this->makeOrder();
+        $order->update(['total_harga' => 26000]);
+
+        $this->fakeCharge();
+
+        $this->postJson("/api/pesanan/{$order->id}/pembayaran/midtrans", ['bank' => 'bca'])
+            ->assertStatus(409)
+            ->assertJsonFragment([
+                'message' => 'Snapshot total pesanan tidak valid. Periksa kembali pesanan sebelum membuat pembayaran.',
+            ]);
+
+        Http::assertNothingSent();
+        $this->assertSame(0, PaymentTransaction::count());
+    }
+
+    public function test_expired_local_timestamp_still_requires_provider_terminal_status(): void
+    {
+        $order = $this->makeOrder();
+        $payment = PaymentTransaction::create([
+            'order_id' => $order->id,
+            'provider' => 'midtrans',
+            'midtrans_order_id' => 'TM-EXPIRED-PENDING',
+            'midtrans_transaction_id' => 'tx-bca',
+            'bank' => 'bca',
+            'payment_type' => 'bank_transfer',
+            'status' => PaymentTransaction::STATUS_PENDING,
+            'gross_amount' => 25000,
+            'va_number' => '1234567890',
+            'transaction_time' => now()->subDay(),
+            'expiry_time' => now()->subMinute(),
+            'attempt' => 1,
+        ]);
+
+        Http::fake([
+            '*/v2/*/status' => Http::response([
+                'status_code' => '200',
+                'transaction_status' => 'pending',
+                'transaction_id' => $payment->midtrans_transaction_id,
+                'order_id' => $payment->midtrans_order_id,
+                'gross_amount' => '25000.00',
+            ], 200),
+        ]);
+
+        $sameBank = $this->postJson("/api/pesanan/{$order->id}/pembayaran/midtrans", ['bank' => 'bca']);
+        $sameBank->assertCreated();
+        $this->assertSame($payment->id, $sameBank->json('data.payment.id'));
+
+        $this->postJson("/api/pesanan/{$order->id}/pembayaran/midtrans", ['bank' => 'mandiri'])
+            ->assertStatus(409)
+            ->assertJsonFragment([
+                'message' => 'Transaksi pembayaran sebelumnya masih aktif. Selesaikan pembayaran atau tunggu hingga kedaluwarsa.',
+            ]);
+
+        $this->assertSame(1, PaymentTransaction::count());
+    }
+
+    public function test_expired_provider_status_allows_new_attempt(): void
+    {
+        $order = $this->makeOrder();
+        $payment = PaymentTransaction::create([
+            'order_id' => $order->id,
+            'provider' => 'midtrans',
+            'midtrans_order_id' => 'TM-EXPIRED-TERMINAL',
+            'midtrans_transaction_id' => 'tx-bca',
+            'bank' => 'bca',
+            'payment_type' => 'bank_transfer',
+            'status' => PaymentTransaction::STATUS_PENDING,
+            'gross_amount' => 25000,
+            'va_number' => '1234567890',
+            'transaction_time' => now()->subDay(),
+            'expiry_time' => now()->subMinute(),
+            'attempt' => 1,
+        ]);
+
+        Http::fake([
+            '*/v2/*/status' => Http::response([
+                    'status_code' => '200',
+                    'transaction_status' => 'expire',
+                    'transaction_id' => $payment->midtrans_transaction_id,
+                    'order_id' => $payment->midtrans_order_id,
+                    'gross_amount' => '25000.00',
+                ], 200),
+            '*/v2/charge' => Http::response([
+                'status_code' => '201',
+                'transaction_status' => 'pending',
+                'transaction_id' => 'tx-bni',
+                'order_id' => 'TM-NEW',
+                'gross_amount' => '25000.00',
+                'transaction_time' => now()->format('Y-m-d H:i:s'),
+                'expiry_time' => now()->addDay()->format('Y-m-d H:i:s'),
+                'va_numbers' => [['bank' => 'bni', 'va_number' => '5566778899']],
+            ], 200),
+        ]);
+
+        $this->postJson("/api/pesanan/{$order->id}/pembayaran/midtrans", ['bank' => 'bni'])
+            ->assertCreated();
+
+        $this->assertSame(2, PaymentTransaction::count());
+        $this->assertSame('expire', $payment->fresh()->status);
+    }
+
     public function test_provider_failure_does_not_store_fake_va(): void
     {
         $order = $this->makeOrder();
@@ -291,6 +444,33 @@ class MidtransPaymentTest extends TestCase
         $this->assertSame('settlement', $payment->fresh()->status);
         $this->assertSame('dibayar', $payment->order->fresh()->status);
         $this->assertSame('lunas', $payment->order->fresh()->payment_status);
+    }
+
+    #[DataProvider('terminalStatuses')]
+    public function test_terminal_status_cannot_downgrade_to_pending(string $terminalStatus): void
+    {
+        $payment = $this->startPayment('bca');
+        $this->postJson(
+            '/api/midtrans/notification',
+            $this->notificationPayload($payment, $terminalStatus)
+        )->assertOk();
+
+        $pending = $this->notificationPayload($payment, 'pending');
+        $pending['signature_key'] = $this->sign($pending);
+
+        $this->postJson('/api/midtrans/notification', $pending)->assertOk();
+
+        $this->assertSame($terminalStatus, $payment->fresh()->status);
+        $this->assertSame('belum_bayar', $payment->order->fresh()->payment_status);
+    }
+
+    public static function terminalStatuses(): array
+    {
+        return [
+            'expire' => ['expire'],
+            'cancel' => ['cancel'],
+            'deny' => ['deny'],
+        ];
     }
 
     public function test_settlement_after_order_cancelled_is_not_considered_paid(): void

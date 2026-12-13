@@ -6,6 +6,7 @@ import '../core/utils/formatters.dart';
 import '../core/utils/order_status.dart';
 import '../core/utils/ui.dart';
 import '../models/order.dart';
+import '../models/payment_transaction.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/order_provider.dart';
 import '../providers/payment_provider.dart';
@@ -43,6 +44,33 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   Future<void> _load() async {
     await context.read<OrderProvider>().loadDetail(widget.orderId);
+  }
+
+  bool _isMidtransOrder(OrderModel order) {
+    final name = (order.paymentMethod?.nama ?? '').toLowerCase();
+    return name.contains('transfer') ||
+        name.contains('bank') ||
+        name.contains('midtrans');
+  }
+
+  List<Widget> _paymentHistory(
+    List<PaymentTransactionModel> history,
+    OrderModel order,
+    BuildContext context,
+  ) {
+    final sorted = List<PaymentTransactionModel>.of(history)
+      ..sort((a, b) => b.id.compareTo(a.id));
+    return [
+      for (var i = 0; i < sorted.length; i++)
+        Padding(
+          padding: EdgeInsets.only(bottom: i == sorted.length - 1 ? 0 : 10),
+          child: _PaymentAttemptCard(
+            payment: sorted[i],
+            isLatest: i == 0,
+            order: order,
+          ),
+        ),
+    ];
   }
 
   Future<void> _pay(OrderModel order) async {
@@ -250,48 +278,21 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ),
               ],
             ),
-            if (paymentProvider.payment != null) ...[
+            if (_isMidtransOrder(order) ||
+                paymentProvider.payment != null ||
+                paymentProvider.history.isNotEmpty) ...[
               const SizedBox(height: 12),
               _Block(
                 title: 'Riwayat Pembayaran Midtrans',
                 icon: Icons.receipt_long_outlined,
                 children: [
-                  _Line('Bank', paymentProvider.payment!.bankName),
-                  _Line('Metode', paymentProvider.payment!.paymentTypeLabel),
-                  _Line('Status', paymentProvider.payment!.statusLabel),
-                  _Line(
-                    'Nominal',
-                    formatRupiah(paymentProvider.payment!.grossAmount),
-                  ),
-                  _Line(
-                    'Order ID',
-                    paymentProvider.payment!.midtransOrderId ?? '-',
-                  ),
-                  _Line(
-                    'Waktu',
-                    formatDateTime(paymentProvider.payment!.transactionTime),
-                  ),
-                  _Line(
-                    'Batas',
-                    formatDateTime(paymentProvider.payment!.expiryTime),
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => PaymentInstructionPage(
-                              order: order,
-                              initialPayment: paymentProvider.payment,
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.visibility_outlined),
-                      label: const Text('Lihat instruksi'),
-                    ),
-                  ),
+                  if (paymentProvider.history.isEmpty)
+                    Text(
+                      'Belum ada transaksi pembayaran.',
+                      style: text.bodySmall?.copyWith(color: p.textSecondary),
+                    )
+                  else
+                    ..._paymentHistory(paymentProvider.history, order, context),
                 ],
               ),
             ],
@@ -382,6 +383,113 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       default:
         return 'Status pesanan: ${OrderStatus.label(status)}.';
     }
+  }
+}
+
+class _PaymentAttemptCard extends StatelessWidget {
+  const _PaymentAttemptCard({
+    required this.payment,
+    required this.isLatest,
+    required this.order,
+  });
+
+  final PaymentTransactionModel payment;
+  final bool isLatest;
+  final OrderModel order;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    final statusColor = payment.isSettlement
+        ? p.success
+        : payment.isPending
+        ? p.info
+        : p.danger;
+    final statusBackground = payment.isSettlement
+        ? p.successSoft
+        : payment.isPending
+        ? p.infoSoft
+        : p.dangerSoft;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: isLatest ? p.brand : p.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  payment.bankName.isEmpty ? payment.bank : payment.bankName,
+                  style: text.titleSmall,
+                ),
+              ),
+              if (isLatest)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.brandSoft,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    'Terbaru',
+                    style: text.labelSmall?.copyWith(color: p.brandText),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: statusBackground,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              payment.statusLabel.isEmpty
+                  ? payment.status
+                  : payment.statusLabel,
+              style: text.labelSmall?.copyWith(
+                color: statusColor,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _Line('Metode', payment.paymentTypeLabel),
+          _Line('Nominal', formatRupiah(payment.grossAmount)),
+          _Line('Waktu', formatDateTime(payment.transactionTime)),
+          _Line('Batas', formatDateTime(payment.expiryTime)),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PaymentInstructionPage(
+                      order: order,
+                      initialPayment: payment,
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.visibility_outlined),
+              label: const Text('Lihat instruksi'),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

@@ -186,7 +186,10 @@ class _BankSelectionPageState extends State<BankSelectionPage> {
               OptionTile(
                 title: bank.name,
                 subtitle: '${bank.type} · ${bank.paymentType}',
-                icon: Icons.account_balance_outlined,
+                leading: _BankWordmark(
+                  code: bank.code,
+                  selected: _selectedBank == bank.code,
+                ),
                 selected: _selectedBank == bank.code,
                 onTap: () => setState(() => _selectedBank = bank.code),
               ),
@@ -224,6 +227,44 @@ class _BankSelectionPageState extends State<BankSelectionPage> {
                 ),
               ),
             ),
+    );
+  }
+}
+
+class _BankWordmark extends StatelessWidget {
+  const _BankWordmark({required this.code, required this.selected});
+
+  final String code;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    final label = switch (code) {
+      'mandiri' => 'Mandiri',
+      'permata' => 'Permata',
+      _ => code.toUpperCase(),
+    };
+
+    return Container(
+      width: 52,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: selected ? p.brand : p.neutralSoft,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: selected ? p.brand : p.border),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.visible,
+        style: text.labelSmall?.copyWith(
+          color: selected ? p.onBrand : p.textPrimary,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }

@@ -59,7 +59,7 @@ return [
     | Midtrans
     |--------------------------------------------------------------------------
     |
-    | Server Key dan notification secret hanya boleh berada di backend. Flutter
+    | Server Key hanya boleh berada di backend. Flutter
     | tidak pernah menerima kredensial ini; aplikasi hanya menerima nomor VA,
     | Bill Key, Biller Code, nominal, status, dan batas pembayaran.
     |
@@ -69,7 +69,6 @@ return [
         'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
         'merchant_id' => env('MIDTRANS_MERCHANT_ID'),
         'server_key' => env('MIDTRANS_SERVER_KEY'),
-        'notification_secret' => env('MIDTRANS_NOTIFICATION_SECRET'),
         'base_url' => rtrim((string) env('MIDTRANS_BASE_URL', 'https://api.sandbox.midtrans.com'), '/'),
         'enabled_banks' => array_values(array_filter(array_map(
             'trim',
