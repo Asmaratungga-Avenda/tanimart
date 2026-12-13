@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_palette.dart';
+import '../core/theme/app_tokens.dart';
+
 /// Kolom pencarian dengan tombol hapus yang muncul otomatis.
 class AppSearchField extends StatelessWidget {
   const AppSearchField({
@@ -21,22 +24,35 @@ class AppSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return TextField(
       controller: controller,
       focusNode: focusNode,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
       textInputAction: textInputAction,
+      style: Theme.of(context).textTheme.bodyMedium,
       decoration: InputDecoration(
         hintText: hint,
-        prefixIcon: const Icon(Icons.search_rounded, size: 22),
+        hintStyle: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(color: p.textMuted),
+        prefixIcon: Icon(
+          Icons.search_rounded,
+          size: AppIconSize.md,
+          color: p.textSecondary,
+        ),
         suffixIcon: ValueListenableBuilder<TextEditingValue>(
           valueListenable: controller,
           builder: (context, value, _) {
             if (value.text.isEmpty) return const SizedBox.shrink();
             return IconButton(
               tooltip: 'Hapus pencarian',
-              icon: const Icon(Icons.close_rounded, size: 20),
+              icon: Icon(
+                Icons.close_rounded,
+                size: AppIconSize.md,
+                color: p.textSecondary,
+              ),
               onPressed: () {
                 controller.clear();
                 onChanged?.call('');

@@ -1,4 +1,3 @@
-
 class Product {
   final int id;
   final String nama;
@@ -29,23 +28,25 @@ class Product {
     final isTersedia = rawTersedia == null
         ? true
         : (rawTersedia == true ||
-            rawTersedia == 1 ||
-            '$rawTersedia' == '1' ||
-            '$rawTersedia'.toLowerCase() == 'true');
+              rawTersedia == 1 ||
+              '$rawTersedia' == '1' ||
+              '$rawTersedia'.toLowerCase() == 'true');
 
     final rawMudahRusak = json['mudah_rusak'];
-    final isMudahRusak = rawMudahRusak == true ||
+    final isMudahRusak =
+        rawMudahRusak == true ||
         rawMudahRusak == 1 ||
         '$rawMudahRusak' == '1' ||
         '$rawMudahRusak'.toLowerCase() == 'true';
 
-    final foto = (json['foto'] ??
-            json['gambar_url'] ??
-            json['image_url'] ??
-            json['gambar'] ??
-            json['foto_produk'] ??
-            json['photo'])
-        ?.toString();
+    final foto =
+        (json['foto'] ??
+                json['gambar_url'] ??
+                json['image_url'] ??
+                json['gambar'] ??
+                json['foto_produk'] ??
+                json['photo'])
+            ?.toString();
 
     final nama = '${json['nama'] ?? ''}'.trim();
     final rawKategori = '${json['kategori'] ?? ''}'.trim();
@@ -71,18 +72,18 @@ class Product {
   bool get isAvailable => tersedia && stok > 0;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'nama': nama,
-        'harga': harga,
-        'kategori': kategori,
-        'stok': stok,
-        'tersedia': tersedia ? 1 : 0,
-        'deskripsi': deskripsi,
-        'satuan_jual': satuanJual,
-        'mudah_rusak': mudahRusak ? 1 : 0,
-        'foto': foto,
-        'gambar': foto,
-        'gambar_url': foto,
-        'image_url': foto,
-      };
+    'id': id,
+    'nama': nama,
+    'harga': harga,
+    'kategori': kategori,
+    'stok': stok,
+    'tersedia': tersedia ? 1 : 0,
+    'deskripsi': deskripsi,
+    'satuan_jual': satuanJual,
+    'mudah_rusak': mudahRusak ? 1 : 0,
+    'foto': foto,
+    'gambar': foto,
+    'gambar_url': foto,
+    'image_url': foto,
+  };
 }

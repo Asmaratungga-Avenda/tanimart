@@ -62,26 +62,38 @@ class CartItem {
         : json;
 
     final rawMudahRusak = produk['mudah_rusak'] ?? json['mudah_rusak'];
-    final isMudahRusak = rawMudahRusak == true ||
+    final isMudahRusak =
+        rawMudahRusak == true ||
         rawMudahRusak == 1 ||
         '$rawMudahRusak' == '1' ||
         '$rawMudahRusak'.toLowerCase() == 'true';
 
-    final foto = (produk['foto'] ??
-            produk['gambar_url'] ??
-            produk['image_url'] ??
-            produk['gambar'] ??
-            json['foto'] ??
-            json['gambar_url'] ??
-            json['image_url'] ??
-            json['gambar'])
-        ?.toString();
+    final foto =
+        (produk['foto'] ??
+                produk['gambar_url'] ??
+                produk['image_url'] ??
+                produk['gambar'] ??
+                json['foto'] ??
+                json['gambar_url'] ??
+                json['image_url'] ??
+                json['gambar'])
+            ?.toString();
 
-    final nama = '${produk['nama'] ?? json['nama'] ?? 'Produk Pertanian'}'.trim();
-    final harga = (int.tryParse('${produk['harga'] ?? json['harga'] ?? 0}') ?? 0).clamp(0, 2147483647);
-    final jumlah = (int.tryParse('${json['jumlah'] ?? 1}') ?? 1).clamp(1, 2147483647);
-    final stok = (int.tryParse('${produk['stok'] ?? json['stok'] ?? 0}') ?? 0).clamp(0, 2147483647);
-    final satuanJual = '${produk['satuan_jual'] ?? json['satuan_jual'] ?? 'kg'}'.trim();
+    final nama = '${produk['nama'] ?? json['nama'] ?? 'Produk Pertanian'}'
+        .trim();
+    final harga =
+        (int.tryParse('${produk['harga'] ?? json['harga'] ?? 0}') ?? 0).clamp(
+          0,
+          2147483647,
+        );
+    final jumlah = (int.tryParse('${json['jumlah'] ?? 1}') ?? 1).clamp(
+      1,
+      2147483647,
+    );
+    final stok = (int.tryParse('${produk['stok'] ?? json['stok'] ?? 0}') ?? 0)
+        .clamp(0, 2147483647);
+    final satuanJual = '${produk['satuan_jual'] ?? json['satuan_jual'] ?? 'kg'}'
+        .trim();
 
     return CartItem(
       id: int.tryParse('${json['id']}') ?? 0,

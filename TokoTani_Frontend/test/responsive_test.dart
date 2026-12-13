@@ -17,8 +17,14 @@ import 'test_support.dart';
 void main() {
   setUp(configureUnavailableApi);
 
-  for (final size in [const Size(360, 640), const Size(400, 800), const Size(1280, 800)]) {
-    testWidgets('Kerangka utama tidak overflow pada layar $size', (tester) async {
+  for (final size in [
+    const Size(360, 640),
+    const Size(400, 800),
+    const Size(1280, 800),
+  ]) {
+    testWidgets('Kerangka utama tidak overflow pada layar $size', (
+      tester,
+    ) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(() {
@@ -32,7 +38,9 @@ void main() {
     });
   }
 
-  testWidgets('Semua halaman tab tidak overflow pada layar mobile', (tester) async {
+  testWidgets('Semua halaman tab tidak overflow pada layar mobile', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {

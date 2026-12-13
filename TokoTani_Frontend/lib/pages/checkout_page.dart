@@ -5,13 +5,17 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
+import '../core/navigation/app_route.dart';
+import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
+import '../core/theme/app_tokens.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/order_status.dart';
 import '../core/utils/ui.dart';
 import '../models/courier.dart';
 import '../models/delivery_location.dart';
 import '../models/location_selection.dart';
+import '../models/order.dart';
 import '../models/shipping_destination.dart';
 import '../models/shipping_quote.dart';
 import '../providers/auth_provider.dart';
@@ -21,9 +25,9 @@ import '../providers/navigation_provider.dart';
 import '../providers/order_provider.dart';
 import '../providers/shipping_provider.dart';
 import '../services/address_store.dart';
-import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/inline_banner.dart';
+import '../widgets/motion/morph_action_button.dart';
 import '../widgets/option_tile.dart';
 import '../widgets/state_views.dart';
 import 'location_picker_page.dart';
@@ -71,6 +75,11 @@ class _CheckoutViewState extends State<_CheckoutView> {
   CartProvider? _cart;
   String? _cartSignature;
   bool _cartInvalidationScheduled = false;
+
+  /// Pesanan yang sudah diterima server, disimpan sampai animasi sukses
+  /// selesai lalu halaman berpindah.
+  OrderModel? _createdOrder;
+  bool _createdUseMidtrans = false;
 
   @override
   void initState() {
@@ -162,7 +171,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
     final checkout = context.read<CheckoutProvider>();
     final shipping = context.read<ShippingProvider>();
     final selection = await Navigator.of(context).push<LocationSelection>(
-      MaterialPageRoute<LocationSelection>(
+      AppRoute<LocationSelection>(
         builder: (_) => LocationPickerPage(
           initialLocation: checkout.deliveryLocation,
           initialAddress: _address.text.trim(),
@@ -294,26 +303,26 @@ class _CheckoutViewState extends State<_CheckoutView> {
     checkout.clearShippingErrors();
   }
 
-  Future<void> _submit() async {
+  Future<bool> _submit() async {
     final cart = context.read<CartProvider>();
     final checkout = context.read<CheckoutProvider>();
     final shipping = context.read<ShippingProvider>();
-    if (checkout.isSubmitting) return;
+    if (checkout.isSubmitting) return false;
     if (cart.isEmpty) {
       showAppSnack(context, 'Keranjang kosong.', error: true);
-      return;
+      return false;
     }
     final deliveryLocation = checkout.deliveryLocation;
     if (deliveryLocation == null || !deliveryLocation.isValid) {
       await _selectDeliveryLocation();
-      return;
+      return false;
     }
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return false;
     final courier = checkout.courier;
     final payment = checkout.payment;
     if (courier == null || payment == null) {
       showAppSnack(context, 'Pilih kurir dan metode pembayaran.', error: true);
-      return;
+      return false;
     }
 
     final needsQuote = shipping.isConfigured && courier.hasRajaOngkirCode;
@@ -325,11 +334,10 @@ class _CheckoutViewState extends State<_CheckoutView> {
         'Pilih tujuan dan layanan pengiriman terlebih dahulu.',
         error: true,
       );
-      return;
+      return false;
     }
 
     FocusScope.of(context).unfocus();
-    final navigator = Navigator.of(context);
     final order = await checkout.submit(
       recipient: _name.text.trim(),
       address: _address.text.trim(),
@@ -344,23 +352,34 @@ class _CheckoutViewState extends State<_CheckoutView> {
             }
           : null,
     );
-    if (!mounted) return;
-    if (order != null) {
-      final methodName = payment.nama.toLowerCase();
-      final useMidtrans =
-          methodName.contains('transfer') ||
-          methodName.contains('bank') ||
-          methodName.contains('midtrans');
-      await navigator.pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => useMidtrans
-              ? BankSelectionPage(order: order)
-              : OrderDetailPage(orderId: order.id, initialOrder: order),
-        ),
-      );
-    } else if (checkout.serverErrors.isNotEmpty) {
-      _formKey.currentState?.validate();
+    if (!mounted) return false;
+    if (order == null) {
+      if (checkout.serverErrors.isNotEmpty) {
+        _formKey.currentState?.validate();
+      }
+      return false;
     }
+
+    final methodName = payment.nama.toLowerCase();
+    _createdOrder = order;
+    _createdUseMidtrans =
+        methodName.contains('transfer') ||
+        methodName.contains('bank') ||
+        methodName.contains('midtrans');
+    return true;
+  }
+
+  /// Dipanggil setelah animasi sukses tombol selesai.
+  Future<void> _afterOrderCreated() async {
+    final order = _createdOrder;
+    if (!mounted || order == null) return;
+    await Navigator.of(context).pushReplacement(
+      AppRoute<void>(
+        builder: (_) => _createdUseMidtrans
+            ? BankSelectionPage(order: order)
+            : OrderDetailPage(orderId: order.id, initialOrder: order),
+      ),
+    );
   }
 
   String _structuredAddress(DeliveryLocation location) {
@@ -565,7 +584,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
       body = Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
             if (checkout.conflictMessage != null) ...[
@@ -580,11 +599,11 @@ class _CheckoutViewState extends State<_CheckoutView> {
                   context.read<NavigationProvider>().select(AppTab.cart);
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
             ],
             if (checkout.generalError != null) ...[
               InlineBanner(message: checkout.generalError!),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
             ],
             _Section(
               icon: Icons.location_on_outlined,
@@ -846,7 +865,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md + 2),
             _Section(
               icon: Icons.local_shipping_outlined,
               title: 'Pilih Kurir',
@@ -897,22 +916,37 @@ class _CheckoutViewState extends State<_CheckoutView> {
                 ],
               ),
             ),
-            if (_courierChosen) ...[
-              const SizedBox(height: 12),
-              _Section(
-                icon: Icons.route_outlined,
-                title: 'Pilih Layanan Pengiriman',
-                error: shippingError,
-                child: _serviceSection(
-                  shipping: shipping,
-                  selectedCourier: selectedCourier,
-                  quoteMatchesCourier: quoteMatchesCourier,
-                  palette: p,
-                  text: text,
-                ),
+            AnimatedSwitcher(
+              duration: AppMotion.interaction,
+              switchInCurve: AppMotion.enterCurve,
+              switchOutCurve: AppMotion.exitCurve,
+              transitionBuilder: (child, animation) => SizeTransition(
+                sizeFactor: animation,
+                alignment: Alignment.topCenter,
+                child: FadeTransition(opacity: animation, child: child),
               ),
-            ],
-            const SizedBox(height: 12),
+              child: _courierChosen
+                  ? Padding(
+                      key: const ValueKey<String>('shipping-services'),
+                      padding: const EdgeInsets.only(top: 12),
+                      child: _Section(
+                        icon: Icons.route_outlined,
+                        title: 'Pilih Layanan Pengiriman',
+                        error: shippingError,
+                        child: _serviceSection(
+                          shipping: shipping,
+                          selectedCourier: selectedCourier,
+                          quoteMatchesCourier: quoteMatchesCourier,
+                          palette: p,
+                          text: text,
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(
+                      key: ValueKey<String>('no-shipping-services'),
+                    ),
+            ),
+            const SizedBox(height: AppSpacing.md + 2),
             _Section(
               icon: Icons.account_balance_wallet_outlined,
               title: 'Metode Pembayaran',
@@ -931,7 +965,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md + 2),
             _Section(
               icon: Icons.receipt_long_outlined,
               title: 'Ringkasan Pesanan',
@@ -991,7 +1025,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
         quoteReady;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Checkout')),
+      appBar: AppBar(title: const Text('Checkout'), titleSpacing: 20),
       body: body,
       bottomNavigationBar: canSubmit
           ? Container(
@@ -1002,12 +1036,15 @@ class _CheckoutViewState extends State<_CheckoutView> {
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: PrimaryButton(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                  child: MorphActionButton(
                     label: 'Buat Pesanan',
                     trailing: formatRupiah(cart.subtotal + shippingCost),
-                    loading: checkout.isSubmitting,
+                    loadingLabel: 'Memproses pesanan',
+                    successLabel: 'Pesanan dibuat',
+                    successHold: AppMotion.shortHold,
                     onPressed: _submit,
+                    onSuccess: _afterOrderCreated,
                   ),
                 ),
               ),
@@ -1103,21 +1140,30 @@ class _Section extends StatelessWidget {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
     return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 20, color: p.brandText),
-              const SizedBox(width: 8),
-              Text(title, style: text.titleSmall),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: p.brandSoft,
+                  borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+                ),
+                child: Icon(icon, size: AppIconSize.md, color: p.brandText),
+              ),
+              const SizedBox(width: AppSpacing.sm + 2),
+              Expanded(child: Text(title, style: text.titleMedium)),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           child,
           if (error != null)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: Text(
                 error!,
                 style: text.bodySmall?.copyWith(color: p.danger),

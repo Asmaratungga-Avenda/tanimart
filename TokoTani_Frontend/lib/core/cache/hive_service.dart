@@ -71,8 +71,12 @@ class HiveCacheService {
   String _pageKey(int page, int perPage, String? kategori, String? cari) =>
       'p${page}_${perPage}_${kategori ?? 'all'}_${cari ?? ''}';
 
-  ProductPageCache? getProductsPage(int page, int perPage,
-      {String? kategori, String? cari}) {
+  ProductPageCache? getProductsPage(
+    int page,
+    int perPage, {
+    String? kategori,
+    String? cari,
+  }) {
     if (_productsPage == null) return null;
     final raw = _productsPage!.get(_pageKey(page, perPage, kategori, cari));
     if (raw == null) return null;
@@ -85,9 +89,10 @@ class HiveCacheService {
 
   Future<void> setProductsPage(ProductPageCache page) async {
     if (_productsPage == null) return;
-    await _productsPage!
-        .put(_pageKey(page.page, page.perPage, page.kategori, page.cari),
-            jsonEncode(page.toJson()));
+    await _productsPage!.put(
+      _pageKey(page.page, page.perPage, page.kategori, page.cari),
+      jsonEncode(page.toJson()),
+    );
   }
 
   // -----------------------------------------------------------------------
@@ -100,8 +105,8 @@ class HiveCacheService {
     if (raw == null) return null;
     try {
       return ProductDetailCache.fromJson(
-              jsonDecode(raw) as Map<String, dynamic>)
-          .toProduct();
+        jsonDecode(raw) as Map<String, dynamic>,
+      ).toProduct();
     } catch (_) {
       return null;
     }
@@ -110,8 +115,9 @@ class HiveCacheService {
   Future<void> setProductDetail(Product product) async {
     if (_productDetail == null) return;
     await _productDetail!.put(
-        'prod_${product.id}',
-        jsonEncode(ProductDetailCache.fromProduct(product).toJson()));
+      'prod_${product.id}',
+      jsonEncode(ProductDetailCache.fromProduct(product).toJson()),
+    );
   }
 
   // -----------------------------------------------------------------------
@@ -160,17 +166,17 @@ class ProductPageCache {
   });
 
   Map<String, dynamic> toJson() => {
-        'page': page,
-        'per_page': perPage,
-        'kategori': kategori,
-        'cari': cari,
-        'products': products,
-        'current_page': currentPage,
-        'last_page': lastPage,
-        'total': total,
-        'has_more': hasMore ? 1 : 0,
-        'cached_at': cachedAt,
-      };
+    'page': page,
+    'per_page': perPage,
+    'kategori': kategori,
+    'cari': cari,
+    'products': products,
+    'current_page': currentPage,
+    'last_page': lastPage,
+    'total': total,
+    'has_more': hasMore ? 1 : 0,
+    'cached_at': cachedAt,
+  };
 
   factory ProductPageCache.fromJson(Map<String, dynamic> json) {
     return ProductPageCache(
@@ -195,10 +201,7 @@ class ProductDetailCache {
 
   ProductDetailCache({required this.product, required this.cachedAt});
 
-  Map<String, dynamic> toJson() => {
-        'product': product,
-        'cached_at': cachedAt,
-      };
+  Map<String, dynamic> toJson() => {'product': product, 'cached_at': cachedAt};
 
   factory ProductDetailCache.fromJson(Map<String, dynamic> json) {
     return ProductDetailCache(

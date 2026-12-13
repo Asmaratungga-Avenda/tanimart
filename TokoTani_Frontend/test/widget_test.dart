@@ -7,7 +7,9 @@ import 'test_support.dart';
 void main() {
   setUp(configureUnavailableApi);
 
-  testWidgets('Navigasi bawah hanya memuat lima menu pelanggan', (tester) async {
+  testWidgets('Navigasi bawah hanya memuat lima menu pelanggan', (
+    tester,
+  ) async {
     await tester.pumpWidget(testApp(const MainShell()));
     await tester.pumpAndSettle();
 

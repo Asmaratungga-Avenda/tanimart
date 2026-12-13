@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/navigation/app_route.dart';
+import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
+import '../core/theme/app_tokens.dart';
 import '../core/utils/cart_actions.dart';
 import '../core/utils/formatters.dart';
 import '../models/product.dart';
@@ -9,9 +12,9 @@ import '../providers/cart_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/product_detail_provider.dart';
 import '../providers/product_provider.dart';
-import '../widgets/app_button.dart';
-import '../widgets/app_card.dart';
 import '../widgets/inline_banner.dart';
+import '../widgets/motion/morph_action_button.dart';
+import '../widgets/motion/spring_press.dart';
 import '../widgets/product_image.dart';
 import '../widgets/quantity_selector.dart';
 import '../widgets/state_views.dart';
@@ -23,10 +26,14 @@ class ProductDetailPage extends StatelessWidget {
     super.key,
     required this.productId,
     this.initialProduct,
+    this.heroTag,
   });
 
   final int productId;
   final Product? initialProduct;
+
+  /// Tag Hero dari foto asal. Null bila tidak ada sumber yang cocok.
+  final Object? heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -34,13 +41,15 @@ class ProductDetailPage extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (_) =>
           ProductDetailProvider(productId, catalog, initialProduct)..load(),
-      child: const _ProductDetailView(),
+      child: _ProductDetailView(heroTag: heroTag),
     );
   }
 }
 
 class _ProductDetailView extends StatelessWidget {
-  const _ProductDetailView();
+  const _ProductDetailView({this.heroTag});
+
+  final Object? heroTag;
 
   void _openCart(BuildContext context) {
     context.read<NavigationProvider>().select(AppTab.cart);
@@ -65,7 +74,7 @@ class _ProductDetailView extends StatelessWidget {
     detail.setBuying(false);
     if (ok) {
       await navigator.push(
-        MaterialPageRoute<void>(builder: (_) => const CheckoutPage()),
+        AppRoute<void>(builder: (_) => const CheckoutPage()),
       );
     }
   }
@@ -108,18 +117,19 @@ class _ProductDetailView extends StatelessWidget {
                     child: Stack(
                       children: [
                         AspectRatio(
-                          aspectRatio: 1.05,
+                          aspectRatio: 1.02,
                           child: ProductImage(
                             url: product.foto,
                             cacheWidth: 900,
                             height: double.infinity,
                             width: double.infinity,
+                            heroTag: heroTag,
                           ),
                         ),
                         SafeArea(
                           bottom: false,
                           child: Padding(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.all(AppSpacing.md),
                             child: Row(
                               children: [
                                 _RoundIconButton(
@@ -143,15 +153,15 @@ class _ProductDetailView extends StatelessWidget {
                   ),
                   SliverToBoxAdapter(
                     child: Transform.translate(
-                      offset: const Offset(0, -20),
+                      offset: const Offset(0, -24),
                       child: Container(
                         decoration: BoxDecoration(
                           color: p.background,
                           borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(24),
+                            top: Radius.circular(AppRadius.sheet),
                           ),
                         ),
-                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -162,17 +172,37 @@ class _ProductDetailView extends StatelessWidget {
                                 actionLabel: 'Muat ulang',
                                 onAction: detail.load,
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: AppSpacing.md),
                             ],
-                            Text(product.nama, style: text.titleLarge),
-                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: AppSpacing.sm,
+                              runSpacing: AppSpacing.sm,
+                              children: [
+                                _Tag(label: product.kategori),
+                                if (product.mudahRusak)
+                                  _Tag(
+                                    label: 'Mudah rusak',
+                                    tone: _TagTone.warning,
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            Text(product.nama, style: text.headlineSmall),
+                            const SizedBox(height: AppSpacing.md),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                Text(
-                                  formatRupiah(product.harga),
-                                  style: text.headlineSmall?.copyWith(
-                                    color: p.brandText,
+                                Flexible(
+                                  child: Text(
+                                    formatRupiah(product.harga),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.headlineSmall?.copyWith(
+                                      color: p.brandText,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
                                   ),
                                 ),
                                 Padding(
@@ -183,7 +213,7 @@ class _ProductDetailView extends StatelessWidget {
                                   child: Text(
                                     '/${product.satuanJual}',
                                     style: text.bodyMedium?.copyWith(
-                                      color: p.textSecondary,
+                                      color: p.textMuted,
                                     ),
                                   ),
                                 ),
@@ -191,38 +221,60 @@ class _ProductDetailView extends StatelessWidget {
                                 _StockPill(product: product),
                               ],
                             ),
-                            const SizedBox(height: 16),
-                            AppCard(
-                              child: Column(
-                                children: [
-                                  _SpecRow('Kategori', product.kategori),
-                                  _SpecRow('Satuan', product.satuanJual),
-                                  _SpecRow(
-                                    'Stok',
-                                    '${product.stok} ${product.satuanJual}',
+                            const SizedBox(height: AppSpacing.xl),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _InfoTile(
+                                    label: 'Kategori',
+                                    value: product.kategori,
                                   ),
-                                  _SpecRow(
-                                    'Mudah rusak',
-                                    product.mudahRusak ? 'Ya' : 'Tidak',
-                                    last: true,
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+                                Expanded(
+                                  child: _InfoTile(
+                                    label: 'Satuan',
+                                    value: product.satuanJual,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _InfoTile(
+                                    label: 'Stok',
+                                    value:
+                                        '${product.stok} ${product.satuanJual}',
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+                                Expanded(
+                                  child: _InfoTile(
+                                    label: 'Kondisi',
+                                    value: product.mudahRusak
+                                        ? 'Perlu segera dipakai'
+                                        : 'Tahan disimpan',
+                                  ),
+                                ),
+                              ],
                             ),
                             if ((product.deskripsi ?? '')
                                 .trim()
                                 .isNotEmpty) ...[
-                              const SizedBox(height: 18),
-                              Text('Deskripsi Produk', style: text.titleMedium),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: AppSpacing.xxl),
+                              Text('Tentang produk', style: text.titleMedium),
+                              const SizedBox(height: AppSpacing.sm),
                               Text(
                                 product.deskripsi!.trim(),
                                 style: text.bodyMedium?.copyWith(
                                   color: p.textSecondary,
+                                  height: 1.6,
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 12),
+                            const SizedBox(height: AppSpacing.lg),
                           ],
                         ),
                       ),
@@ -237,30 +289,72 @@ class _ProductDetailView extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    QuantitySelector(
-                      value: detail.quantity,
-                      max: available ? product.stok : 1,
-                      onChanged: available ? detail.setQuantity : (_) {},
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      product.satuanJual,
-                      style: text.bodyMedium?.copyWith(color: p.textSecondary),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Jumlah',
+                          style: text.labelSmall?.copyWith(color: p.textMuted),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        QuantitySelector(
+                          value: detail.quantity,
+                          max: available ? product.stok : 1,
+                          onChanged: available ? detail.setQuantity : (_) {},
+                        ),
+                      ],
                     ),
                     const Spacer(),
-                    Text(
-                      formatRupiah(total),
-                      style: text.titleMedium?.copyWith(color: p.brandText),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Total',
+                          style: text.labelSmall?.copyWith(color: p.textMuted),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        AnimatedSwitcher(
+                          duration: AppMotion.micro,
+                          switchInCurve: AppMotion.springCurve,
+                          switchOutCurve: AppMotion.exitCurve,
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                                opacity: animation,
+                                child: ScaleTransition(
+                                  scale: Tween<double>(
+                                    begin: 0.92,
+                                    end: 1,
+                                  ).animate(animation),
+                                  child: child,
+                                ),
+                              ),
+                          child: Text(
+                            formatRupiah(total),
+                            key: ValueKey<int>(total),
+                            style: text.titleMedium?.copyWith(
+                              color: p.brandText,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                PrimaryButton(
+                const SizedBox(height: AppSpacing.md),
+                MorphActionButton(
                   label: available ? 'Tambah ke Keranjang' : 'Stok Habis',
                   icon: available ? Icons.add_shopping_cart_rounded : null,
-                  loading: adding,
-                  onPressed: available && !detail.isBuying
+                  loadingLabel: 'Menambahkan',
+                  successLabel: 'Masuk keranjang',
+                  enabled: available && !detail.isBuying,
+                  onPressed: available
                       ? () => addProductToCart(
                           context,
                           product,
@@ -268,16 +362,14 @@ class _ProductDetailView extends StatelessWidget {
                         )
                       : null,
                 ),
-                if (available) ...[
-                  const SizedBox(height: 8),
-                  SecondaryButton(
-                    label: 'Beli Sekarang',
-                    icon: Icons.bolt_rounded,
+                if (available)
+                  TextButton.icon(
                     onPressed: adding || detail.isBuying
                         ? null
                         : () => _buyNow(context, detail, product),
+                    icon: const Icon(Icons.bolt_rounded, size: 18),
+                    label: const Text('Beli sekarang'),
                   ),
-                ],
               ],
             ),
           ),
@@ -303,7 +395,7 @@ class _BottomBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
           child: child,
         ),
       ),
@@ -333,42 +425,69 @@ class _RoundIconButton extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Material(
-            color: p.surface.withValues(alpha: 0.92),
-            shape: const CircleBorder(),
-            elevation: 1,
-            child: InkWell(
-              onTap: onTap,
-              customBorder: const CircleBorder(),
-              child: SizedBox(
-                width: 42,
-                height: 42,
-                child: Icon(icon, color: p.textPrimary, size: 22),
-              ),
-            ),
-          ),
-          if (badge > 0)
-            Positioned(
-              top: -2,
-              right: -2,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                decoration: BoxDecoration(
-                  color: scheme.error,
-                  borderRadius: BorderRadius.circular(9),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              boxShadow: [
+                BoxShadow(
+                  color: p.shadow,
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
                 ),
-                alignment: Alignment.center,
-                child: Text(
-                  badge > 99 ? '99+' : '$badge',
-                  style: TextStyle(
-                    color: scheme.onError,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
+              ],
+            ),
+            child: SpringPress(
+              scale: 0.92,
+              child: Material(
+                color: p.surface.withValues(alpha: 0.94),
+                shape: const CircleBorder(),
+                child: InkWell(
+                  onTap: onTap,
+                  customBorder: const CircleBorder(),
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(icon, color: p.textPrimary, size: 22),
                   ),
                 ),
               ),
             ),
+          ),
+          Positioned(
+            top: -2,
+            right: -2,
+            child: AnimatedSwitcher(
+              duration: AppMotion.micro,
+              switchInCurve: AppMotion.springCurve,
+              switchOutCurve: AppMotion.exitCurve,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(scale: animation, child: child),
+              ),
+              child: badge > 0
+                  ? Container(
+                      key: ValueKey<int>(badge),
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      constraints: const BoxConstraints(
+                        minWidth: 18,
+                        minHeight: 18,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.error,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        badge > 99 ? '99+' : '$badge',
+                        style: TextStyle(
+                          color: scheme.onError,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(key: ValueKey<String>('empty')),
+            ),
+          ),
         ],
       ),
     );
@@ -386,15 +505,15 @@ class _StockPill extends StatelessWidget {
     final available = product.isAvailable;
     final low = available && product.stok <= 5;
     final (bg, fg, label) = !available
-        ? (p.neutralSoft, p.neutral, 'Stok Habis')
+        ? (p.neutralSoft, p.neutral, 'Stok habis')
         : low
-        ? (p.warningSoft, p.warning, 'Stok Terbatas')
-        : (p.successSoft, p.success, 'Stok Tersedia');
+        ? (p.warningSoft, p.warning, 'Sisa ${product.stok}')
+        : (p.successSoft, p.success, 'Tersedia');
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         label,
@@ -407,34 +526,68 @@ class _StockPill extends StatelessWidget {
   }
 }
 
-class _SpecRow extends StatelessWidget {
-  const _SpecRow(this.label, this.value, {this.last = false});
+enum _TagTone { neutral, warning }
+
+class _Tag extends StatelessWidget {
+  const _Tag({required this.label, this.tone = _TagTone.neutral});
+
+  final String label;
+  final _TagTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final (bg, fg) = tone == _TagTone.warning
+        ? (p.warningSoft, p.warning)
+        : (p.sunken, p.textSecondary);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: fg,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoTile extends StatelessWidget {
+  const _InfoTile({required this.label, required this.value});
 
   final String label;
   final String value;
-  final bool last;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: EdgeInsets.only(bottom: last ? 0 : 10),
-      child: Row(
+    return Container(
+      constraints: const BoxConstraints(minHeight: 66),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: p.border),
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(
-              label,
-              style: text.bodyMedium?.copyWith(color: p.textSecondary),
-            ),
-          ),
-          Flexible(
-            child: Text(
-              value.isEmpty ? '-' : value,
-              textAlign: TextAlign.end,
-              style: text.titleSmall,
-            ),
+          Text(label, style: text.labelSmall?.copyWith(color: p.textMuted)),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            value.isEmpty ? '-' : value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w500),
           ),
         ],
       ),

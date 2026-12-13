@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/navigation/app_route.dart';
+import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
+import '../core/theme/app_tokens.dart';
 import '../core/utils/cart_actions.dart';
 import '../core/utils/ui.dart';
 import '../models/product.dart';
@@ -10,6 +13,7 @@ import '../providers/product_provider.dart';
 import '../widgets/app_search_field.dart';
 import '../widgets/filter_pill.dart';
 import '../widgets/product_card.dart';
+import '../widgets/skeleton.dart';
 import '../widgets/state_views.dart';
 import 'product_detail_page.dart';
 
@@ -58,10 +62,11 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
 
   void _open(Product product) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      AppRoute<void>(
         builder: (_) => ProductDetailPage(
           productId: product.id,
           initialProduct: product,
+          heroTag: 'catalog-${product.id}',
         ),
       ),
     );
@@ -78,7 +83,10 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
 
     Widget body;
     if (provider.all.isEmpty && provider.isLoading) {
-      body = const LoadingView();
+      body = const SingleChildScrollView(
+        physics: AlwaysScrollableScrollPhysics(),
+        child: ProductGridSkeleton(),
+      );
     } else if (provider.all.isEmpty && provider.errorMessage != null) {
       body = RefreshIndicator(
         onRefresh: _refresh,
@@ -112,9 +120,12 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
               sliver: SliverProductGrid(
                 products: items,
+                heroPrefix: 'catalog',
+                staggerPrefix:
+                    'catalog-${provider.category ?? 'all'}-${provider.sort.name}',
                 onOpen: _open,
                 onAdd: (product) => addProductToCart(context, product),
                 isAdding: cart.isAdding,
@@ -131,9 +142,7 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
               const SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Center(
-                    child: Text('Semua produk telah dimuat'),
-                  ),
+                  child: Center(child: Text('Semua produk telah dimuat')),
                 ),
               ),
           ],
@@ -144,12 +153,12 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: widget.showBackButton,
-        titleSpacing: widget.showBackButton ? 0 : 16,
+        titleSpacing: widget.showBackButton ? 0 : 20,
         title: const Text('Semua Produk'),
         actions: [
           PopupMenuButton<ProductSort>(
             tooltip: 'Urutkan',
-            icon: const Icon(Icons.swap_vert_rounded),
+            icon: const Icon(Icons.tune_rounded),
             initialValue: provider.sort,
             onSelected: provider.setSort,
             itemBuilder: (_) => const [
@@ -171,7 +180,7 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
             child: AppSearchField(
               controller: _search,
               onChanged: provider.setQuery,
@@ -179,10 +188,10 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
           ),
           if (categories.isNotEmpty)
             SizedBox(
-              height: 40,
+              height: 42,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 itemCount: categories.length + 1,
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
@@ -196,7 +205,8 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
                   final category = categories[index - 1];
                   return FilterPill(
                     label: category.nama,
-                    selected: provider.category?.toLowerCase() ==
+                    selected:
+                        provider.category?.toLowerCase() ==
                         category.nama.toLowerCase(),
                     onTap: () => provider.setCategory(category.nama),
                   );
@@ -204,19 +214,38 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
               ),
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text(
-                '${items.length} produk',
-                style: text.bodySmall?.copyWith(color: p.textSecondary),
+              child: AnimatedSwitcher(
+                duration: AppMotion.micro,
+                switchInCurve: AppMotion.enterCurve,
+                switchOutCurve: AppMotion.exitCurve,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, -0.25),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: Text(
+                  '${items.length} produk',
+                  key: ValueKey<int>(items.length),
+                  style: text.bodySmall?.copyWith(color: p.textMuted),
+                ),
               ),
             ),
           ),
           if (provider.isOffline)
             Container(
               color: p.warningSoft,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xl,
+                vertical: AppSpacing.sm,
+              ),
               child: Row(
                 children: [
                   Icon(Icons.wifi_off_rounded, size: 16, color: p.warning),

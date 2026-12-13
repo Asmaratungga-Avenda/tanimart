@@ -35,11 +35,20 @@ class PrimaryButton extends StatelessWidget {
             ),
           )
         : Row(
-            mainAxisSize: trailing != null ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisSize: trailing != null
+                ? MainAxisSize.max
+                : MainAxisSize.min,
             children: [
-              if (icon != null) ...[Icon(icon, size: 18), const SizedBox(width: 8)],
+              if (icon != null) ...[
+                Icon(icon, size: 18),
+                const SizedBox(width: 8),
+              ],
               Flexible(
-                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               if (trailing != null) ...[
                 const SizedBox(width: 12),
@@ -57,9 +66,16 @@ class PrimaryButton extends StatelessWidget {
       child: trailing != null && !loading
           ? Row(
               children: [
-                if (icon != null) ...[Icon(icon, size: 18), const SizedBox(width: 8)],
+                if (icon != null) ...[
+                  Icon(icon, size: 18),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
-                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Text(trailing!, maxLines: 1),

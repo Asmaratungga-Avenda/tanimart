@@ -29,17 +29,17 @@ class OfflineQueueItem {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'endpoint': endpoint,
-        'method': method,
-        'payload': payload,
-        'local_file_path': localFilePath,
-        'created_at': createdAt.toIso8601String(),
-        'retry_count': retryCount,
-        'max_retries': maxRetries,
-        'last_error': lastError,
-        'is_multipart': isMultipart ? 1 : 0,
-      };
+    'id': id,
+    'endpoint': endpoint,
+    'method': method,
+    'payload': payload,
+    'local_file_path': localFilePath,
+    'created_at': createdAt.toIso8601String(),
+    'retry_count': retryCount,
+    'max_retries': maxRetries,
+    'last_error': lastError,
+    'is_multipart': isMultipart ? 1 : 0,
+  };
 
   factory OfflineQueueItem.fromJson(Map<String, dynamic> json) {
     return OfflineQueueItem(
@@ -48,7 +48,8 @@ class OfflineQueueItem {
       method: '${json['method']}',
       payload: Map<String, dynamic>.from(json['payload'] ?? {}),
       localFilePath: json['local_file_path']?.toString(),
-      createdAt: DateTime.tryParse(json['created_at']?.toString() ?? '') ??
+      createdAt:
+          DateTime.tryParse(json['created_at']?.toString() ?? '') ??
           DateTime.now(),
       retryCount: int.tryParse('${json['retry_count']}') ?? 0,
       maxRetries: int.tryParse('${json['max_retries']}') ?? 5,
@@ -83,7 +84,8 @@ class OfflineQueueService {
   Future<void> enqueue(OfflineQueueItem item) async {
     if (_box == null) return;
     final existing = _box!.values.firstWhere(
-      (e) => e.endpoint == item.endpoint &&
+      (e) =>
+          e.endpoint == item.endpoint &&
           e.method == item.method &&
           _samePayload(e.payload, item.payload),
       orElse: () => OfflineQueueItem(
@@ -101,9 +103,7 @@ class OfflineQueueService {
   /// Ambil semua item antrean yang belum melebihi max retries.
   Future<List<OfflineQueueItem>> getPending() async {
     if (_box == null) return [];
-    return _box!.values
-        .where((e) => e.retryCount < e.maxRetries)
-        .toList()
+    return _box!.values.where((e) => e.retryCount < e.maxRetries).toList()
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
   }
 
@@ -127,18 +127,21 @@ class OfflineQueueService {
     if (key == -1) return;
     final item = _box!.get(key);
     if (item == null) return;
-    await _box!.put(key, OfflineQueueItem(
-      id: item.id,
-      endpoint: item.endpoint,
-      method: item.method,
-      payload: item.payload,
-      localFilePath: item.localFilePath,
-      createdAt: item.createdAt,
-      retryCount: item.retryCount + 1,
-      maxRetries: item.maxRetries,
-      lastError: error,
-      isMultipart: item.isMultipart,
-    ));
+    await _box!.put(
+      key,
+      OfflineQueueItem(
+        id: item.id,
+        endpoint: item.endpoint,
+        method: item.method,
+        payload: item.payload,
+        localFilePath: item.localFilePath,
+        createdAt: item.createdAt,
+        retryCount: item.retryCount + 1,
+        maxRetries: item.maxRetries,
+        lastError: error,
+        isMultipart: item.isMultipart,
+      ),
+    );
   }
 
   /// Hapus semua item yang telah gagal maksimal (tidak akan dicoba lagi).

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
+import '../core/theme/app_tokens.dart';
+import 'motion/spring_press.dart';
 
 /// Pemilih jumlah [-] n [+]. Tombol dikunci di batas [min]/[max] atau saat [busy].
 class QuantitySelector extends StatelessWidget {
@@ -24,14 +27,14 @@ class QuantitySelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final size = compact ? 30.0 : 38.0;
+    final size = compact ? 32.0 : 40.0;
     final canDecrease = !busy && value > min;
     final canIncrease = !busy && (max == null || value < max!);
 
     return Container(
       decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: BorderRadius.circular(10),
+        color: p.sunken,
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: p.border),
       ),
       child: Row(
@@ -55,9 +58,27 @@ class QuantitySelector extends StatelessWidget {
                         color: p.brandText,
                       ),
                     )
-                  : Text(
-                      '$value',
-                      style: Theme.of(context).textTheme.titleSmall,
+                  : AnimatedSwitcher(
+                      duration: AppMotion.micro,
+                      switchInCurve: AppMotion.springCurve,
+                      switchOutCurve: AppMotion.exitCurve,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: ScaleTransition(
+                          scale: Tween<double>(
+                            begin: 0.9,
+                            end: 1,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: Text(
+                        '$value',
+                        key: ValueKey<int>(value),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
                     ),
             ),
           ),
@@ -92,16 +113,22 @@ class _StepButton extends StatelessWidget {
     final enabled = onTap != null;
     return Tooltip(
       message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Icon(
-            icon,
-            size: 18,
-            color: enabled ? p.brandText : p.textSecondary.withValues(alpha: 0.5),
+      child: SpringPress(
+        scale: 0.86,
+        enabled: enabled,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(
+              icon,
+              size: 18,
+              color: enabled
+                  ? p.brandText
+                  : p.textMuted.withValues(alpha: 0.55),
+            ),
           ),
         ),
       ),

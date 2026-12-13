@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/app_palette.dart';
+import '../core/theme/app_tokens.dart';
 import '../models/delivery_location.dart';
 import '../models/location_selection.dart';
 import '../providers/location_picker_provider.dart';
@@ -154,13 +155,16 @@ class _LocationPickerViewState extends State<_LocationPickerView> {
     final text = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Pilih Lokasi Pengiriman')),
+      appBar: AppBar(
+        title: const Text('Pilih Lokasi Pengiriman'),
+        titleSpacing: 20,
+      ),
       body: SafeArea(
         top: false,
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -253,7 +257,7 @@ class _LocationPickerViewState extends State<_LocationPickerView> {
             ),
             _locationDetails(provider, palette, text),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -363,7 +367,7 @@ class _LocationPickerViewState extends State<_LocationPickerView> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
               label: const Text('Mencari lokasi...'),
-              backgroundColor: Colors.white,
+              backgroundColor: context.palette.surface,
             ),
           ),
       ],
@@ -378,7 +382,7 @@ class _LocationPickerViewState extends State<_LocationPickerView> {
     final location = provider.location;
     if (location == null) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
         child: Text(
           provider.locationError ??
               'Cari alamat atau gunakan lokasi GPS untuk memulai.',
@@ -389,7 +393,7 @@ class _LocationPickerViewState extends State<_LocationPickerView> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -478,10 +482,10 @@ class _LocationPickerViewState extends State<_LocationPickerView> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: matched ? palette.brandSoft : palette.neutralSoft,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -566,7 +570,7 @@ class _MapControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: context.palette.surface,
       elevation: 3,
       shape: const CircleBorder(),
       child: IconButton(

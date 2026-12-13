@@ -1,17 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../core/navigation/app_route.dart';
+import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/order_status.dart';
+import '../core/utils/ui.dart';
 import '../models/order.dart';
 import '../models/payment_transaction.dart';
 import '../providers/payment_provider.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/inline_banner.dart';
-import '../widgets/option_tile.dart';
+import '../widgets/motion/staggered_entrance.dart';
+import '../widgets/payment/bank_wordmark.dart';
+import '../widgets/payment/payment_components.dart';
+import '../widgets/payment/payment_history_tile.dart';
 import '../widgets/state_views.dart';
+import '../widgets/status_badge.dart';
 import 'payment_instruction_page.dart';
 
 class BankSelectionPage extends StatefulWidget {
@@ -24,6 +32,8 @@ class BankSelectionPage extends StatefulWidget {
 }
 
 class _BankSelectionPageState extends State<BankSelectionPage> {
+  static const double _maxContentWidth = 560;
+
   String? _selectedBank;
 
   @override
@@ -32,63 +42,168 @@ class _BankSelectionPageState extends State<BankSelectionPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final payment = context.read<PaymentProvider>();
+      payment.clearForOrder(widget.order.id);
       payment.loadBanks();
       payment.loadPayment(widget.order.id);
     });
   }
 
-  Future<void> _confirm(BankOption bank) async {
-    final confirmed =
-        await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Konfirmasi pembayaran'),
-            content: Column(
+  void _select(String code) {
+    if (_selectedBank == code) return;
+    HapticFeedback.selectionClick();
+    setState(() => _selectedBank = code);
+  }
+
+  void _openInstruction(PaymentTransactionModel payment) {
+    Navigator.of(context).push(
+      AppRoute<void>(
+        builder: (_) => PaymentInstructionPage(
+          order: widget.order,
+          initialPayment: payment,
+        ),
+      ),
+    );
+  }
+
+  Future<bool> _confirmSheet(BankOption bank) async {
+    final result = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      sheetAnimationStyle: const AnimationStyle(
+        duration: AppMotion.enter,
+        reverseDuration: AppMotion.exit,
+      ),
+      builder: (sheetContext) {
+        final p = sheetContext.palette;
+        final text = Theme.of(sheetContext).textTheme;
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Pesanan #${widget.order.id}'),
-                const SizedBox(height: 8),
-                Text('Bank: ${bank.name}'),
-                Text('Jenis: ${bank.type}'),
-                const Divider(height: 20),
-                Text(
-                  'Total pembayaran',
-                  style: Theme.of(dialogContext).textTheme.bodySmall,
+                Row(
+                  children: [
+                    BankWordmark(code: bank.code, name: bank.name),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Konfirmasi pembayaran',
+                            style: text.titleMedium,
+                          ),
+                          Text(
+                            'Pesanan #${widget.order.id}',
+                            style: text.bodySmall?.copyWith(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  formatRupiah(widget.order.totalHarga),
-                  style: Theme.of(dialogContext).textTheme.titleMedium,
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: p.neutralSoft,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Metode pembayaran',
+                              style: text.bodySmall?.copyWith(
+                                color: p.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${bank.name} · ${bank.type}',
+                              style: text.titleSmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            'Total',
+                            style: text.bodySmall?.copyWith(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            formatRupiah(widget.order.totalHarga),
+                            style: text.titleMedium?.copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text(
-                  'Nominal total berasal dari hasil validasi backend.',
-                  style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                  'Nominal mengikuti total pesanan yang sudah divalidasi backend.',
+                  style: text.bodySmall?.copyWith(color: p.textSecondary),
+                ),
+                const SizedBox(height: 18),
+                PrimaryButton(
+                  label: 'Buat Instruksi Pembayaran',
+                  icon: Icons.arrow_forward_rounded,
+                  onPressed: () => Navigator.pop(sheetContext, true),
+                ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(sheetContext, false),
+                    child: const Text('Batal'),
                   ),
                 ),
               ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Batal'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Buat Instruksi'),
-              ),
-            ],
           ),
-        ) ??
-        false;
+        );
+      },
+    );
+    return result ?? false;
+  }
+
+  Future<void> _confirm(BankOption bank) async {
+    final confirmed = await _confirmSheet(bank);
     if (!confirmed || !mounted) return;
 
     final provider = context.read<PaymentProvider>();
     final payment = await provider.startPayment(widget.order.id, bank.code);
-    if (!mounted || payment == null) return;
+    if (!mounted) return;
+    if (payment == null) {
+      showAppSnack(
+        context,
+        provider.errorMessage ?? 'Instruksi pembayaran belum dapat dibuat.',
+        error: true,
+      );
+      return;
+    }
     await Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
+      AppRoute<void>(
         builder: (_) => PaymentInstructionPage(
           order: widget.order,
           initialPayment: payment,
@@ -102,11 +217,18 @@ class _BankSelectionPageState extends State<BankSelectionPage> {
     final provider = context.watch<PaymentProvider>();
     final p = context.palette;
     final text = Theme.of(context).textTheme;
+    final activeBanks = provider.banks.where((bank) => bank.active).toList();
+    final latestPayment = provider.payment?.orderId == widget.order.id
+        ? provider.payment
+        : null;
+    final selected = activeBanks
+        .where((bank) => bank.code == _selectedBank)
+        .firstOrNull;
 
     Widget body;
-    if (provider.isLoadingBanks || provider.isLoadingPayment) {
-      body = const LoadingView();
-    } else if (provider.errorMessage != null) {
+    if (provider.isLoadingBanks && provider.banks.isEmpty) {
+      body = const LoadingView(message: 'Memuat metode pembayaran...');
+    } else if (provider.banks.isEmpty && provider.errorMessage != null) {
       body = ErrorView(
         message: provider.errorMessage!,
         onRetry: () {
@@ -115,162 +237,292 @@ class _BankSelectionPageState extends State<BankSelectionPage> {
         },
       );
     } else {
-      final activeBanks = provider.banks.where((bank) => bank.active).toList();
-      body = ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Konfirmasi pesanan', style: text.titleMedium),
-                const SizedBox(height: 12),
-                _Line('Nomor pesanan', '#${widget.order.id}'),
-                _Line('Subtotal', formatRupiah(widget.order.subtotal)),
-                _Line('Ongkos kirim', formatRupiah(widget.order.ongkir)),
-                const Divider(height: 20),
-                Row(
+      body = RefreshIndicator(
+        onRefresh: () async {
+          await provider.loadBanks();
+          await provider.loadPayment(widget.order.id);
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: Text('Total', style: text.titleSmall)),
-                    Text(
-                      formatRupiah(widget.order.totalHarga),
-                      style: text.titleMedium?.copyWith(color: p.brandText),
+                    _OrderSummary(order: widget.order),
+                    if (latestPayment != null) ...[
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Pembayaran terakhir',
+                              style: text.titleSmall,
+                            ),
+                          ),
+                          if (provider.isLoadingPayment)
+                            SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: p.brandText,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      PaymentHistoryTile(
+                        payment: latestPayment,
+                        isActive: latestPayment.isPending,
+                        onOpenInstruction: () =>
+                            _openInstruction(latestPayment),
+                      ),
+                    ],
+                    if (provider.errorMessage != null) ...[
+                      const SizedBox(height: 12),
+                      InlineBanner(
+                        message: provider.errorMessage!,
+                        icon: Icons.info_outline_rounded,
+                        tone: StatusTone.warning,
+                        actionLabel: 'Muat ulang',
+                        onAction: () {
+                          provider.loadBanks();
+                          provider.loadPayment(widget.order.id);
+                        },
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('Pilih bank', style: text.titleSmall),
+                        ),
+                        if (provider.isConfigured && activeBanks.isNotEmpty)
+                          Text(
+                            '${activeBanks.length} tersedia',
+                            style: text.labelSmall?.copyWith(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                      ],
                     ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Transfer melalui Virtual Account atau Bill Payment Mandiri.',
+                      style: text.bodySmall?.copyWith(color: p.textSecondary),
+                    ),
+                    const SizedBox(height: 12),
+                    if (!provider.isConfigured)
+                      InlineBanner(
+                        title: 'Pembayaran belum aktif',
+                        message:
+                            'Konfigurasi Midtrans Sandbox belum tersedia. Hubungi pengelola aplikasi.',
+                        tone: StatusTone.warning,
+                        icon: Icons.info_outline_rounded,
+                      )
+                    else if (activeBanks.isEmpty)
+                      AppCard(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.account_balance_outlined,
+                              size: 28,
+                              color: p.textSecondary,
+                            ),
+                            const SizedBox(height: 8),
+                            Text('Bank belum tersedia', style: text.titleSmall),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Tidak ada bank transfer yang aktif untuk merchant ini.',
+                              textAlign: TextAlign.center,
+                              style: text.bodySmall?.copyWith(
+                                color: p.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      AppCard(
+                        padding: EdgeInsets.zero,
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < activeBanks.length; i++) ...[
+                              if (i > 0)
+                                Divider(height: 1, indent: 84, endIndent: 16),
+                              StaggeredEntrance(
+                                index: i,
+                                playKey: 'bank-${activeBanks[i].code}',
+                                child: BankOptionTile(
+                                  code: activeBanks[i].code,
+                                  name: activeBanks[i].name,
+                                  type: activeBanks[i].type,
+                                  selected:
+                                      _selectedBank == activeBanks[i].code,
+                                  onTap: () => _select(activeBanks[i].code),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    if (selected == null &&
+                        provider.isConfigured &&
+                        activeBanks.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.touch_app_outlined,
+                            size: 16,
+                            color: p.textSecondary,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Pilih salah satu bank untuk melanjutkan.',
+                              style: text.bodySmall?.copyWith(
+                                color: p.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
-              ],
-            ),
-          ),
-          if (provider.payment != null) ...[
-            const SizedBox(height: 12),
-            InlineBanner(
-              title: provider.payment!.statusLabel,
-              message:
-                  'Transaksi sebelumnya masih tersimpan untuk pesanan ini.',
-              tone: provider.payment!.isSettlement
-                  ? StatusTone.success
-                  : StatusTone.info,
-              icon: Icons.receipt_long_outlined,
-              actionLabel: 'Lihat instruksi',
-              onAction: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => PaymentInstructionPage(
-                      order: widget.order,
-                      initialPayment: provider.payment,
-                    ),
-                  ),
-                );
-              },
+              ),
             ),
           ],
-          const SizedBox(height: 16),
-          Text('Pilih bank', style: text.titleSmall),
-          const SizedBox(height: 8),
-          if (!provider.isConfigured)
-            InlineBanner(
-              title: 'Pembayaran belum aktif',
-              message:
-                  'Konfigurasi Midtrans Sandbox belum tersedia. Hubungi pengelola aplikasi.',
-              tone: StatusTone.warning,
-              icon: Icons.info_outline_rounded,
-            )
-          else if (activeBanks.isEmpty)
-            const EmptyView(
-              icon: Icons.account_balance_outlined,
-              title: 'Bank belum tersedia',
-              message: 'Tidak ada bank transfer yang aktif untuk merchant ini.',
-            )
-          else
-            for (final bank in activeBanks) ...[
-              OptionTile(
-                title: bank.name,
-                subtitle: '${bank.type} · ${bank.paymentType}',
-                leading: _BankWordmark(
-                  code: bank.code,
-                  selected: _selectedBank == bank.code,
-                ),
-                selected: _selectedBank == bank.code,
-                onTap: () => setState(() => _selectedBank = bank.code),
-              ),
-              const SizedBox(height: 8),
-            ],
-        ],
+        ),
       );
     }
 
-    final selected = provider.banks
-        .where((bank) => bank.code == _selectedBank && bank.active)
-        .firstOrNull;
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Pembayaran Transfer Bank')),
+      appBar: AppBar(title: const Text('Pembayaran')),
       body: body,
-      bottomNavigationBar: selected == null
-          ? null
-          : Container(
-              decoration: BoxDecoration(
-                color: p.surface,
-                border: Border(top: BorderSide(color: p.border)),
-              ),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: PrimaryButton(
-                    label: 'Lanjutkan',
-                    icon: Icons.arrow_forward_rounded,
-                    trailing: formatRupiah(widget.order.totalHarga),
-                    loading: provider.isStarting,
-                    onPressed: () => _confirm(selected),
+      bottomNavigationBar: AnimatedSize(
+        duration: selected == null
+            ? AppMotion.exit
+            : AppMotion.interaction,
+        curve: selected == null ? AppMotion.exitCurve : AppMotion.standard,
+        alignment: Alignment.topCenter,
+        child: selected == null
+            ? const SizedBox(width: double.infinity)
+            : Container(
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  border: Border(top: BorderSide(color: p.border)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Center(
+                    heightFactor: 1,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: _maxContentWidth,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  selected.name,
+                                  style: text.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  ' · ${selected.type}',
+                                  style: text.bodySmall?.copyWith(
+                                    color: p.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            PrimaryButton(
+                              label: 'Lanjutkan',
+                              icon: Icons.arrow_forward_rounded,
+                              trailing: formatRupiah(widget.order.totalHarga),
+                              loading: provider.isStarting,
+                              onPressed: () => _confirm(selected),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }
 
-class _BankWordmark extends StatelessWidget {
-  const _BankWordmark({required this.code, required this.selected});
+class _OrderSummary extends StatelessWidget {
+  const _OrderSummary({required this.order});
 
-  final String code;
-  final bool selected;
+  final OrderModel order;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
-    final label = switch (code) {
-      'mandiri' => 'Mandiri',
-      'permata' => 'Permata',
-      _ => code.toUpperCase(),
-    };
-
-    return Container(
-      width: 52,
-      height: 36,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: selected ? p.brand : p.neutralSoft,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: selected ? p.brand : p.border),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.visible,
-        style: text.labelSmall?.copyWith(
-          color: selected ? p.onBrand : p.textPrimary,
-          fontWeight: FontWeight.w700,
-        ),
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Pesanan #${order.id}',
+                  style: text.labelMedium?.copyWith(color: p.textSecondary),
+                ),
+              ),
+              StatusBadge.order(order.status),
+            ],
+          ),
+          const SizedBox(height: 10),
+          PaymentAmount(amount: formatRupiah(order.totalHarga), fontSize: 26),
+          const SizedBox(height: 12),
+          const Divider(height: 1),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _MiniAmount(
+                  label: 'Subtotal',
+                  value: formatRupiah(order.subtotal),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _MiniAmount(
+                  label: 'Ongkos kirim',
+                  value: formatRupiah(order.ongkir),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-class _Line extends StatelessWidget {
-  const _Line(this.label, this.value);
+class _MiniAmount extends StatelessWidget {
+  const _MiniAmount({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -279,27 +531,19 @@ class _Line extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 116,
-            child: Text(
-              label,
-              style: text.bodySmall?.copyWith(color: p.textSecondary),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: text.bodySmall?.copyWith(color: p.textSecondary)),
+        const SizedBox(height: 1),
+        Text(
+          value,
+          style: text.bodySmall?.copyWith(
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: text.bodyMedium,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

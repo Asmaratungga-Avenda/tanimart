@@ -74,7 +74,9 @@ class ProductProvider extends ChangeNotifier {
       case ProductSort.priceDesc:
         result.sort((a, b) => b.harga.compareTo(a.harga));
       case ProductSort.name:
-        result.sort((a, b) => a.nama.toLowerCase().compareTo(b.nama.toLowerCase()));
+        result.sort(
+          (a, b) => a.nama.toLowerCase().compareTo(b.nama.toLowerCase()),
+        );
       case ProductSort.none:
         break;
     }
@@ -205,8 +207,12 @@ class ProductProvider extends ChangeNotifier {
       final catsRaw = await hive.getCategories();
       _apiCategories = catsRaw != null
           ? catsRaw
-              .map((e) => category_model.ProductCategory.fromJson(e as Map<String, dynamic>))
-              .toList()
+                .map(
+                  (e) => category_model.ProductCategory.fromJson(
+                    e as Map<String, dynamic>,
+                  ),
+                )
+                .toList()
           : const [];
       if (_apiCategories.isEmpty) {
         _derivedCategories = _deriveCategories(_all);
@@ -257,7 +263,9 @@ class ProductProvider extends ChangeNotifier {
         final cats = await ApiService.getCategories();
         _apiCategories = cats;
         await HiveCacheService.instance.setCategories(
-          cats.map((c) => {'id': c.id, 'nama': c.nama, 'gambar': c.gambar}).toList(),
+          cats
+              .map((c) => {'id': c.id, 'nama': c.nama, 'gambar': c.gambar})
+              .toList(),
         );
       } catch (_) {
         // Kategori gagal, turunkan dari produk
@@ -297,31 +305,33 @@ class ProductProvider extends ChangeNotifier {
   Future<void> _saveToCache(ProductPage result, int page) async {
     final hive = HiveCacheService.instance;
     if (!hive.isReady) return;
-    await hive.setProductsPage(ProductPageCache(
-      page: page,
-      perPage: _perPage,
-      kategori: _category,
-      cari: _query.isNotEmpty ? _query : null,
-      products: result.products.map((p) => p.toJson()).toList(),
-      currentPage: result.currentPage,
-      lastPage: result.lastPage,
-      total: result.total,
-      hasMore: result.hasMore,
-      cachedAt: DateTime.now().millisecondsSinceEpoch,
-    ));
+    await hive.setProductsPage(
+      ProductPageCache(
+        page: page,
+        perPage: _perPage,
+        kategori: _category,
+        cari: _query.isNotEmpty ? _query : null,
+        products: result.products.map((p) => p.toJson()).toList(),
+        currentPage: result.currentPage,
+        lastPage: result.lastPage,
+        total: result.total,
+        hasMore: result.hasMore,
+        cachedAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
   }
 
-  List<category_model.ProductCategory> _deriveCategories(List<Product> products) {
+  List<category_model.ProductCategory> _deriveCategories(
+    List<Product> products,
+  ) {
     final seen = <String>{};
     final result = <category_model.ProductCategory>[];
     for (final p in products) {
       final name = p.kategori.trim();
       if (name.isNotEmpty && seen.add(name.toLowerCase())) {
-        result.add(category_model.ProductCategory(
-          id: null,
-          nama: name,
-          gambar: null,
-        ));
+        result.add(
+          category_model.ProductCategory(id: null, nama: name, gambar: null),
+        );
       }
     }
     return result;
