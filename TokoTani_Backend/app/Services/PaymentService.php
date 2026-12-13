@@ -49,6 +49,8 @@ class PaymentService
                 throw new MidtransException('Pesanan sudah dibayar.');
             }
 
+            $this->validateOrderSnapshot($locked);
+
             $paid = PaymentTransaction::where('order_id', $locked->id)
                 ->where('status', PaymentTransaction::STATUS_SETTLEMENT)
                 ->exists();
@@ -64,10 +66,54 @@ class PaymentService
 
             if ($active !== null) {
                 if (! $active->isExpired()) {
+                    if ($active->bank !== $bank) {
+                        throw new MidtransException(
+                            'Transaksi pembayaran sebelumnya masih aktif. Selesaikan pembayaran atau tunggu hingga kedaluwarsa.',
+                        );
+                    }
+
                     return $active;
                 }
 
-                $active->update(['status' => PaymentTransaction::STATUS_EXPIRE]);
+                try {
+                    $providerPayload = $this->midtrans->status($active->midtrans_order_id);
+                    $providerStatus = $this->midtrans->mapStatus(
+                        (string) ($providerPayload['transaction_status'] ?? ''),
+                    );
+
+                    if ($providerStatus === PaymentTransaction::STATUS_SETTLEMENT) {
+                        throw new MidtransException('Pesanan sudah dibayar.');
+                    }
+
+                    if ($providerStatus === PaymentTransaction::STATUS_PENDING) {
+                        if ($active->bank !== $bank) {
+                            throw new MidtransException(
+                                'Transaksi pembayaran sebelumnya masih aktif. Selesaikan pembayaran atau tunggu hingga kedaluwarsa.',
+                            );
+                        }
+
+                        return $active;
+                    }
+
+                    if (in_array($providerStatus, [
+                        PaymentTransaction::STATUS_EXPIRE,
+                        PaymentTransaction::STATUS_CANCEL,
+                        PaymentTransaction::STATUS_DENY,
+                    ], true)) {
+                        $this->applyProviderData($active, $providerPayload, verifiedAmount: true);
+                        $active->refresh();
+                    } else {
+                        throw new MidtransException(
+                            'Transaksi pembayaran sebelumnya belum dapat dipastikan kedaluwarsa. Selesaikan atau tunggu status terbaru.',
+                        );
+                    }
+                } catch (MidtransException $e) {
+                    throw $e;
+                } catch (\Throwable) {
+                    throw new MidtransException(
+                        'Transaksi pembayaran sebelumnya belum dapat diverifikasi. Selesaikan atau tunggu status terbaru.',
+                    );
+                }
             }
 
             $attempt = ((int) PaymentTransaction::where('order_id', $locked->id)->max('attempt')) + 1;
@@ -190,6 +236,14 @@ class PaymentService
                 return ['handled' => false, 'reason' => 'already_paid', 'payment' => $locked];
             }
 
+            if (in_array($locked->status, [
+                PaymentTransaction::STATUS_EXPIRE,
+                PaymentTransaction::STATUS_CANCEL,
+                PaymentTransaction::STATUS_DENY,
+            ], true) && $status === PaymentTransaction::STATUS_PENDING) {
+                return ['handled' => false, 'reason' => 'already_terminal', 'payment' => $locked];
+            }
+
             if ($order->status === 'dibatalkan' && $status === PaymentTransaction::STATUS_SETTLEMENT) {
                 $this->recordNotification($locked, $payload, $fingerprint);
                 $locked->save();
@@ -239,6 +293,50 @@ class PaymentService
             ->get();
     }
 
+    private function validateOrderSnapshot(Order $order): void
+    {
+        $items = $order->items()->get();
+        if ($items->isEmpty()) {
+            throw new MidtransException(
+                'Snapshot total pesanan tidak valid. Pesanan tidak memiliki item.',
+            );
+        }
+
+        $itemSubtotal = 0;
+        foreach ($items as $item) {
+            $quantity = (int) $item->quantity;
+            $unitPrice = (int) $item->harga_satuan;
+            $subtotal = (int) $item->subtotal;
+
+            if ($quantity <= 0 || $unitPrice < 0 || $subtotal < 0) {
+                throw new MidtransException(
+                    'Snapshot total pesanan tidak valid. Periksa kembali pesanan sebelum membuat pembayaran.',
+                );
+            }
+
+            if ($subtotal !== $quantity * $unitPrice) {
+                throw new MidtransException(
+                    'Snapshot total pesanan tidak valid. Periksa kembali pesanan sebelum membuat pembayaran.',
+                );
+            }
+
+            $itemSubtotal += $subtotal;
+        }
+
+        $storedSubtotal = (int) $order->subtotal;
+        $storedShipping = (int) $order->ongkir;
+        $storedTotal = (int) $order->total_harga;
+
+        if ($storedSubtotal < 0 || $storedShipping < 0
+            || $storedSubtotal !== $itemSubtotal
+            || $storedTotal !== $storedSubtotal + $storedShipping
+            || $storedTotal <= 0) {
+            throw new MidtransException(
+                'Snapshot total pesanan tidak valid. Periksa kembali pesanan sebelum membuat pembayaran.',
+            );
+        }
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      */
@@ -259,6 +357,13 @@ class PaymentService
 
             if ($locked->status === PaymentTransaction::STATUS_SETTLEMENT
                 && $status !== PaymentTransaction::STATUS_SETTLEMENT) {
+                return;
+            }
+            if (in_array($locked->status, [
+                PaymentTransaction::STATUS_EXPIRE,
+                PaymentTransaction::STATUS_CANCEL,
+                PaymentTransaction::STATUS_DENY,
+            ], true) && $status === PaymentTransaction::STATUS_PENDING) {
                 return;
             }
             if ($order?->status === 'dibatalkan' && $status === PaymentTransaction::STATUS_SETTLEMENT) {
