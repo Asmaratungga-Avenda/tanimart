@@ -3,3 +3,5 @@
 AGENTS.md
 .gitignore
 skills-lock.json
+.flutter_stubs/
+Setup/
