@@ -74,21 +74,22 @@ class AppTheme {
         .apply(bodyColor: p.textPrimary, displayColor: p.textPrimary)
         .copyWith(
           headlineMedium: const TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.w600,
-            height: 1.15,
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            height: 1.18,
             letterSpacing: -0.5,
           ),
           headlineSmall: const TextStyle(
             fontSize: 24,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             height: 1.2,
             letterSpacing: -0.3,
           ),
           titleLarge: const TextStyle(
             fontSize: 20,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             height: 1.25,
+            letterSpacing: -0.2,
           ),
           titleMedium: const TextStyle(
             fontSize: 16,
@@ -105,7 +106,7 @@ class AppTheme {
           bodySmall: const TextStyle(fontSize: 12, height: 1.45),
           labelLarge: const TextStyle(
             fontSize: 14,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
           ),
           labelMedium: const TextStyle(
             fontSize: 12,
@@ -131,22 +132,27 @@ class AppTheme {
         );
 
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadius.md + 1),
+      borderRadius: BorderRadius.circular(AppRadius.pill),
     );
 
     return base.copyWith(
       textTheme: colored,
       primaryTextTheme: colored,
       appBarTheme: AppBarTheme(
-        backgroundColor: p.surface,
+        backgroundColor: p.background,
         foregroundColor: p.textPrimary,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleSpacing: 0,
-        titleTextStyle: colored.titleLarge?.copyWith(color: p.textPrimary),
+        titleSpacing: 20,
+        titleTextStyle: colored.titleLarge?.copyWith(
+          color: p.textPrimary,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+        ),
         iconTheme: IconThemeData(color: p.textPrimary),
+        actionsIconTheme: IconThemeData(color: p.textPrimary),
         systemOverlayStyle: isDark
             ? SystemUiOverlayStyle.light.copyWith(
                 statusBarColor: Colors.transparent,
@@ -173,11 +179,11 @@ class AppTheme {
       dividerTheme: DividerThemeData(color: p.border, thickness: 1, space: 1),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: p.sunken,
+        fillColor: p.card,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: 15,
+          vertical: 16,
         ),
         hintStyle: colored.bodyMedium?.copyWith(color: p.textMuted),
         labelStyle: colored.bodyMedium?.copyWith(color: p.textSecondary),
@@ -194,12 +200,12 @@ class AppTheme {
           minWidth: 44,
           minHeight: 44,
         ),
-        border: inputBorder(Colors.transparent),
-        enabledBorder: inputBorder(Colors.transparent),
-        disabledBorder: inputBorder(Colors.transparent),
-        focusedBorder: inputBorder(p.brand, 1.4),
+        border: inputBorder(p.border),
+        enabledBorder: inputBorder(p.border),
+        disabledBorder: inputBorder(p.border),
+        focusedBorder: inputBorder(p.brand, 1.5),
         errorBorder: inputBorder(p.danger),
-        focusedErrorBorder: inputBorder(p.danger, 1.4),
+        focusedErrorBorder: inputBorder(p.danger, 1.5),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
@@ -217,8 +223,9 @@ class AppTheme {
           foregroundColor: p.onBrand,
           disabledBackgroundColor: p.neutralSoft,
           disabledForegroundColor: p.textSecondary,
-          minimumSize: const Size(0, 52),
+          minimumSize: const Size(0, 54),
           elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 24),
           shape: buttonShape,
           textStyle: colored.labelLarge,
         ),
@@ -227,7 +234,7 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: p.brandText,
           disabledForegroundColor: p.textSecondary,
-          minimumSize: const Size(0, 52),
+          minimumSize: const Size(0, 54),
           side: BorderSide(color: p.border),
           shape: buttonShape,
           textStyle: colored.labelLarge,

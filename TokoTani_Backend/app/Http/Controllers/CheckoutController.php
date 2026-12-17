@@ -649,4 +649,180 @@ class CheckoutController extends Controller
             );
         }
     }
+
+    public function updateOrder(Request $request, $id)
+    {
+        $order = Order::with('items')
+            ->where('customer_id', $request->user()->id)
+            ->find($id);
+
+        if (! $order) {
+            return $this->jsonResponse('gagal', 404, 'Pesanan tidak ditemukan');
+        }
+
+        if ($order->status !== 'menunggu_pembayaran' || $order->payment_status === 'lunas') {
+            return $this->jsonResponse('gagal', 422, 'Pesanan yang sudah dibayar atau diproses tidak dapat diubah');
+        }
+
+        $validator = Validator::make($request->all(), [
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|integer|distinct|exists:products,id',
+            'items.*.quantity' => 'required|integer|min:1',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->jsonResponse('gagal', 422, 'Data perubahan pesanan tidak valid', null, $validator->errors());
+        }
+
+        $validated = $validator->validated();
+
+        $updated = DB::transaction(function () use ($order, $validated) {
+            foreach ($order->items as $oldItem) {
+                Product::where('id', $oldItem->product_id)->increment('stok', $oldItem->quantity);
+            }
+            $order->items()->delete();
+
+            $newItems = [];
+            $subtotal = 0;
+            foreach ($validated['items'] as $item) {
+                $product = Product::lockForUpdate()->findOrFail($item['product_id']);
+                if (! $product->tersedia || $product->stok < $item['quantity']) {
+                    throw new HttpResponseException(
+                        $this->jsonResponse('gagal', 422, "Stok {$product->nama} tidak mencukupi")
+                    );
+                }
+                $product->decrement('stok', $item['quantity']);
+                $itemSubtotal = $product->harga * $item['quantity'];
+                $subtotal += $itemSubtotal;
+                $newItems[] = [
+                    'product_id' => $product->id,
+                    'nama_produk' => $product->nama,
+                    'quantity' => $item['quantity'],
+                    'harga_saat_beli' => $product->harga,
+                    'subtotal' => $itemSubtotal,
+                ];
+            }
+
+            $order->items()->createMany($newItems);
+            $order->update([
+                'subtotal' => $subtotal,
+                'total_harga' => $subtotal + (int) $order->ongkos_kirim,
+            ]);
+
+            return $order->load(['items.product', 'courier', 'paymentMethod']);
+        });
+
+        return $this->jsonResponse('sukses', 200, 'Pesanan berhasil diperbarui', $updated);
+    }
+
+    public function requestCancellation(Request $request, $id)
+    {
+        $order = Order::where('customer_id', $request->user()->id)->find($id);
+        if (! $order) {
+            return $this->jsonResponse('gagal', 404, 'Pesanan tidak ditemukan');
+        }
+        if (in_array($order->status, ['selesai', 'dibatalkan', 'pending_cancellation'], true)) {
+            return $this->jsonResponse('gagal', 422, 'Pesanan tidak dapat diajukan pembatalan');
+        }
+
+        $reason = trim((string) $request->input('reason', ''));
+        if ($reason === '') {
+            return $this->jsonResponse('gagal', 422, 'Alasan pembatalan wajib diisi');
+        }
+
+        $history = is_array($order->cancellation_history) ? $order->cancellation_history : [];
+        $history[] = ['by' => 'user', 'action' => 'requested', 'reason' => $reason, 'at' => now()->toIso8601String()];
+
+        $order->update([
+            'status' => 'pending_cancellation',
+            'cancellation_reason' => $reason,
+            'cancellation_requested_at' => now(),
+            'cancellation_history' => $history,
+        ]);
+
+        return $this->jsonResponse('sukses', 200, 'Permintaan pembatalan dikirim dan menunggu persetujuan admin', $order);
+    }
+
+    public function adminApproveCancellation(Request $request, $id)
+    {
+        $order = Order::with('items')->find($id);
+        if (! $order || $order->status !== 'pending_cancellation') {
+            return $this->jsonResponse('gagal', 422, 'Pesanan tidak sedang menunggu pembatalan');
+        }
+
+        $history = is_array($order->cancellation_history) ? $order->cancellation_history : [];
+        $history[] = ['by' => 'admin', 'action' => 'approved', 'at' => now()->toIso8601String()];
+
+        $order->update([
+            'cancellation_admin_approved_at' => now(),
+            'cancellation_history' => $history,
+        ]);
+
+        return $this->jsonResponse('sukses', 200, 'Admin menyetujui pembatalan. Menunggu konfirmasi pengguna.', $order);
+    }
+
+    public function confirmCancellation(Request $request, $id)
+    {
+        $order = Order::with('items')->where('customer_id', $request->user()->id)->find($id);
+        if (! $order || $order->status !== 'pending_cancellation') {
+            return $this->jsonResponse('gagal', 422, 'Pesanan tidak sedang menunggu pembatalan');
+        }
+        if (! $order->cancellation_admin_approved_at) {
+            return $this->jsonResponse('gagal', 422, 'Menunggu persetujuan admin terlebih dahulu');
+        }
+
+        DB::transaction(function () use ($order) {
+            foreach ($order->items as $item) {
+                Product::where('id', $item->product_id)->increment('stok', $item->quantity);
+            }
+            $history = is_array($order->cancellation_history) ? $order->cancellation_history : [];
+            $history[] = ['by' => 'user', 'action' => 'confirmed', 'at' => now()->toIso8601String()];
+
+            $order->update([
+                'status' => 'dibatalkan',
+                'cancellation_user_confirmed_at' => now(),
+                'cancellation_history' => $history,
+            ]);
+        });
+
+        return $this->jsonResponse('sukses', 200, 'Pesanan resmi dibatalkan', $order->fresh());
+    }
+
+    public function rejectCancellation(Request $request, $id)
+    {
+        $order = Order::find($id);
+        if (! $order || $order->status !== 'pending_cancellation') {
+            return $this->jsonResponse('gagal', 422, 'Pesanan tidak sedang menunggu pembatalan');
+        }
+
+        $by = $request->user()->role === 'admin' ? 'admin' : 'user';
+        $reason = trim((string) $request->input('reason', 'Ditolak'));
+        $history = is_array($order->cancellation_history) ? $order->cancellation_history : [];
+        $history[] = ['by' => $by, 'action' => 'rejected', 'reason' => $reason, 'at' => now()->toIso8601String()];
+
+        $order->update([
+            'status' => 'menunggu_pembayaran',
+            'cancellation_rejected_by' => $by,
+            'cancellation_rejected_reason' => $reason,
+            'cancellation_history' => $history,
+        ]);
+
+        return $this->jsonResponse('sukses', 200, 'Permintaan pembatalan ditolak', $order->fresh());
+    }
+
+    public function destroy(Request $request, $id)
+    {
+        $order = Order::where('customer_id', $request->user()->id)->find($id);
+        if (! $order) {
+            return $this->jsonResponse('gagal', 404, 'Pesanan tidak ditemukan');
+        }
+
+        if (! in_array($order->status, ['selesai', 'dibatalkan'], true)) {
+            return $this->jsonResponse('gagal', 422, 'Pesanan aktif tidak dapat dihapus');
+        }
+
+        $order->delete();
+
+        return $this->jsonResponse('sukses', 200, 'Pesanan berhasil dihapus dari riwayat');
+    }
 }

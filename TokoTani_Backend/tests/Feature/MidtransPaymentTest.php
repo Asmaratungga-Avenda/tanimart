@@ -44,7 +44,7 @@ class MidtransPaymentTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('status', 'sukses')
-            ->assertJsonCount(5, 'data.banks')
+            ->assertJsonCount(8, 'data.banks')
             ->assertJsonPath('data.banks.0.code', 'bca')
             ->assertJsonPath('data.banks.3.code', 'mandiri')
             ->assertJsonPath('data.banks.4.code', 'permata');
@@ -62,7 +62,7 @@ class MidtransPaymentTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('data.configured', false)
-            ->assertJsonCount(5, 'data.banks');
+            ->assertJsonCount(8, 'data.banks');
 
         foreach ($response->json('data.banks') as $bank) {
             $this->assertFalse($bank['aktif']);

@@ -15,6 +15,7 @@ import '../providers/product_provider.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/motion/morph_action_button.dart';
 import '../widgets/motion/spring_press.dart';
+import '../widgets/product_card.dart';
 import '../widgets/product_image.dart';
 import '../widgets/quantity_selector.dart';
 import '../widgets/state_views.dart';
@@ -118,12 +119,25 @@ class _ProductDetailView extends StatelessWidget {
                       children: [
                         AspectRatio(
                           aspectRatio: 1.02,
-                          child: ProductImage(
-                            url: product.foto,
-                            cacheWidth: 900,
-                            height: double.infinity,
-                            width: double.infinity,
-                            heroTag: heroTag,
+                          child: ColoredBox(
+                            color: productImageTint(context, product.kategori),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                productImagePlaceholder(
+                                  context,
+                                  product.kategori,
+                                  size: 96,
+                                ),
+                                ProductImage(
+                                  url: product.foto,
+                                  cacheWidth: 900,
+                                  height: double.infinity,
+                                  width: double.infinity,
+                                  heroTag: heroTag,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         SafeArea(
@@ -177,8 +191,11 @@ class _ProductDetailView extends StatelessWidget {
                             Wrap(
                               spacing: AppSpacing.sm,
                               runSpacing: AppSpacing.sm,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                _Tag(label: product.kategori),
+                                ProductCategoryBadge(
+                                  category: product.kategori,
+                                ),
                                 if (product.mudahRusak)
                                   _Tag(
                                     label: 'Mudah rusak',

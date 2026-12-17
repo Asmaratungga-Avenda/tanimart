@@ -204,6 +204,14 @@ class CheckoutProvider extends ChangeNotifier {
   }) async {
     if (_submitting) return null;
 
+    final selected = _cart.selectedItems;
+    if (selected.isEmpty) {
+      _generalError =
+          'Pilih minimal satu produk di keranjang sebelum checkout.';
+      _notify();
+      return null;
+    }
+
     _submitting = true;
     _serverErrors = const {};
     _conflictMessage = null;
@@ -223,7 +231,7 @@ class CheckoutProvider extends ChangeNotifier {
         'payment_method_id': payment.id,
         'tanggal_antar': toApiDate(_deliveryDate),
         'items': [
-          for (final item in _cart.items)
+          for (final item in selected)
             {'product_id': item.produkId, 'quantity': item.jumlah},
         ],
         'shipping': ?shipping,

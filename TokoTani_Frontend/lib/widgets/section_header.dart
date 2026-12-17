@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
 
-/// Judul bagian dengan penanda "harvest rule" TaniMart: garis emas pendek di
-/// atas label kecil. Satu penanda ini dipakai di seluruh halaman sebagai
-/// detail khas aplikasi, bukan dekorasi tambahan.
+/// Judul bagian: judul tebal dengan aksi teks hijau di kanan. Label kecil
+/// opsional memakai titik limau sebagai penanda khas TaniMart.
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
@@ -13,7 +12,7 @@ class SectionHeader extends StatelessWidget {
     this.eyebrow,
     this.actionLabel = 'Lihat semua',
     this.onAction,
-    this.padding = const EdgeInsets.fromLTRB(20, 26, 20, 12),
+    this.padding = const EdgeInsets.fromLTRB(20, 26, 20, 14),
   });
 
   final String title;
@@ -36,11 +35,11 @@ class SectionHeader extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  width: 18,
-                  height: 3,
-                  decoration: BoxDecoration(
-                    color: p.accent,
-                    borderRadius: BorderRadius.circular(2),
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: BrandColors.lime,
+                    shape: BoxShape.circle,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -49,6 +48,7 @@ class SectionHeader extends StatelessWidget {
                   style: text.labelSmall?.copyWith(
                     color: p.accentText,
                     fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
                   ),
                 ),
               ],
@@ -62,7 +62,7 @@ class SectionHeader extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: text.titleLarge?.copyWith(fontSize: 18),
+                  style: text.titleLarge?.copyWith(fontSize: 20),
                 ),
               ),
               if (onAction != null)
@@ -70,7 +70,7 @@ class SectionHeader extends StatelessWidget {
                   button: true,
                   child: InkWell(
                     onTap: onAction,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.sm,
@@ -83,13 +83,13 @@ class SectionHeader extends StatelessWidget {
                             actionLabel,
                             style: text.labelMedium?.copyWith(
                               color: p.brandText,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(width: 2),
+                          const SizedBox(width: 4),
                           Icon(
                             Icons.arrow_forward_rounded,
-                            size: 15,
+                            size: 16,
                             color: p.brandText,
                           ),
                         ],

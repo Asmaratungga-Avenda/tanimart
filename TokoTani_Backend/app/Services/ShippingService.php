@@ -470,6 +470,36 @@ class ShippingService
     {
         $normalized = $this->normalizeRegion($value);
 
+        $englishMap = [
+            'EAST JAVA' => 'JAWA TIMUR',
+            'WEST JAVA' => 'JAWA BARAT',
+            'CENTRAL JAVA' => 'JAWA TENGAH',
+            'SPECIAL REGION OF YOGYAKARTA' => 'YOGYAKARTA',
+            'SPECIAL CAPITAL REGION OF JAKARTA' => 'JAKARTA',
+            'NORTH SUMATRA' => 'SUMATERA UTARA',
+            'WEST SUMATRA' => 'SUMATERA BARAT',
+            'SOUTH SUMATRA' => 'SUMATERA SELATAN',
+            'WEST KALIMANTAN' => 'KALIMANTAN BARAT',
+            'CENTRAL KALIMANTAN' => 'KALIMANTAN TENGAH',
+            'SOUTH KALIMANTAN' => 'KALIMANTAN SELATAN',
+            'EAST KALIMANTAN' => 'KALIMANTAN TIMUR',
+            'NORTH KALIMANTAN' => 'KALIMANTAN UTARA',
+            'NORTH SULAWESI' => 'SULAWESI UTARA',
+            'CENTRAL SULAWESI' => 'SULAWESI TENGAH',
+            'SOUTH SULAWESI' => 'SULAWESI SELATAN',
+            'SOUTHEAST SULAWESI' => 'SULAWESI TENGGARA',
+            'WEST SULAWESI' => 'SULAWESI BARAT',
+            'WEST NUSA TENGGARA' => 'NUSA TENGGARA BARAT',
+            'EAST NUSA TENGGARA' => 'NUSA TENGGARA TIMUR',
+            'WEST PAPUA' => 'PAPUA BARAT',
+            'BANGKA BELITUNG ISLANDS' => 'KEPULAUAN BANGKA BELITUNG',
+            'RIAU ISLANDS' => 'KEPULAUAN RIAU',
+            'NORTH MALUKU' => 'MALUKU UTARA',
+        ];
+        if (isset($englishMap[$normalized])) {
+            $normalized = $englishMap[$normalized];
+        }
+
         $normalized = preg_replace('/\bDAERAH KHUSUS IBUKOTA\b/', '', $normalized) ?? $normalized;
         $normalized = preg_replace('/\bDAERAH ISTIMEWA\b/', '', $normalized) ?? $normalized;
 

@@ -6,9 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Order extends Model
 {
+    use SoftDeletes;
     protected $appends = [
         'nomor_pesanan',
     ];
@@ -28,6 +30,13 @@ class Order extends Model
         'accuracy',
         'kurir_id',
         'payment_method_id',
+        'cancellation_reason',
+        'cancellation_requested_at',
+        'cancellation_admin_approved_at',
+        'cancellation_user_confirmed_at',
+        'cancellation_rejected_reason',
+        'cancellation_rejected_by',
+        'cancellation_history',
         'subtotal',
         'ongkir',
         'total_harga',

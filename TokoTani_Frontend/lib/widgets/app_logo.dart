@@ -11,7 +11,8 @@ class LogoAssets {
 }
 
 /// Logo TaniMart. Memakai berkas gambar bila ada; bila belum ada, otomatis
-/// memakai logo gambar-tema (ikon daun + tulisan) sehingga aplikasi tidak error.
+/// memakai lambang daun (dua helai: hijau tua dan limau) dengan tulisan
+/// "TaniMart" sehingga aplikasi tidak error.
 class AppLogo extends StatelessWidget {
   const AppLogo({
     super.key,
@@ -46,22 +47,30 @@ class AppLogo extends StatelessWidget {
       children: [
         mark,
         const SizedBox(width: 8),
-        Text.rich(
-          TextSpan(
-            children: [
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
               TextSpan(
-                text: 'Tani',
-                style: TextStyle(color: p.textPrimary),
+                children: [
+                  TextSpan(
+                    text: 'Tani',
+                    style: TextStyle(color: p.textPrimary),
+                  ),
+                  TextSpan(
+                    text: 'Mart',
+                    style: TextStyle(color: p.brandText),
+                  ),
+                ],
               ),
-              TextSpan(
-                text: 'Mart',
-                style: TextStyle(color: p.brandText),
+              maxLines: 1,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontSize: size * 0.52,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.4,
               ),
-            ],
-          ),
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontSize: size * 0.5,
-            fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],
@@ -78,14 +87,31 @@ class _Drawn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final mark = Container(
+    final mark = SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: p.brand,
-        borderRadius: BorderRadius.circular(size * 0.3),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            right: 0,
+            top: 0,
+            child: Transform.rotate(
+              angle: 0.7,
+              child: Icon(
+                Icons.eco_rounded,
+                size: size * 0.62,
+                color: BrandColors.lime,
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            bottom: 0,
+            child: Icon(Icons.eco_rounded, size: size * 0.86, color: p.brand),
+          ),
+        ],
       ),
-      child: Icon(Icons.eco_rounded, color: p.onBrand, size: size * 0.6),
     );
     if (!wordmark) return mark;
     return Column(

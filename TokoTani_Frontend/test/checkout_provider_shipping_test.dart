@@ -121,6 +121,27 @@ void main() {
 
   test('clearShippingErrors hanya menghapus error pengiriman', () async {
     ApiService.httpClient = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/keranjang')) {
+        return _json({
+          'status': 'sukses',
+          'data': {
+            'items': [
+              {
+                'id': 1,
+                'produk_id': 7,
+                'nama': 'Tomat',
+                'harga': 10000,
+                'jumlah': 2,
+                'stok': 10,
+                'satuan_jual': 'kg',
+                'mudah_rusak': 0,
+              },
+            ],
+            'subtotal': 20000,
+          },
+        });
+      }
       if (request.method == 'POST' && request.url.path.endsWith('/checkout')) {
         return _json({
           'status': 'gagal',
@@ -135,8 +156,12 @@ void main() {
       return _json({'status': 'gagal', 'message': 'Tidak ditemukan'}, 404);
     });
 
+    final cart = CartProvider();
+    await cart.loadCart();
+    expect(cart.selectedCount, 1);
+
     final provider = CheckoutProvider(
-      CartProvider(),
+      cart,
       AuthProvider(),
       OrderProvider(),
     );

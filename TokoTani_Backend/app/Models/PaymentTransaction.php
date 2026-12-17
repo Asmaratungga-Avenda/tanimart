@@ -27,6 +27,9 @@ class PaymentTransaction extends Model
         'bri' => ['name' => 'BRI', 'type' => 'Virtual Account', 'payment_type' => 'bank_transfer'],
         'mandiri' => ['name' => 'Mandiri', 'type' => 'Bill Payment', 'payment_type' => 'echannel'],
         'permata' => ['name' => 'Permata', 'type' => 'Virtual Account', 'payment_type' => 'bank_transfer'],
+        'qris' => ['name' => 'QRIS', 'type' => 'QRIS', 'payment_type' => 'qris'],
+        'gopay' => ['name' => 'GoPay', 'type' => 'E-Wallet', 'payment_type' => 'gopay'],
+        'shopeepay' => ['name' => 'ShopeePay', 'type' => 'E-Wallet', 'payment_type' => 'shopeepay'],
     ];
 
     protected $fillable = [
@@ -58,6 +61,8 @@ class PaymentTransaction extends Model
         'payment_type_label',
         'status_label',
         'instructions',
+        'qr_url',
+        'deeplink_url',
     ];
 
     protected $hidden = [
@@ -193,6 +198,8 @@ class PaymentTransaction extends Model
             'va_number' => $this->va_number,
             'bill_key' => $this->bill_key,
             'biller_code' => $this->biller_code,
+            'qr_url' => $this->qr_url,
+            'deeplink_url' => $this->deeplink_url,
             'transaction_time' => $this->transaction_time?->toIso8601String(),
             'expiry_time' => $this->expiry_time?->toIso8601String(),
             'paid_at' => $this->paid_at?->toIso8601String(),
@@ -200,5 +207,35 @@ class PaymentTransaction extends Model
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
+    }
+
+    public function getQrUrlAttribute(): ?string
+    {
+        $actions = is_array($this->raw_response) ? ($this->raw_response['actions'] ?? []) : [];
+        if (! is_array($actions)) {
+            return null;
+        }
+        foreach ($actions as $action) {
+            if (in_array($action['name'] ?? '', ['generate-qr-code-v2', 'generate-qr-code'], true)) {
+                return isset($action['url']) ? (string) $action['url'] : null;
+            }
+        }
+
+        return null;
+    }
+
+    public function getDeeplinkUrlAttribute(): ?string
+    {
+        $actions = is_array($this->raw_response) ? ($this->raw_response['actions'] ?? []) : [];
+        if (! is_array($actions)) {
+            return null;
+        }
+        foreach ($actions as $action) {
+            if (($action['name'] ?? '') === 'deeplink-redirect') {
+                return isset($action['url']) ? (string) $action['url'] : null;
+            }
+        }
+
+        return null;
     }
 }
