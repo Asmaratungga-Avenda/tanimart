@@ -3,13 +3,22 @@ import 'package:flutter/material.dart';
 import '../utils/order_status.dart';
 
 /// Warna merek TaniMart (sama pada Light dan Dark).
+///
+/// Palet mengikuti identitas TaniMart: hijau daun tua sebagai warna utama,
+/// krem hangat sebagai latar, dan hijau limau sebagai aksen tindakan.
 class BrandColors {
   const BrandColors._();
 
-  static const Color primary = Color(0xFF27843D);
-  static const Color secondary = Color(0xFF39A84A);
-  static const Color light = Color(0xFFE8F7E9);
-  static const Color deep = Color(0xFF1F6E32);
+  static const Color primary = Color(0xFF17512E);
+  static const Color secondary = Color(0xFF3F8A4C);
+  static const Color light = Color(0xFFE7F3DD);
+  static const Color deep = Color(0xFF0F3D22);
+
+  /// Hijau limau untuk tombol tambah, label promo, dan penanda aktif.
+  static const Color lime = Color(0xFFD2F05F);
+
+  /// Latar krem hangat khas halaman TaniMart.
+  static const Color cream = Color(0xFFF7F9EF);
 }
 
 /// Seluruh warna semantik aplikasi. Widget tidak boleh memakai warna literal;
@@ -87,24 +96,24 @@ class AppPalette extends ThemeExtension<AppPalette> {
   });
 
   static const AppPalette light = AppPalette(
-    background: Color(0xFFF7F8F5),
+    background: Color(0xFFFFFFFF),
     surface: Color(0xFFFFFFFF),
     card: Color(0xFFFFFFFF),
-    sunken: Color(0xFFF1F4EC),
-    border: Color(0xFFE5E9E0),
+    sunken: Color(0xFFF3F4F6),
+    border: Color(0xFFE5E7EB),
     textPrimary: Color(0xFF18221B),
-    textSecondary: Color(0xFF5C6A5F),
-    textMuted: Color(0xFF8B968D),
+    textSecondary: Color(0xFF647067),
+    textMuted: Color(0xFF87948A),
     brand: BrandColors.primary,
     onBrand: Color(0xFFFFFFFF),
-    brandText: Color(0xFF1F6E32),
+    brandText: BrandColors.primary,
     brandSoft: BrandColors.light,
-    accent: BrandColors.secondary,
-    onAccent: Color(0xFFFFFFFF),
-    accentSoft: BrandColors.light,
-    accentText: Color(0xFF1F6E32),
-    beige: BrandColors.light,
-    beigeSoft: Color(0xFFF1F4EC),
+    accent: BrandColors.lime,
+    onAccent: Color(0xFF1B2E12),
+    accentSoft: Color(0xFFF2FAD8),
+    accentText: Color(0xFF2F6B2A),
+    beige: Color(0xFFEFF6E1),
+    beigeSoft: Color(0xFFF7FAEF),
     success: Color(0xFF1F6E32),
     successSoft: BrandColors.light,
     warning: Color(0xFF9A5B00),
@@ -114,31 +123,31 @@ class AppPalette extends ThemeExtension<AppPalette> {
     danger: Color(0xFFB3261E),
     dangerSoft: Color(0xFFFDECEA),
     neutral: Color(0xFF4B5563),
-    neutralSoft: Color(0xFFF1F4EC),
-    shadow: Color(0x14000000),
+    neutralSoft: Color(0xFFF2F5E7),
+    shadow: Color(0x1414251A),
   );
 
   static const AppPalette dark = AppPalette(
-    background: Color(0xFF121212),
-    surface: Color(0xFF1E1E1E),
-    card: Color(0xFF252525),
-    sunken: Color(0xFF303030),
-    border: Color(0xFF383838),
-    textPrimary: Color(0xFFF5F5F5),
-    textSecondary: Color(0xFFB0B0B0),
-    textMuted: Color(0xFF8A8A8A),
-    brand: BrandColors.primary,
+    background: Color(0xFF0F1410),
+    surface: Color(0xFF171E18),
+    card: Color(0xFF1E2620),
+    sunken: Color(0xFF263026),
+    border: Color(0xFF334034),
+    textPrimary: Color(0xFFF2F6EE),
+    textSecondary: Color(0xFFB4C0B2),
+    textMuted: Color(0xFF8B998C),
+    brand: Color(0xFF2C7A48),
     onBrand: Color(0xFFFFFFFF),
-    brandText: Color(0xFF5BC46D),
-    brandSoft: Color(0xFF1E3A25),
-    accent: BrandColors.secondary,
-    onAccent: Color(0xFFFFFFFF),
-    accentSoft: Color(0xFF1E3A25),
-    accentText: Color(0xFF5BC46D),
-    beige: Color(0xFF1E3A25),
-    beigeSoft: Color(0xFF303030),
-    success: Color(0xFF5BC46D),
-    successSoft: Color(0xFF1E3A25),
+    brandText: Color(0xFF9BE06A),
+    brandSoft: Color(0xFF1C3524),
+    accent: BrandColors.lime,
+    onAccent: Color(0xFF16240F),
+    accentSoft: Color(0xFF26361A),
+    accentText: Color(0xFFB9E87F),
+    beige: Color(0xFF1C3524),
+    beigeSoft: Color(0xFF263026),
+    success: Color(0xFF7BD98A),
+    successSoft: Color(0xFF1C3524),
     warning: Color(0xFFF2B440),
     warningSoft: Color(0xFF3A2E12),
     info: Color(0xFF6FB1F2),
@@ -146,7 +155,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     danger: Color(0xFFF2726B),
     dangerSoft: Color(0xFF3D1B19),
     neutral: Color(0xFFB0B0B0),
-    neutralSoft: Color(0xFF303030),
+    neutralSoft: Color(0xFF263026),
     shadow: Color(0x66000000),
   );
 

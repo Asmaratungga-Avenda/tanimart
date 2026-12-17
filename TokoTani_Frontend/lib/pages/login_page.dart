@@ -5,6 +5,7 @@ import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
 import '../providers/auth_provider.dart';
 import '../providers/login_form_provider.dart';
+import '../widgets/app_logo.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/motion/morph_action_button.dart';
 import '../widgets/motion/spring_press.dart';
@@ -134,21 +135,46 @@ class _LoginBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
 
-    return Image.asset(
-      'assets/images/background/tanimart_background.png',
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) {
-        debugPrint('Unable to load login background asset: $error');
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [palette.brandSoft, palette.background],
+    return ClipRect(
+      child: Stack(
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [palette.beige, palette.background, palette.accentSoft],
+                stops: const [0, 0.55, 1],
+              ),
+            ),
+            child: const SizedBox.expand(),
+          ),
+          Positioned(
+            top: -70,
+            right: -50,
+            child: Container(
+              width: 220,
+              height: 220,
+              decoration: BoxDecoration(
+                color: palette.brand.withValues(alpha: 0.06),
+                shape: BoxShape.circle,
+              ),
             ),
           ),
-        );
-      },
+          Positioned(
+            bottom: -90,
+            left: -60,
+            child: Container(
+              width: 260,
+              height: 260,
+              decoration: BoxDecoration(
+                color: BrandColors.lime.withValues(alpha: 0.18),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -158,12 +184,11 @@ class _LoginLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      'assets/images/logo/tanimart_logo.png',
-      width: 140,
-      height: 110,
-      fit: BoxFit.contain,
-      semanticLabel: 'Logo TaniMart',
+    return Semantics(
+      container: true,
+      image: true,
+      label: 'Logo TaniMart',
+      child: const ExcludeSemantics(child: AppLogo(size: 52)),
     );
   }
 }

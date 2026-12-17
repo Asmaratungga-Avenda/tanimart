@@ -80,16 +80,15 @@ class ProfilePage extends StatelessWidget {
                     width: 66,
                     height: 66,
                     decoration: BoxDecoration(
-                      color: p.brandSoft,
+                      color: p.brand,
                       shape: BoxShape.circle,
-                      border: Border.all(color: p.border),
                     ),
                     alignment: Alignment.center,
                     child: Text(
                       initial,
                       style: text.headlineSmall?.copyWith(
-                        color: p.brandText,
-                        fontWeight: FontWeight.w600,
+                        color: p.onBrand,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -122,12 +121,25 @@ class ProfilePage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xxl),
-            Text(
-              'Aktivitas',
-              style: text.labelMedium?.copyWith(
-                color: p.textMuted,
-                fontWeight: FontWeight.w500,
-              ),
+            Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: BrandColors.lime,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  'Aktivitas',
+                  style: text.labelMedium?.copyWith(
+                    color: p.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.sm),
             StaggeredEntrance(
@@ -168,12 +180,25 @@ class ProfilePage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xxl),
-            Text(
-              'Tampilan',
-              style: text.labelMedium?.copyWith(
-                color: p.textMuted,
-                fontWeight: FontWeight.w500,
-              ),
+            Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: BrandColors.lime,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  'Tampilan',
+                  style: text.labelMedium?.copyWith(
+                    color: p.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.sm),
             StaggeredEntrance(
@@ -289,11 +314,11 @@ class _MenuTile extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 34,
-                height: 34,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
-                  color: p.sunken,
-                  borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+                  color: p.brandSoft,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Icon(icon, size: AppIconSize.md, color: p.brandText),
               ),

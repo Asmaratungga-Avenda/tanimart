@@ -21,6 +21,14 @@ class CartProvider extends ChangeNotifier {
   final Set<int> _busyItemIds = <int>{};
   final Set<int> _addingProductIds = <int>{};
 
+  /// Baris keranjang yang dicentang pengguna untuk dibeli. Baris tidak
+  /// terpilih tetap tersimpan di keranjang dan tidak ikut checkout.
+  final Set<int> _selectedIds = <int>{};
+
+  /// Baris yang sudah pernah dimuat, agar baris baru otomatis terpilih
+  /// sementara pilihan manual pengguna tidak berubah saat data dimuat ulang.
+  final Set<int> _knownIds = <int>{};
+
   List<CartItem> get items => _items;
   int get subtotal => _subtotal;
   bool get isLoading => _isLoading;
@@ -31,6 +39,66 @@ class CartProvider extends ChangeNotifier {
 
   /// Jumlah baris produk di keranjang (untuk lencana).
   int get badgeCount => _items.length;
+
+  /// Baris terpilih yang masih tersedia. Produk kehabisan stok tidak bisa
+  /// dipilih karena backend akan menolaknya saat checkout.
+  List<CartItem> get selectedItems => [
+    for (final item in _items)
+      if (!item.isOutOfStock && _selectedIds.contains(item.id)) item,
+  ];
+
+  bool isSelected(int cartId) => _selectedIds.contains(cartId);
+
+  int get selectedCount => selectedItems.length;
+
+  int get selectedQuantity =>
+      selectedItems.fold(0, (total, item) => total + item.jumlah);
+
+  int get selectedSubtotal =>
+      selectedItems.fold(0, (total, item) => total + item.subtotal);
+
+  bool get hasSelection => selectedCount > 0;
+
+  bool get hasSelectableItems => _items.any((item) => !item.isOutOfStock);
+
+  bool get isAllSelected {
+    final selectable = _items.where((item) => !item.isOutOfStock);
+    return selectable.isNotEmpty &&
+        selectable.every((item) => _selectedIds.contains(item.id));
+  }
+
+  void toggleSelection(int cartId) {
+    final item = _items.where((row) => row.id == cartId).firstOrNull;
+    if (item == null || item.isOutOfStock) return;
+    if (!_selectedIds.remove(cartId)) _selectedIds.add(cartId);
+    notifyListeners();
+  }
+
+  void selectAll() {
+    _selectedIds
+      ..clear()
+      ..addAll(_items.where((item) => !item.isOutOfStock).map((item) => item.id));
+    notifyListeners();
+  }
+
+  void clearSelection() {
+    if (_selectedIds.isEmpty) return;
+    _selectedIds.clear();
+    notifyListeners();
+  }
+
+  /// Menyelaraskan pilihan dengan daftar terbaru dari server: baris yang
+  /// hilang dibuang, baris baru otomatis terpilih, pilihan lama dipertahankan.
+  void _syncSelection(List<CartItem> items) {
+    final ids = items.map((item) => item.id).toSet();
+    _selectedIds.retainWhere(ids.contains);
+    for (final item in items) {
+      if (_knownIds.add(item.id) && !item.isOutOfStock) {
+        _selectedIds.add(item.id);
+      }
+    }
+    _knownIds.removeWhere((id) => !ids.contains(id));
+  }
 
   bool isItemBusy(int cartId) => _busyItemIds.contains(cartId);
   bool isAdding(int productId) => _addingProductIds.contains(productId);
@@ -51,6 +119,8 @@ class CartProvider extends ChangeNotifier {
     _lastLoaded = null;
     _busyItemIds.clear();
     _addingProductIds.clear();
+    _selectedIds.clear();
+    _knownIds.clear();
   }
 
   /// Memuat ulang hanya bila data sudah lebih tua dari [maxAge].
@@ -73,6 +143,7 @@ class CartProvider extends ChangeNotifier {
       if (seq != _loadSeq) return;
       _items = result.items;
       _subtotal = result.subtotal;
+      _syncSelection(result.items);
       _hasLoaded = true;
       _lastLoaded = DateTime.now();
     } on ApiException catch (e) {
@@ -99,6 +170,14 @@ class CartProvider extends ChangeNotifier {
     try {
       await ApiService.addCart(productId, quantity);
       await loadCart();
+      // Produk yang baru ditambahkan (termasuk lewat Beli Sekarang) dipilih
+      // agar langsung ikut checkout tanpa pengguna harus mencentangnya lagi.
+      _selectedIds.addAll(
+        _items
+            .where((item) => item.produkId == productId && !item.isOutOfStock)
+            .map((item) => item.id),
+      );
+      notifyListeners();
       return null;
     } on ApiException catch (e) {
       return e.message;

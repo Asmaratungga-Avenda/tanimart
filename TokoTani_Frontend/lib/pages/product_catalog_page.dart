@@ -180,15 +180,16 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
+            padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),
             child: AppSearchField(
               controller: _search,
+              hint: 'Cari sayur, buah, atau kebutuhan lainnya...',
               onChanged: provider.setQuery,
             ),
           ),
           if (categories.isNotEmpty)
             SizedBox(
-              height: 42,
+              height: 44,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -214,7 +215,7 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
               ),
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
             child: Align(
               alignment: Alignment.centerLeft,
               child: AnimatedSwitcher(
@@ -231,20 +232,38 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
                     child: child,
                   ),
                 ),
-                child: Text(
-                  '${items.length} produk',
+                child: Row(
                   key: ValueKey<int>(items.length),
-                  style: text.bodySmall?.copyWith(color: p.textMuted),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        color: BrandColors.lime,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${items.length} produk',
+                      style: text.labelMedium?.copyWith(color: p.textMuted),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
           if (provider.isOffline)
             Container(
-              color: p.warningSoft,
+              margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xl,
+                horizontal: AppSpacing.md,
                 vertical: AppSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                color: p.warningSoft,
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: Row(
                 children: [

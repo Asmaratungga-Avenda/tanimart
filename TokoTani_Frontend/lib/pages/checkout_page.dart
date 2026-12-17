@@ -26,9 +26,11 @@ import '../providers/order_provider.dart';
 import '../providers/shipping_provider.dart';
 import '../services/address_store.dart';
 import '../widgets/app_card.dart';
+import '../widgets/bottom_action_bar.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/motion/morph_action_button.dart';
 import '../widgets/option_tile.dart';
+import '../widgets/product_image.dart';
 import '../widgets/state_views.dart';
 import 'location_picker_page.dart';
 import 'bank_selection_page.dart';
@@ -119,9 +121,14 @@ class _CheckoutViewState extends State<_CheckoutView> {
     });
   }
 
+  bool _addressReady(CheckoutProvider checkout) =>
+      checkout.deliveryLocation != null &&
+      _name.text.trim().isNotEmpty &&
+      _address.text.trim().length >= 10;
+
   String _signatureOf(CartProvider cart) {
     final entries = [
-      for (final item in cart.items) '${item.produkId}:${item.jumlah}',
+      for (final item in cart.selectedItems) '${item.produkId}:${item.jumlah}',
     ]..sort();
     return entries.join('|');
   }
@@ -237,7 +244,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
     await shipping.loadQuotesForCourier(
       courierCode: courier.kode!,
       items: [
-        for (final item in cart.items)
+        for (final item in cart.selectedItems)
           {'product_id': item.produkId, 'quantity': item.jumlah},
       ],
     );
@@ -310,6 +317,14 @@ class _CheckoutViewState extends State<_CheckoutView> {
     if (checkout.isSubmitting) return false;
     if (cart.isEmpty) {
       showAppSnack(context, 'Keranjang kosong.', error: true);
+      return false;
+    }
+    if (!cart.hasSelection) {
+      showAppSnack(
+        context,
+        'Pilih minimal satu produk di keranjang sebelum checkout.',
+        error: true,
+      );
       return false;
     }
     final deliveryLocation = checkout.deliveryLocation;
@@ -572,6 +587,15 @@ class _CheckoutViewState extends State<_CheckoutView> {
           context.read<NavigationProvider>().select(AppTab.products);
         },
       );
+    } else if (!cart.hasSelection) {
+      body = EmptyView(
+        icon: Icons.check_box_outline_blank_rounded,
+        title: 'Belum ada produk dipilih',
+        message:
+            'Centang produk yang ingin dibeli di keranjang. Produk lain tetap tersimpan.',
+        actionLabel: 'Kembali ke Keranjang',
+        onAction: () => Navigator.of(context).maybePop(),
+      );
     } else if (checkout.isLoadingOptions) {
       body = const LoadingView();
     } else if (checkout.optionsError != null &&
@@ -587,6 +611,15 @@ class _CheckoutViewState extends State<_CheckoutView> {
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
+            AnimatedBuilder(
+              animation: Listenable.merge([_name, _address]),
+              builder: (context, _) => _CheckoutProgress(
+                addressDone: _addressReady(checkout),
+                courierDone: checkout.courier != null,
+                paymentDone: checkout.payment != null,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
             if (checkout.conflictMessage != null) ...[
               InlineBanner(
                 title: 'Stok atau harga berubah',
@@ -971,29 +1004,76 @@ class _CheckoutViewState extends State<_CheckoutView> {
               title: 'Ringkasan Pesanan',
               child: Column(
                 children: [
-                  for (final item in cart.items)
+                  for (final item in cart.selectedItems)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                            child: SizedBox(
+                              width: 46,
+                              height: 46,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  ColoredBox(color: p.sunken),
+                                  ProductImage(
+                                    url: item.foto,
+                                    cacheWidth: 160,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm + 2),
                           Expanded(
-                            child: Text(
-                              '${item.nama} · ${item.jumlah} ${item.satuanJual}',
-                              style: text.bodyMedium,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.nama,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.titleSmall,
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  '${item.jumlah} ${item.satuanJual} × '
+                                  '${formatRupiah(item.harga)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.bodySmall?.copyWith(
+                                    color: p.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Text(
+                            formatRupiah(item.subtotal),
+                            style: text.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     ),
                   const Divider(height: 20),
-                  _SummaryRow('Subtotal produk', formatRupiah(cart.subtotal)),
+                  _SummaryRow(
+                    'Subtotal produk (${cart.selectedCount})',
+                    formatRupiah(cart.selectedSubtotal),
+                  ),
                   const SizedBox(height: 6),
                   _SummaryRow('Ongkos kirim', shippingCostLabel),
                   const SizedBox(height: 10),
                   _SummaryRow(
                     'Perkiraan total',
-                    formatRupiah(cart.subtotal + shippingCost),
+                    formatRupiah(cart.selectedSubtotal + shippingCost),
                     bold: true,
                   ),
                   const SizedBox(height: 6),
@@ -1017,6 +1097,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
     final canSubmit =
         cart.hasLoaded &&
         !cart.isEmpty &&
+        cart.hasSelection &&
         !checkout.isLoadingOptions &&
         !shipping.isLoadingStatus &&
         !shipping.isLoadingQuotes &&
@@ -1028,28 +1109,152 @@ class _CheckoutViewState extends State<_CheckoutView> {
       appBar: AppBar(title: const Text('Checkout'), titleSpacing: 20),
       body: body,
       bottomNavigationBar: canSubmit
-          ? Container(
-              decoration: BoxDecoration(
-                color: p.surface,
-                border: Border(top: BorderSide(color: p.border)),
-              ),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                  child: MorphActionButton(
-                    label: 'Buat Pesanan',
-                    trailing: formatRupiah(cart.subtotal + shippingCost),
-                    loadingLabel: 'Memproses pesanan',
-                    successLabel: 'Pesanan dibuat',
-                    successHold: AppMotion.shortHold,
-                    onPressed: _submit,
-                    onSuccess: _afterOrderCreated,
-                  ),
-                ),
+          ? BottomActionBar(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+              child: MorphActionButton(
+                label: 'Bayar Sekarang',
+                trailing: formatRupiah(cart.selectedSubtotal + shippingCost),
+                loadingLabel: 'Memproses pesanan',
+                successLabel: 'Pesanan dibuat',
+                successHold: AppMotion.shortHold,
+                onPressed: _submit,
+                onSuccess: _afterOrderCreated,
               ),
             )
           : null,
+    );
+  }
+}
+
+/// Empat langkah checkout: alamat, kurir, pembayaran, ringkasan. Status
+/// mengikuti pilihan nyata pengguna, bukan urutan statis.
+class _CheckoutProgress extends StatelessWidget {
+  const _CheckoutProgress({
+    required this.addressDone,
+    required this.courierDone,
+    required this.paymentDone,
+  });
+
+  final bool addressDone;
+  final bool courierDone;
+  final bool paymentDone;
+
+  static const _labels = ['Alamat', 'Kurir', 'Pembayaran', 'Ringkasan'];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    final done = [addressDone, courierDone, paymentDone, true];
+    var active = done.indexOf(false);
+    if (active < 0) active = _labels.length - 1;
+
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < _labels.length; i++)
+            Expanded(
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: 26,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: i == 0
+                              ? const SizedBox.shrink()
+                              : Container(
+                                  height: 2,
+                                  color: done[i - 1] ? p.brand : p.border,
+                                ),
+                        ),
+                        _StepBubble(
+                          index: i,
+                          completed: done[i] && i < active,
+                          active: i == active,
+                        ),
+                        Expanded(
+                          child: i == _labels.length - 1
+                              ? const SizedBox.shrink()
+                              : Container(
+                                  height: 2,
+                                  color: done[i] ? p.brand : p.border,
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _labels[i],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: text.labelSmall?.copyWith(
+                      fontSize: 10.5,
+                      height: 1.2,
+                      color: i == active
+                          ? p.textPrimary
+                          : done[i] && i < active
+                          ? p.brandText
+                          : p.textMuted,
+                      fontWeight: i == active
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepBubble extends StatelessWidget {
+  const _StepBubble({
+    required this.index,
+    required this.completed,
+    required this.active,
+  });
+
+  final int index;
+  final bool completed;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final background = completed
+        ? p.brand
+        : active
+        ? p.accent
+        : p.sunken;
+    final foreground = completed
+        ? p.onBrand
+        : active
+        ? p.onAccent
+        : p.textMuted;
+    return AnimatedContainer(
+      duration: AppMotion.interaction,
+      curve: AppMotion.springCurve,
+      width: 26,
+      height: 26,
+      decoration: BoxDecoration(color: background, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: completed
+          ? Icon(Icons.check_rounded, size: 16, color: foreground)
+          : Text(
+              '${index + 1}',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: foreground,
+                fontWeight: FontWeight.w700,
+                fontSize: 11,
+              ),
+            ),
     );
   }
 }

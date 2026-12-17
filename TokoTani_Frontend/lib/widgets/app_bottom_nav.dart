@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
-import '../core/theme/app_tokens.dart';
 import 'motion/spring_press.dart';
 
 /// Navigasi bawah lima item. Keranjang berada di tengah sebagai tombol bulat
-/// yang sedikit terangkat, sisanya memakai penanda pil tipis saat aktif.
+/// hijau tua yang sedikit terangkat; item lain hanya berubah warna dan bobot
+/// saat aktif agar bilah tetap tenang.
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({
     super.key,
@@ -42,22 +42,8 @@ class AppBottomNav extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  AnimatedContainer(
-                    duration: AppMotion.interaction,
-                    curve: AppMotion.springCurve,
-                    width: 46,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: selected ? p.brandSoft : Colors.transparent,
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: Icon(
-                      selected ? activeIcon : icon,
-                      size: 22,
-                      color: color,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
+                  Icon(selected ? activeIcon : icon, size: 24, color: color),
+                  const SizedBox(height: 3),
                   Text(
                     label,
                     maxLines: 1,
@@ -65,7 +51,7 @@ class AppBottomNav extends StatelessWidget {
                     style: text.labelSmall?.copyWith(
                       fontSize: 10.5,
                       color: color,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
                 ],
@@ -82,6 +68,13 @@ class AppBottomNav extends StatelessWidget {
       decoration: BoxDecoration(
         color: p.surface,
         border: Border(top: BorderSide(color: p.border)),
+        boxShadow: [
+          BoxShadow(
+            color: p.shadow,
+            blurRadius: 20,
+            offset: const Offset(0, -4),
+          ),
+        ],
       ),
       child: SafeArea(
         top: false,
@@ -99,8 +92,8 @@ class AppBottomNav extends StatelessWidget {
                     item(0, Icons.home_outlined, Icons.home_rounded, 'Beranda'),
                     item(
                       1,
-                      Icons.storefront_outlined,
-                      Icons.storefront_rounded,
+                      Icons.grid_view_outlined,
+                      Icons.grid_view_rounded,
                       'Produk',
                     ),
                     Expanded(
@@ -118,7 +111,7 @@ class AppBottomNav extends StatelessWidget {
                                   ? p.brandText
                                   : p.textSecondary,
                               fontWeight: cartSelected
-                                  ? FontWeight.w600
+                                  ? FontWeight.w700
                                   : FontWeight.w500,
                             ),
                           ),
@@ -182,8 +175,8 @@ class _CartButton extends StatelessWidget {
         selected: selected,
         label: count > 0 ? 'Keranjang, $count produk' : 'Keranjang',
         child: SizedBox(
-          width: 62,
-          height: 54,
+          width: 64,
+          height: 56,
           child: Stack(
             clipBehavior: Clip.none,
             alignment: Alignment.center,
@@ -191,8 +184,8 @@ class _CartButton extends StatelessWidget {
               AnimatedContainer(
                 duration: AppMotion.interaction,
                 curve: AppMotion.springCurve,
-                width: 50,
-                height: 50,
+                width: 54,
+                height: 54,
                 decoration: BoxDecoration(
                   color: p.brand,
                   shape: BoxShape.circle,
@@ -200,8 +193,8 @@ class _CartButton extends StatelessWidget {
                   boxShadow: [
                     BoxShadow(
                       color: p.shadow,
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
                     ),
                   ],
                 ),
@@ -214,7 +207,7 @@ class _CartButton extends StatelessWidget {
                     child: Icon(
                       Icons.shopping_bag_rounded,
                       color: p.onBrand,
-                      size: 24,
+                      size: 25,
                     ),
                   ),
                 ),
@@ -222,7 +215,7 @@ class _CartButton extends StatelessWidget {
               if (count > 0)
                 Positioned(
                   top: 0,
-                  right: 3,
+                  right: 2,
                   child: AnimatedSwitcher(
                     duration: AppMotion.micro,
                     switchInCurve: AppMotion.springCurve,
@@ -235,12 +228,12 @@ class _CartButton extends StatelessWidget {
                       key: ValueKey<int>(count),
                       padding: const EdgeInsets.symmetric(horizontal: 5),
                       constraints: const BoxConstraints(
-                        minWidth: 18,
-                        minHeight: 18,
+                        minWidth: 19,
+                        minHeight: 19,
                       ),
                       decoration: BoxDecoration(
                         color: scheme.error,
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(9.5),
                         border: Border.all(color: p.surface, width: 1.5),
                       ),
                       alignment: Alignment.center,
@@ -249,7 +242,7 @@ class _CartButton extends StatelessWidget {
                         style: TextStyle(
                           color: scheme.onError,
                           fontSize: 10,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           height: 1.2,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),

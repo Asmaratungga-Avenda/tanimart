@@ -72,8 +72,9 @@ class ProductImage extends StatelessWidget {
     return ColoredBox(color: p.neutralSoft);
   }
 
+  /// Area kosong dibuat transparan agar latar dari induk (ubin pastel kartu
+  /// produk) tetap terlihat saat foto belum tersedia.
   Widget _empty(BuildContext context) {
-    final p = context.palette;
-    return ColoredBox(color: p.neutralSoft);
+    return const SizedBox.expand();
   }
 }

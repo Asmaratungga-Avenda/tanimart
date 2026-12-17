@@ -3,14 +3,104 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/utils/category_icon.dart';
 import '../core/utils/formatters.dart';
 import '../models/product.dart';
 import 'motion/spring_press.dart';
 import 'motion/staggered_entrance.dart';
 import 'product_image.dart';
 
-/// Kartu produk: foto sebagai fokus, nama dua baris, harga tegas, dan satu
-/// tombol tambah. Informasi sekunder dibuat tenang agar harga tetap menonjol.
+/// Warna label kategori. Warna tetap terang agar lencana kecil tetap terbaca
+/// di atas foto produk, termasuk pada mode gelap.
+({Color background, Color foreground}) productCategoryTone(
+  AppPalette p,
+  String category,
+) {
+  final n = category.toLowerCase();
+  if (n.contains('sayur')) return (background: p.brand, foreground: p.onBrand);
+  if (n.contains('buah')) {
+    return (background: const Color(0xFFF2994A), foreground: Colors.white);
+  }
+  if (n.contains('bahan') ||
+      n.contains('pokok') ||
+      n.contains('sembako') ||
+      n.contains('beras') ||
+      n.contains('pangan')) {
+    return (
+      background: const Color(0xFFF2C94C),
+      foreground: const Color(0xFF3A2A00),
+    );
+  }
+  if (n.contains('protein') ||
+      n.contains('daging') ||
+      n.contains('ikan') ||
+      n.contains('telur')) {
+    return (background: const Color(0xFF7FA8E8), foreground: Colors.white);
+  }
+  if (n.contains('bumbu') || n.contains('rempah')) {
+    return (background: const Color(0xFFB18AD6), foreground: Colors.white);
+  }
+  return (background: p.brandSoft, foreground: p.brandText);
+}
+
+/// Latar area foto: semburat pastel kategori di mode terang, permukaan netral
+/// di mode gelap.
+Color productImageTint(BuildContext context, String category) {
+  final p = context.palette;
+  if (Theme.of(context).brightness == Brightness.dark) return p.sunken;
+  return productCategoryTone(p, category).background.withValues(alpha: 0.16);
+}
+
+/// Ikon samar di belakang foto sebagai penanda kategori bila foto belum ada.
+Widget productImagePlaceholder(
+  BuildContext context,
+  String category, {
+  double size = 46,
+}) {
+  final tone = productCategoryTone(context.palette, category);
+  return Center(
+    child: Icon(
+      categoryIcon(category),
+      size: size,
+      color: tone.background.withValues(alpha: 0.5),
+    ),
+  );
+}
+
+/// Lencana kategori kecil di sudut foto produk.
+class ProductCategoryBadge extends StatelessWidget {
+  const ProductCategoryBadge({super.key, required this.category});
+
+  final String category;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = productCategoryTone(context.palette, category);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: tone.background,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Text(
+        category.toUpperCase(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: tone.foreground,
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+          height: 1.1,
+        ),
+      ),
+    );
+  }
+}
+
+/// Kartu produk: foto sebagai fokus, lencana kategori, nama, harga tegas,
+/// dan tombol tambah limau. Informasi sekunder dibuat tenang agar harga
+/// tetap menonjol.
 class ProductCard extends StatelessWidget {
   const ProductCard({
     super.key,
@@ -28,7 +118,7 @@ class ProductCard extends StatelessWidget {
   final Object? heroTag;
 
   static const double _imageAspect = 1.0;
-  static const double _contentHeight = 120;
+  static const double _contentHeight = 126;
   static const double _radius = AppRadius.lg;
 
   /// Tinggi kartu untuk lebar tertentu; ikut skala teks agar tidak overflow.
@@ -54,8 +144,8 @@ class ProductCard extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: p.shadow,
-              blurRadius: 16,
-              offset: const Offset(0, 5),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
@@ -76,13 +166,22 @@ class ProductCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      ProductImage(
-                        url: product.foto,
-                        cacheWidth: imageCacheWidth,
-                        heroTag: heroTag,
+                      ColoredBox(
+                        color: productImageTint(context, product.kategori),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            productImagePlaceholder(context, product.kategori),
+                            ProductImage(
+                              url: product.foto,
+                              cacheWidth: imageCacheWidth,
+                              heroTag: heroTag,
+                            ),
+                          ],
+                        ),
                       ),
                       if (!available)
-                        ColoredBox(color: p.background.withValues(alpha: 0.62)),
+                        ColoredBox(color: p.background.withValues(alpha: 0.6)),
                       if (!available)
                         Center(
                           child: Container(
@@ -105,18 +204,29 @@ class ProductCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                        )
-                      else if (lowStock)
+                        ),
+                      Positioned(
+                        left: 9,
+                        top: 9,
+                        right: lowStock ? 64 : 9,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: ProductCategoryBadge(
+                            category: product.kategori,
+                          ),
+                        ),
+                      ),
+                      if (lowStock)
                         Positioned(
-                          left: 8,
-                          top: 8,
+                          right: 9,
+                          top: 9,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: p.card.withValues(alpha: 0.94),
+                              color: p.card.withValues(alpha: 0.95),
                               borderRadius: BorderRadius.circular(
                                 AppRadius.pill,
                               ),
@@ -125,7 +235,8 @@ class ProductCard extends StatelessWidget {
                               'Sisa ${product.stok}',
                               style: text.labelSmall?.copyWith(
                                 color: p.warning,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -135,7 +246,7 @@ class ProductCard extends StatelessWidget {
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                    padding: const EdgeInsets.fromLTRB(12, 10, 10, 12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -145,40 +256,44 @@ class ProductCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: text.titleSmall?.copyWith(
                             fontSize: (13.5 * scale).clamp(12, 17),
-                            height: 1.3,
+                            height: 1.28,
                           ),
                         ),
                         const Spacer(),
-                        Text(
-                          'per ${product.satuanJual}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.labelSmall?.copyWith(
-                            color: p.textMuted,
-                            fontSize: (11 * scale).clamp(10, 13),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs + 2),
                         Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Expanded(
-                              child: Text(
-                                formatRupiah(product.harga),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.titleSmall?.copyWith(
-                                  color: p.brandText,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: (14 * scale).clamp(12, 17),
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    formatRupiah(product.harga),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.titleSmall?.copyWith(
+                                      color: p.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: (15.5 * scale).clamp(13, 18),
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    '/ ${product.satuanJual}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.labelSmall?.copyWith(
+                                      color: p.textMuted,
+                                      fontSize: (10.5 * scale).clamp(10, 12),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                             const SizedBox(width: AppSpacing.xs),
-                            _AddButton(
+                            AddToCartButton(
                               enabled: available,
                               loading: adding,
                               onTap: onAdd,
@@ -198,16 +313,204 @@ class ProductCard extends StatelessWidget {
   }
 }
 
-class _AddButton extends StatelessWidget {
-  const _AddButton({
+/// Kartu produk ringkas untuk rel horizontal "Pilihan Hari Ini".
+class ProductRailCard extends StatelessWidget {
+  const ProductRailCard({
+    super.key,
+    required this.product,
+    required this.onTap,
+    required this.onAdd,
+    this.adding = false,
+    this.heroTag,
+  });
+
+  final Product product;
+  final VoidCallback onTap;
+  final VoidCallback onAdd;
+  final bool adding;
+  final Object? heroTag;
+
+  static const double width = 158;
+  static const double height = 214;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    final available = product.isAvailable;
+    final lowStock = available && product.stok <= 5;
+
+    return SizedBox(
+      width: width,
+      height: height,
+      child: SpringPress(
+        scale: 0.985,
+        child: Material(
+          color: p.card,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            side: BorderSide(color: p.border),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 112,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(
+                        color: productImageTint(context, product.kategori),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            productImagePlaceholder(
+                              context,
+                              product.kategori,
+                              size: 40,
+                            ),
+                            ProductImage(
+                              url: product.foto,
+                              cacheWidth: 360,
+                              heroTag: heroTag,
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (!available)
+                        ColoredBox(color: p.background.withValues(alpha: 0.6)),
+                      Positioned(
+                        left: 8,
+                        top: 8,
+                        right: lowStock ? 54 : 8,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: ProductCategoryBadge(
+                            category: product.kategori,
+                          ),
+                        ),
+                      ),
+                      if (lowStock)
+                        Positioned(
+                          right: 8,
+                          top: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.card.withValues(alpha: 0.95),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
+                            ),
+                            child: Text(
+                              'Sisa ${product.stok}',
+                              style: text.labelSmall?.copyWith(
+                                color: p.warning,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (!available)
+                        Center(
+                          child: Text(
+                            'Stok habis',
+                            style: text.labelSmall?.copyWith(
+                              color: p.textSecondary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(11, 9, 9, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          product.nama,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall,
+                        ),
+                        const Spacer(),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    formatRupiah(product.harga),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.titleSmall?.copyWith(
+                                      color: p.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    '/ ${product.satuanJual}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.labelSmall?.copyWith(
+                                      color: p.textMuted,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            AddToCartButton(
+                              enabled: available,
+                              loading: adding,
+                              onTap: onAdd,
+                              size: 32,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tombol tambah berbentuk lingkaran limau dengan ikon plus gelap.
+class AddToCartButton extends StatelessWidget {
+  const AddToCartButton({
+    super.key,
     required this.enabled,
     required this.loading,
     required this.onTap,
+    this.size = 38,
   });
 
   final bool enabled;
   final bool loading;
   final VoidCallback onTap;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -221,32 +524,34 @@ class _AddButton extends StatelessWidget {
         enabled: enabled,
         label: 'Tambah ke keranjang',
         child: Material(
-          color: enabled ? p.brand : p.sunken,
-          borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+          color: enabled ? BrandColors.lime : p.sunken,
+          shape: const CircleBorder(),
           child: InkWell(
             onTap: active ? onTap : null,
-            borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+            customBorder: const CircleBorder(),
             child: SizedBox(
-              width: 36,
-              height: 36,
+              width: size,
+              height: size,
               child: Center(
                 child: AnimatedSwitcher(
                   duration: AppMotion.micro,
                   child: loading
                       ? SizedBox(
                           key: const ValueKey<String>('loading'),
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
+                          width: size * 0.42,
+                          height: size * 0.42,
+                          child: const CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: p.onBrand,
+                            color: Color(0xFF1B2E12),
                           ),
                         )
                       : Icon(
                           key: const ValueKey<String>('idle'),
                           Icons.add_rounded,
-                          size: AppIconSize.md,
-                          color: enabled ? p.onBrand : p.textMuted,
+                          size: size * 0.55,
+                          color: enabled
+                              ? const Color(0xFF1B2E12)
+                              : p.textMuted,
                         ),
                 ),
               ),

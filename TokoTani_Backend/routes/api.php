@@ -56,6 +56,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/checkout/{id}', [CheckoutController::class, 'show']);
     Route::get('/pesanan', [CheckoutController::class, 'index']);
     Route::get('/pesanan/{id}', [CheckoutController::class, 'show']);
+    Route::put('/pesanan/{id}', [CheckoutController::class, 'updateOrder']);
+    Route::post('/pesanan/{id}/ajukan-batal', [CheckoutController::class, 'requestCancellation']);
+    Route::post('/pesanan/{id}/konfirmasi-batal', [CheckoutController::class, 'confirmCancellation']);
+    Route::post('/pesanan/{id}/tolak-batal', [CheckoutController::class, 'rejectCancellation']);
+    Route::delete('/pesanan/{id}', [CheckoutController::class, 'destroy']);
     Route::post('/pesanan/{id}/pembayaran', [CheckoutController::class, 'pembayaran']);
     Route::post('/pesanan/{id}/selesai', [CheckoutController::class, 'selesai']);
     Route::get('/pembayaran/banks', [PaymentController::class, 'banks']);
@@ -70,6 +75,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/checkout/{id}/status', [CheckoutController::class, 'updateStatus']);
         Route::patch('/pesanan/{id}/status', [CheckoutController::class, 'updateStatus']);
         Route::post('/pesanan/{id}/kirim', [CheckoutController::class, 'kirim']);
+        Route::post('/pesanan/{id}/setujui-batal', [CheckoutController::class, 'adminApproveCancellation']);
         Route::patch('/orders/{id}/status', [CheckoutController::class, 'updateStatus']);
         Route::post('/produk', [ProductController::class, 'store']);
         Route::put('/produk/{id}', [ProductController::class, 'update']);

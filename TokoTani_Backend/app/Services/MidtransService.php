@@ -91,6 +91,12 @@ class MidtransService
                 'bill_info1' => 'Pembayaran Pesanan',
                 'bill_info2' => 'TaniMart',
             ];
+        } elseif ($bank === 'qris') {
+            $payload['qris'] = ['acquirer' => 'gopay'];
+        } elseif ($bank === 'gopay') {
+            $payload['gopay'] = ['enable_callback' => true];
+        } elseif ($bank === 'shopeepay') {
+            $payload['shopeepay'] = ['callback_url' => config('app.url')];
         } else {
             $payload['bank_transfer'] = ['bank' => $bank];
         }

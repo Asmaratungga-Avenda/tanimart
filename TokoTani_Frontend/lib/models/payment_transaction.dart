@@ -43,6 +43,8 @@ class PaymentTransactionModel {
   final String? vaNumber;
   final String? billKey;
   final String? billerCode;
+  final String? qrUrl;
+  final String? deeplinkUrl;
   final String? transactionTime;
   final String? expiryTime;
   final String? paidAt;
@@ -64,6 +66,8 @@ class PaymentTransactionModel {
     this.vaNumber,
     this.billKey,
     this.billerCode,
+    this.qrUrl,
+    this.deeplinkUrl,
     this.transactionTime,
     this.expiryTime,
     this.paidAt,
@@ -102,6 +106,8 @@ class PaymentTransactionModel {
       vaNumber: json['va_number']?.toString(),
       billKey: json['bill_key']?.toString(),
       billerCode: json['biller_code']?.toString(),
+      qrUrl: json['qr_url']?.toString(),
+      deeplinkUrl: json['deeplink_url']?.toString(),
       transactionTime: json['transaction_time']?.toString(),
       expiryTime: json['expiry_time']?.toString(),
       paidAt: json['paid_at']?.toString(),

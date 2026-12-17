@@ -1,433 +1,898 @@
 # PRODUCT REQUIREMENTS DOCUMENT (PRD)
-# Pengembangan Offline-First, REST API Reliability, dan Sinkronisasi Data
-## TaniMart — Existing Flutter & Laravel E-Commerce Application
-
-**Status:** Proposed  
-**Jenis pengembangan:** Penambahan fitur pada aplikasi yang sudah berjalan  
-**Platform:** Flutter Mobile Application  
-**Backend:** Laravel REST API  
-**Admin Panel:** Filament  
-**Database:** MySQL  
-**Manajemen state:** GetX
+# TANIMART — FULL UI/UX REDESIGN
+## Scope: All Pages Except Home
 
 ---
 
-## 1. Ringkasan Proyek
+# 1. PROJECT OBJECTIVE
 
-TaniMart merupakan aplikasi e-commerce kebutuhan pertanian dan kebutuhan sehari-hari yang telah memiliki sistem katalog produk, keranjang belanja, alamat pengguna, checkout, pengiriman, pesanan, serta pengelolaan data melalui panel admin.
+Lakukan redesign menyeluruh pada seluruh halaman aplikasi TaniMart selain Home.
 
-Pengembangan ini bertujuan meningkatkan keandalan aplikasi ketika menghadapi koneksi internet yang tidak stabil, memperbaiki pengalaman penggunaan saat mengambil data dari server, mempertahankan data penting di perangkat, serta memastikan transaksi tetap aman ketika terjadi gangguan komunikasi antara aplikasi dan server.
+Gunakan gambar referensi yang dilampirkan sebagai VISUAL SOURCE OF TRUTH.
 
-Seluruh pengembangan wajib dilakukan pada project TaniMart yang sudah tersedia. Tidak diperbolehkan membuat project baru, mengganti arsitektur utama tanpa alasan yang terbukti, atau menghilangkan fitur yang sudah berjalan.
+Home saat ini sudah selesai diperbarui dan harus dipertahankan sebagai standar identitas visual. Seluruh halaman lain harus mengikuti bahasa desain, warna, komponen, proporsi, dan karakter visual Home serta gambar referensi.
 
-## 2. Latar Belakang
+Tujuan redesign:
 
-Aplikasi e-commerce bergantung pada komunikasi antara aplikasi mobile dan server. Gangguan koneksi dapat menyebabkan katalog tidak tampil, informasi lama sulit dikenali, formulir checkout kehilangan data, atau pengguna tidak mengetahui apakah pesanan sudah berhasil diproses.
+- Membuat seluruh halaman lebih colorful dan tegas.
+- Memiliki karakter Fresh Harvest yang konsisten.
+- Menghilangkan tampilan kaku dan monoton.
+- Menggunakan layout rounded, modern, dan friendly.
+- Memperjelas hierarki informasi.
+- Meningkatkan kenyamanan pengguna saat berbelanja.
+- Memperbaiki fungsi keranjang dengan sistem pemilihan produk.
+- Menyempurnakan UX checkout.
 
-Masalah lain dapat terjadi ketika permintaan transaksi berhasil diterima server, tetapi responsnya tidak sampai ke aplikasi. Jika pengguna mencoba mengirim ulang tanpa perlindungan transaksi ganda, satu tindakan dapat menghasilkan lebih dari satu pesanan.
+PENTING:
+Jangan membuat ulang halaman Home. Jangan mengubah desain Home yang sudah disetujui kecuali ditemukan bug yang benar-benar perlu diperbaiki.
 
-Oleh karena itu, TaniMart membutuhkan pengembangan yang mencakup:
-- Pengalaman penggunaan yang lebih informatif saat berkomunikasi dengan server.
-- Penyimpanan data yang aman untuk digunakan ketika offline.
-- Pengelolaan checkout sementara ketika jaringan terputus.
-- Perlindungan terhadap pengiriman transaksi berulang.
-- Sinkronisasi dan penanganan perubahan data setelah koneksi kembali.
+Project sudah tersedia. Implementasikan langsung pada project yang ada.
 
-## 3. Tujuan Pengembangan
+---
 
-1. Memastikan pengguna tetap dapat mengakses informasi yang pernah dimuat ketika koneksi internet terputus.
-2. Memberikan informasi yang jelas tentang status data dan transaksi.
-3. Mengurangi risiko kehilangan data ketika pengguna sedang melakukan checkout.
-4. Mencegah pesanan tercatat lebih dari satu kali akibat pengiriman ulang.
-5. Memastikan harga, stok, ongkir, dan total transaksi selalu divalidasi berdasarkan kondisi terbaru.
-6. Mempertahankan konsistensi data antara aplikasi mobile dan server.
-7. Meningkatkan pengalaman penggunaan tanpa merusak fitur yang sudah tersedia.
+# 2. DESIGN REFERENCE
 
-## 4. Pengguna Sistem
+Gunakan gambar referensi yang dilampirkan sebagai acuan utama untuk halaman:
 
-### 4.1 Customer
-- Melihat katalog produk.
-- Mengelola keranjang dan alamat.
-- Melakukan checkout.
-- Melihat riwayat pesanan.
-- Memantau status data dan sinkronisasi.
-- Melanjutkan checkout yang tertunda.
+1. Kategori.
+2. Katalog produk.
+3. Detail produk.
+4. Keranjang.
+5. Checkout.
+6. Instruksi pembayaran.
+7. Riwayat pesanan.
+8. Profil.
 
-### 4.2 Admin
-- Mengelola produk, harga, stok, kategori, dan pesanan melalui sistem administrasi yang sudah tersedia.
-- Melihat transaksi yang berhasil atau gagal.
-- Memastikan perubahan data pada server menjadi sumber informasi utama.
+Jangan hanya mengambil inspirasi warna. Ikuti juga:
 
-### 4.3 Petugas atau pengelola pesanan
-Jika peran ini sudah tersedia pada project, pengguna dapat menjalankan tugas sesuai hak akses yang telah berlaku. Pengembangan ini tidak membuat peran baru tanpa kebutuhan yang terverifikasi.
+- Komposisi layout.
+- Ukuran elemen.
+- Padding dan spacing.
+- Proporsi foto produk.
+- Bentuk kartu.
+- Bentuk tombol.
+- Penempatan informasi.
+- Visual hierarchy.
+- Navigasi.
+- Penggunaan warna kategori.
+- Posisi CTA.
 
-## 5. Ruang Lingkup Fitur
+Hasil akhir harus terlihat sebagai satu aplikasi yang sama, bukan kumpulan halaman dengan desain berbeda.
 
-### 5.1 Peningkatan Status dan Keadaan Halaman
+---
 
-Setiap halaman yang mengambil data dari server harus memiliki empat keadaan yang berbeda.
+# 3. DESIGN IDENTITY
 
-**A. Loading**
-- Menampilkan indikator pemuatan.
-- Mencegah pengguna mengira halaman tidak merespons.
-- Tidak menampilkan pesan kosong sebelum permintaan selesai.
+Nama konsep:
 
-**B. Success**
-- Menampilkan data yang berhasil diterima.
-- Menampilkan informasi sesuai kondisi terbaru yang tersedia.
+**Fresh Harvest — Playful Grocery Commerce**
 
-**C. Empty**
-- Menampilkan pesan bahwa data belum tersedia.
-- Dibedakan dari kegagalan komunikasi dengan server.
+Karakter:
+- Fresh.
+- Colorful.
+- Bold.
+- Rounded.
+- Friendly.
+- Modern.
+- Clean.
+- Product-focused.
 
-**D. Error**
-- Menampilkan informasi kegagalan yang mudah dipahami.
-- Menyediakan tindakan mencoba kembali jika sesuai.
-- Tidak menghilangkan data tersimpan yang masih dapat digunakan.
+Hindari:
+- AI-generated generic dashboard.
+- Card identik yang bertumpuk.
+- Glassmorphism.
+- Background transparan.
+- Shadow berlebihan.
+- Gradient dekoratif yang tidak diperlukan.
+- Emoji sebagai pengganti ikon UI.
+- Tombol terlalu besar.
+- Layout terlalu padat.
+- Elemen dekoratif yang mengganggu produk.
 
-Fitur ini berlaku untuk katalog, detail produk, keranjang yang membutuhkan data server, alamat, riwayat pesanan, dan halaman lain yang relevan.
+---
 
-### 5.2 Penanganan Jenis Kesalahan
+# 4. DESIGN SYSTEM
 
-Aplikasi harus membedakan jenis kesalahan berikut:
+Pertahankan sistem warna Fresh Harvest yang telah disepakati.
 
-| Jenis kesalahan | Perilaku yang diharapkan |
+## Brand palette
+
+| Nama | Hex | Penggunaan |
+|---|---|---|
+| Farm Green | #176B45 | Primary brand dan CTA |
+| Fresh Leaf | #1E7A4E | Secondary dan interactive state |
+| Harvest Yellow | #F2B544 | Highlight dan promo |
+| Tomato Coral | #E76F51 | Diskon dan aksen kategori |
+
+## Supporting palette
+
+| Nama | Hex |
 |---|---|
-| Tidak ada koneksi | Menjelaskan bahwa koneksi internet bermasalah |
-| Timeout | Memberi informasi bahwa server tidak merespons |
-| Validasi (422) | Menampilkan kesalahan pada bagian formulir yang sesuai |
-| Konflik transaksi (409) | Menjelaskan bahwa kondisi transaksi sudah berubah atau tidak dapat diproses |
-| Kesalahan server (500) | Memberi informasi gangguan server dan opsi mencoba kembali |
+| Page background | #F7F9EF |
+| Surface | #FFFFFF |
+| Soft green | #EAF1DF |
+| Border | #E5E9E0 |
+| Primary text | #18221B |
+| Secondary text | #5C6A5F |
 
-Kesalahan pemrograman tidak boleh disamarkan sebagai kesalahan jaringan.
+## Category color
 
-### 5.3 Validasi Formulir dan Checkout
+| Kategori | Warna |
+|---|---|
+| Sayuran | #176B45 |
+| Buah-buahan | #E76F51 |
+| Bahan pokok | #F2B544 |
+| Protein | #76A9D0 |
+| Bumbu dapur | #A68AC7 |
+| Kebutuhan rumah | #65BDB0 |
 
-- Setiap formulir memberikan informasi kesalahan yang jelas.
-- Kesalahan ditampilkan pada kolom yang relevan.
-- Data yang tidak valid tidak boleh masuk ke antrean transaksi.
-- Pengguna dapat memperbaiki data tanpa harus mengulang seluruh proses.
-- Informasi harga dan total tidak boleh dianggap sah hanya berdasarkan perhitungan aplikasi mobile.
+Setiap warna kategori harus konsisten pada tile, filter, dan label foto produk.
 
-Bagian yang harus mendapat perhatian meliputi:
+## Contrast rules
+
+- Farm Green menggunakan teks putih.
+- Fresh Leaf menggunakan teks putih.
+- Harvest Yellow menggunakan teks gelap.
+- Tomato Coral menggunakan teks gelap.
+- Pastikan teks pada semua permukaan memiliki kontras memadai.
+- Jangan menggunakan teks putih pada background kuning atau coral jika kontrasnya tidak mencukupi.
+
+## Shape and spacing
+
+| Elemen | Ukuran |
+|---|---:|
+| Page horizontal padding | 16–20 px |
+| Section spacing | 20–26 px |
+| Card radius | 16–22 px |
+| Large container radius | 22–28 px |
+| Input height | 46–50 px |
+| Primary button | 48–54 px |
+| Small action button | 34–40 px |
+| Category badge radius | 7–9 px |
+
+Gunakan design tokens yang sudah ada jika masih sesuai. Jangan membuat sistem token kedua yang bertentangan dengan sistem Home.
+
+---
+
+# 5. PAGE REQUIREMENTS
+
+## A. CATEGORY PAGE
+
+### Tujuan
+Memudahkan pengguna menemukan produk berdasarkan kategori.
+
+### Layout
+
+- AppBar dengan tombol kembali dan judul Kategori.
+- Search icon di kanan.
+- Grid kategori dua kolom.
+- Setiap kategori memiliki gambar produk representatif.
+- Setiap kategori mempunyai background pastel sesuai identitas warna.
+- Nama kategori bold dan mudah dibaca.
+- Kartu kategori rounded.
+- Berikan jarak antar-kartu yang cukup.
+
+### Interaksi
+
+- Klik kategori membuka katalog dengan kategori terpilih.
+- Kategori aktif mempunyai visual state yang jelas.
+- Search dapat mencari kategori atau mengarahkan ke pencarian produk sesuai fungsi existing.
+- Jangan membuat kategori statis jika data kategori tersedia dari API.
+
+### Visual direction
+Ikuti halaman Kategori pada gambar referensi: colorful category tiles dengan gambar besar, background berbeda, dan teks yang tegas.
+
+---
+
+## B. PRODUCT CATALOG PAGE
+
+### Tujuan
+Menyediakan pengalaman pencarian dan penjelajahan produk yang mudah.
+
+### Layout
+
+1. AppBar.
+2. Search field.
+3. Filter kategori horizontal.
+4. Sorting dropdown.
+5. Jumlah produk.
+6. Grid produk dua kolom.
+
+### Product card
+
+- Foto produk dominan.
+- Background foto mengikuti warna pastel kategori.
+- Label kategori di kiri atas foto.
+- Favorite button di kanan atas.
+- Nama produk.
+- Harga bold.
+- Satuan produk.
+- Tombol tambah kecil.
+- Informasi stok jika diperlukan.
+
+### Interaksi
+
+- Search produk.
+- Filter kategori.
+- Sorting.
+- Pagination atau loading sesuai implementasi existing.
+- Tambah ke keranjang.
+- Buka detail produk.
+
+### Ketentuan
+Gunakan data API sebenarnya. Jangan membuat produk dummy.
+
+---
+
+## C. PRODUCT DETAIL PAGE
+
+### Tujuan
+Memberikan informasi produk secara lengkap dan membantu pengguna mengambil keputusan pembelian.
+
+### Layout
+
+Bagian atas:
+- Foto produk besar.
+- Background pastel kategori.
+- Tombol kembali.
+- Favorite button.
+- Share action jika tersedia.
+
+Bagian informasi:
+- Label kategori.
+- Nama produk.
+- Rating jika tersedia dari data sebenarnya.
+- Harga.
+- Satuan.
+- Status stok.
+- Deskripsi produk.
+
+Bagian pembelian:
+- Quantity selector.
+- Tombol tambah ke keranjang.
+- Tombol beli sekarang.
+
+### Interaksi
+
+- Shared element transition dari foto product card menuju foto detail.
+- Quantity selector tidak boleh melebihi stok.
+- Tombol tambah memberikan feedback.
+- Beli sekarang menggunakan alur checkout existing.
+- Foto produk tidak tertutup tombol.
+
+### Bottom action
+Gunakan bottom action bar yang solid, rapi, dan tidak menutupi konten scroll.
+
+---
+
+# 6. CART PAGE — MAJOR FUNCTIONAL IMPROVEMENT
+
+Bagian ini bukan sekadar redesign visual. Fungsi keranjang harus ditingkatkan.
+
+## A. Konsep
+
+Terapkan konsep pemilihan produk seperti Shopee.
+
+Keranjang bukan hanya tempat menampung barang, tetapi tempat pengguna menentukan produk mana yang ingin dibeli.
+
+## B. Cart item layout
+
+Setiap item harus memiliki:
+
+- Checkbox di sisi kiri.
+- Thumbnail produk.
+- Nama produk.
+- Kategori jika relevan.
+- Harga satuan.
+- Satuan produk.
+- Quantity selector.
+- Tombol hapus.
+- Subtotal item.
+
+Contoh susunan:
+
+[✓] [Foto Produk] Nama Produk
+                     Rp12.000 / 500 gr
+                     [-] 1 [+]
+
+## C. Selection functionality
+
+Implementasikan:
+
+1. Checkbox setiap produk.
+2. Pilih semua.
+3. Batalkan semua pilihan.
+4. Status selected dan unselected.
+5. Selected item count.
+6. Selected quantity count.
+7. Selected subtotal.
+
+Aturan:
+
+- Hanya produk terpilih yang masuk ke perhitungan subtotal checkout.
+- Produk yang tidak dipilih tetap tersimpan di keranjang.
+- Mengubah jumlah produk yang dipilih harus memperbarui subtotal.
+- Menghapus produk harus memperbarui seluruh ringkasan.
+- Jika produk terpilih dihapus, state selection harus diperbarui.
+- Jika keranjang kosong, tampilkan empty state yang menarik.
+
+## D. Select all
+
+Checkbox Pilih Semua harus:
+
+- Memilih seluruh produk yang tersedia.
+- Membatalkan seluruh pilihan saat ditekan kembali.
+- Mendukung kondisi sebagian produk dipilih.
+- Menampilkan selected count yang benar.
+
+## E. Bottom cart summary
+
+Gunakan sticky bottom action bar dengan:
+
+- Checkbox Pilih Semua.
+- Total produk terpilih.
+- Subtotal produk terpilih.
+- Tombol Checkout.
+
+Contoh:
+
+Pilih Semua
+
+Total (2 produk)
+Rp37.000
+
+[Checkout (2)]
+
+Tombol checkout menampilkan jumlah produk yang dipilih, bukan seluruh produk dalam keranjang.
+
+## F. Checkout behavior
+
+- Jika tidak ada produk yang dipilih, tombol checkout disabled.
+- Jika pengguna menekan checkout, hanya produk terpilih yang diteruskan.
+- Produk yang tidak dipilih tetap berada di keranjang.
+- Jangan menghapus seluruh keranjang setelah checkout.
+- Setelah order berhasil dibuat, hapus hanya item yang benar-benar masuk ke pesanan sesuai mekanisme existing.
+- Pastikan quantity dan stock divalidasi kembali oleh backend.
+- Jangan mempercayai subtotal dari frontend sebagai nilai final transaksi.
+
+## G. State persistence
+
+Periksa mekanisme cart persistence yang sudah ada.
+
+Pastikan selection state tidak menyebabkan data cart rusak ketika:
+- Pengguna berpindah halaman.
+- Aplikasi mengalami rebuild.
+- Pengguna kembali ke halaman keranjang.
+- Jumlah produk berubah.
+- Produk dihapus.
+
+Gunakan Provider/ChangeNotifier existing. Jangan mengganti state management.
+
+---
+
+# 7. CHECKOUT PAGE — MAJOR UX IMPROVEMENT
+
+Checkout harus dibuat lebih terstruktur dan mudah dipahami.
+
+Jangan hanya menampilkan seluruh informasi dalam satu card panjang.
+
+## A. Checkout progress
+
+Tampilkan progress step:
+
+1. Alamat.
+2. Kurir.
+3. Pembayaran.
+4. Ringkasan.
+
+Gunakan garis progress dan warna state:
+- Selesai: Farm Green.
+- Aktif: Fresh Leaf.
+- Belum dikerjakan: neutral.
+
+## B. Shipping address
+
+Tampilkan:
+- Ikon lokasi.
+- Label alamat.
 - Nama penerima.
 - Nomor telepon.
-- Alamat pengiriman.
-- Lokasi tujuan.
-- Produk dan jumlah pembelian.
-- Pilihan kurir dan layanan.
-- Informasi checkout lainnya yang sudah tersedia.
+- Alamat lengkap.
+- Tombol Ubah.
 
-### 5.4 Penyimpanan Katalog secara Offline
+Jika alamat belum tersedia, tampilkan CTA Tambah Alamat.
 
-Pengguna tetap dapat membuka informasi produk yang pernah berhasil dimuat ketika tidak memiliki koneksi internet.
+## C. Location preview
 
-Cakupan:
-- Daftar produk.
-- Kategori produk.
-- Informasi detail produk.
-- Gambar produk yang sebelumnya tersedia di perangkat.
+Jika sistem existing menggunakan Leaflet:
 
-Ketentuan:
-- Data tersimpan hanya menjadi salinan informasi server.
-- Produk yang tidak lagi tersedia tidak boleh dianggap tersedia hanya karena masih ada di penyimpanan lokal.
-- Informasi harga dan stok dari penyimpanan lokal harus diberi penanda bahwa data mungkin sudah tidak terbaru.
-- Data lama tidak boleh digunakan sebagai dasar finalisasi transaksi.
-- Data tersimpan yang kosong tidak boleh dianggap sebagai katalog berhasil dimuat.
+- Pertahankan pemilihan lokasi.
+- Tampilkan preview lokasi.
+- Pastikan koordinat dan alamat yang digunakan sama.
+- Jangan menambahkan langkah pemilihan tujuan yang duplikatif.
+- Jangan mengganti sistem lokasi existing tanpa alasan teknis.
 
-### 5.5 Informasi Kesegaran Data
+## D. Courier selection
 
-Aplikasi memberikan informasi kapan data terakhir diperbarui.
+Tampilkan pilihan kurir dalam bentuk option tile yang jelas.
 
-Ketentuan:
-- Data dari server ditandai sebagai data terbaru setelah berhasil diperbarui.
-- Data dari penyimpanan lokal diberi informasi bahwa data berasal dari penyimpanan perangkat.
-- Pengguna dapat mengetahui waktu pembaruan terakhir.
-- Ketika koneksi kembali dan data berhasil diperbarui, penanda data lama dihilangkan.
-- Kegagalan pembaruan tidak boleh menghapus data lokal yang masih valid untuk ditampilkan sebagai informasi.
-
-### 5.6 Penyimpanan Riwayat Pesanan Offline
-
-Pengguna dapat melihat riwayat pesanan yang sebelumnya berhasil diperoleh dari server walaupun sedang offline.
-
-Ketentuan:
-- Pesanan yang telah dikonfirmasi server harus dibedakan dari checkout yang belum selesai.
-- Informasi pesanan harus menampilkan status terakhir yang diketahui.
-- Informasi lama harus memiliki penanda waktu pembaruan.
-- Pesanan lokal yang belum memiliki nomor resmi server tidak boleh ditampilkan seolah-olah sudah menjadi pesanan berhasil.
-- Ketika online kembali, riwayat diperbarui berdasarkan data server.
-
-### 5.7 Penyimpanan Checkout Sementara
-
-Fitur ini berfungsi melindungi informasi checkout yang telah diisi pengguna ketika koneksi terputus.
-
-Perilaku:
-- Pengguna tidak kehilangan data checkout akibat gangguan koneksi.
-- Draft checkout dapat dibuka kembali setelah aplikasi dijalankan ulang.
-- Draft memiliki status yang berbeda dari pesanan berhasil.
-- Pengguna diberi tahu bahwa transaksi belum dikonfirmasi server.
-- Ketika koneksi tersedia, pengguna dapat meninjau kembali informasi checkout.
-- Sebelum transaksi benar-benar dikirim, harga, stok, alamat, ongkir, dan layanan pengiriman harus diperiksa kembali.
-- Jika terjadi perubahan harga, stok, atau ongkir, pengguna wajib memperoleh informasi dan kesempatan untuk menyetujui perubahan tersebut.
-- Pembayaran tidak boleh dijalankan secara otomatis ketika pengguna sedang offline.
-- Draft yang dibatalkan pengguna tidak boleh dikirim sebagai transaksi.
-
-**Status yang harus dibedakan:**
-- Draft tersimpan.
-- Menunggu koneksi.
-- Menunggu pemeriksaan ulang.
-- Menunggu konfirmasi pengguna.
-- Berhasil dibuat menjadi pesanan.
-- Gagal diproses.
-- Dibatalkan.
-
-### 5.8 Perlindungan Transaksi Ganda
-
-Setiap tindakan pembuatan pesanan harus memiliki identitas transaksi yang unik.
-
-Ketentuan:
-- Satu tindakan pemesanan hanya menghasilkan satu pesanan resmi.
-- Pengiriman ulang akibat timeout harus tetap dikenali sebagai tindakan pemesanan yang sama.
-- Menekan tombol checkout berkali-kali tidak boleh membuat pesanan ganda.
-- Jika server sudah mencatat pesanan tetapi respons gagal diterima aplikasi, pengiriman ulang tidak boleh menghasilkan pesanan baru.
-- Perlindungan berlaku pada sisi aplikasi dan server.
-- Identitas transaksi harus tetap sama selama proses pengiriman ulang dari tindakan pemesanan yang sama.
-- Tindakan pemesanan baru dari pengguna harus memiliki identitas transaksi yang berbeda.
-
-### 5.9 Sinkronisasi Data
-
-Ketika koneksi kembali tersedia, aplikasi harus memperbarui data yang membutuhkan sinkronisasi.
-
-Cakupan sinkronisasi:
-- Katalog produk.
-- Kategori.
-- Informasi harga dan stok.
-- Riwayat pesanan.
-- Draft checkout yang menunggu pemeriksaan.
-- Informasi transaksi yang statusnya belum diketahui.
-
-Ketentuan:
-- Pengguna dapat mengetahui proses sinkronisasi sedang berlangsung.
-- Data yang berhasil diperbarui harus ditampilkan secara konsisten.
-- Proses sinkronisasi tidak boleh berjalan ganda untuk pekerjaan yang sama.
-- Gangguan sementara tidak boleh membuat data tertunda hilang.
-- Jika koneksi kembali tersedia tetapi server tidak dapat dijangkau, status tetap dianggap belum tersinkronisasi.
-- Pengguna tidak boleh diberi informasi bahwa transaksi berhasil sebelum ada kepastian dari server.
-
-### 5.10 Penanganan Konflik Harga, Stok, dan Pesanan
-
-Kondisi server menjadi sumber kebenaran untuk transaksi.
-
-**A. Stok berubah**
-- Jika produk habis sebelum pesanan dikonfirmasi, transaksi tidak boleh dilanjutkan menggunakan informasi stok lama.
-- Pengguna mendapatkan penjelasan dan kesempatan mengubah pesanan.
-
-**B. Harga berubah**
-- Sistem menampilkan harga terbaru dari server.
-- Pengguna diminta meninjau kembali total pembayaran.
-- Persetujuan pengguna diperlukan jika nilai transaksi berubah.
-
-**C. Ongkir berubah**
-- Ongkir dihitung ulang berdasarkan alamat tujuan, berat produk, kurir, dan layanan yang dipilih.
-- Penawaran ongkir lama tidak boleh dianggap tetap berlaku.
-- Pengguna harus mengetahui perubahan biaya sebelum melanjutkan transaksi.
-
-**D. Produk tidak tersedia**
-- Produk yang sudah tidak tersedia harus ditandai dengan jelas.
-- Pesanan tidak boleh diam-diam diubah menjadi pesanan dengan produk lain.
-
-**E. Transaksi ditolak**
-- Transaksi yang ditolak tidak boleh dihapus tanpa informasi.
-- Pengguna harus mengetahui penyebab penolakan.
-- Pengguna dapat memperbaiki pesanan dan melakukan pemesanan baru setelah persyaratan terpenuhi.
-
-### 5.11 Pusat Informasi Status Sinkronisasi
-
-Pengguna membutuhkan informasi yang mudah dipahami mengenai kondisi data dan transaksi.
+Pisahkan kurir internal dan eksternal jika memang demikian pada sistem existing.
 
 Informasi yang ditampilkan:
-- Data terbaru.
-- Data berasal dari penyimpanan lokal.
-- Draft checkout tersimpan.
-- Menunggu koneksi.
-- Menunggu konfirmasi.
-- Sinkronisasi berlangsung.
-- Sinkronisasi berhasil.
-- Transaksi gagal.
-- Perlu tindakan pengguna.
+- Nama kurir.
+- Layanan.
+- Estimasi.
+- Ongkir.
 
-Status harus dibedakan secara visual dan tidak boleh menggunakan label yang membuat pengguna mengira transaksi tertunda sebagai transaksi berhasil.
+Selected state harus jelas menggunakan warna brand.
 
-## 6. Aturan Bisnis Utama
+Pertahankan RajaOngkir Komerce dan tarif internal yang sudah berjalan.
 
-1. Server tetap menjadi sumber kebenaran untuk harga, stok, pesanan, pembayaran, dan ongkir.
-2. Penyimpanan lokal digunakan untuk mempertahankan informasi dan pekerjaan sementara, bukan menggantikan validasi server.
-3. Data katalog boleh ditampilkan secara offline dengan penanda kesegaran data.
-4. Checkout offline tidak otomatis dianggap sebagai pesanan berhasil.
-5. Pesanan resmi hanya terbentuk setelah server menerima dan mengonfirmasi transaksi.
-6. Total transaksi harus berdasarkan perhitungan dan validasi server.
-7. Tarif pengiriman eksternal harus diperoleh dan divalidasi kembali sebelum transaksi final.
-8. Kegagalan mendapatkan ongkir tidak boleh menyebabkan sistem menggunakan tarif palsu atau tarif internal sebagai pengganti kurir eksternal.
-9. Identitas transaksi harus konsisten selama pengiriman ulang.
-10. Transaksi yang gagal tidak boleh hilang tanpa penjelasan.
-11. Perubahan stok dan harga harus diberitahukan kepada pengguna.
-12. Tidak boleh ada pembayaran otomatis dari draft checkout offline.
-13. Data sensitif seperti kredensial pembayaran tidak boleh disimpan dalam penyimpanan offline.
+Jangan membuat tarif ongkir palsu.
 
-## 7. Batasan Pengembangan
+## E. Shipping service
 
-Pengembangan ini tidak mencakup:
-- Pembuatan ulang project Flutter atau Laravel.
-- Penggantian GetX dengan state management lain.
-- Penggantian sistem autentikasi yang sudah berjalan.
-- Pembuatan sistem multi-gudang.
-- Penambahan penyedia pembayaran baru.
-- Penggunaan data produk, harga, stok, atau ongkir palsu.
-- Pengubahan alur kurir internal dan eksternal tanpa kebutuhan yang terverifikasi.
-- Pengubahan alamat gudang utama.
-- Penghapusan fitur lama yang sudah berjalan.
-- Pembuatan dashboard atau peran pengguna baru yang tidak diperlukan.
-- Pengubahan desain utama aplikasi secara menyeluruh.
+Tampilkan layanan pengiriman berdasarkan kurir yang dipilih.
 
-## 8. Kebutuhan Pengalaman Pengguna
+- Radio/selection state.
+- Harga ongkir.
+- Estimasi pengiriman.
+- Loading saat mengambil tarif.
+- Error state jika tarif gagal diambil.
 
-1. Status offline harus mudah dikenali tanpa membuat pengguna mengira aplikasi rusak.
-2. Informasi data tersimpan tidak boleh disamakan dengan informasi data terbaru.
-3. Tombol tindakan harus memberikan respons yang jelas.
-4. Pengguna tidak boleh kehilangan formulir atau draft akibat gangguan jaringan.
-5. Pesanan tertunda tidak boleh ditampilkan sebagai pesanan berhasil.
-6. Pengguna harus diberi tahu apabila harga, stok, atau ongkir berubah.
-7. Pengguna harus memiliki kesempatan meninjau transaksi sebelum konfirmasi final.
-8. Pesan kesalahan menggunakan bahasa yang mudah dimengerti.
-9. Tidak boleh ada proses sinkronisasi yang menghalangi penggunaan halaman yang tidak berkaitan.
-10. Tampilan dan navigasi mengikuti identitas UI TaniMart yang sudah ada.
+Jangan menggunakan tarif lama atau tarif palsu ketika request gagal.
 
-## 9. Kebutuhan Kualitas dan Keamanan
+## F. Payment method
 
-- Data pengguna harus tetap konsisten antara aplikasi dan server.
-- Informasi autentikasi dan data sensitif harus terlindungi.
-- Tidak boleh ada kredensial API yang terekspos di aplikasi mobile.
-- Pengiriman transaksi harus aman terhadap pengulangan permintaan.
-- Data lokal tidak boleh menjadi dasar tunggal untuk menyetujui transaksi.
-- Kegagalan sinkronisasi harus dapat dikenali dan dipulihkan.
-- Penyimpanan lokal harus tetap dapat dibaca setelah aplikasi ditutup dan dibuka kembali.
-- Perubahan struktur penyimpanan tidak boleh menghilangkan data pengguna yang masih diperlukan.
-- Aplikasi harus tetap stabil ketika permintaan jaringan datang terlambat atau berulang.
-- Data dari pengguna yang berbeda tidak boleh saling tercampur.
+Tampilkan metode pembayaran dengan visual grouping yang rapi.
 
-## 10. Kriteria Penerimaan (Acceptance Criteria)
+Pertahankan metode pembayaran existing termasuk integrasi Midtrans.
 
-### A. Status dan komunikasi API
-- Halaman menampilkan loading ketika mengambil data.
-- Halaman membedakan kondisi berhasil, kosong, dan gagal.
-- Kesalahan jaringan, timeout, validasi, konflik, dan server memberikan respons berbeda.
-- Kesalahan formulir muncul pada bagian yang tepat.
+Untuk pilihan bank:
+- BCA.
+- BNI.
+- BRI.
+- Mandiri.
+- Permata.
 
-### B. Offline-first
-- Katalog yang pernah berhasil dimuat tetap dapat ditampilkan saat offline.
-- Data lokal memiliki informasi waktu pembaruan.
-- Data lama tidak dianggap sebagai harga dan stok yang dijamin masih berlaku.
-- Riwayat pesanan yang tersimpan tetap dapat dilihat tanpa koneksi.
-- Pengguna dapat membuka kembali draft checkout setelah aplikasi dijalankan ulang.
+Jangan mengubah kontrak API atau mekanisme pembayaran.
 
-### C. Checkout dan transaksi
-- Checkout offline tidak ditandai sebagai pesanan berhasil.
-- Pengguna harus meninjau ulang informasi transaksi ketika koneksi kembali.
-- Harga, stok, dan ongkir diperiksa kembali sebelum transaksi final.
-- Pesanan yang berhasil dikonfirmasi server hanya tercatat satu kali.
-- Timeout tidak menyebabkan pembuatan pesanan ganda.
-- Transaksi yang ditolak menampilkan penyebabnya.
+## G. Order summary
 
-### D. Sinkronisasi
-- Data yang tertunda tidak hilang ketika aplikasi ditutup.
-- Koneksi yang kembali tersedia memicu upaya sinkronisasi.
-- Kegagalan sementara tidak mengubah transaksi menjadi berhasil.
-- Sinkronisasi tidak menjalankan pekerjaan yang sama secara bersamaan.
-- Status transaksi selalu sesuai dengan konfirmasi server.
+Tampilkan:
+- Daftar produk terpilih.
+- Thumbnail.
+- Nama produk.
+- Quantity.
+- Harga.
+- Subtotal.
+- Ongkir.
+- Total pembayaran.
 
-### E. Kompatibilitas
-- Fitur lama tetap berfungsi.
-- Login dan autentikasi tetap berjalan.
-- Katalog, keranjang, alamat, checkout, kurir, ongkir, pembayaran, dan riwayat tidak mengalami regresi.
-- Panel administrasi tetap dapat mengelola data seperti sebelumnya.
+Total harus sesuai hasil validasi backend.
 
-## 11. Skenario Pengujian Pengguna
+## H. Sticky checkout action
 
-1. Membuka katalog ketika internet tersedia.
-2. Membuka katalog setelah internet dimatikan.
-3. Melihat penanda data tersimpan.
-4. Membuka kembali aplikasi setelah ditutup ketika offline.
-5. Membuka riwayat pesanan tanpa internet.
-6. Mengisi checkout lalu kehilangan koneksi.
-7. Membuka kembali draft checkout.
-8. Menyambungkan internet kembali dan meninjau ulang checkout.
-9. Mengubah stok produk dari panel admin sebelum checkout dilanjutkan.
-10. Mengubah harga produk sebelum checkout dilanjutkan.
-11. Mengubah kondisi ongkir sebelum transaksi dikonfirmasi.
-12. Mengirim transaksi dan mengalami timeout.
-13. Mengulangi permintaan transaksi yang sama.
-14. Memastikan satu tindakan pemesanan hanya menghasilkan satu pesanan resmi.
-15. Mengalami konflik stok dan memastikan pesanan tidak hilang diam-diam.
-16. Mengalami server error dan memastikan draft tetap tersimpan.
-17. Menguji pergantian jaringan Wi-Fi ke data seluler.
-18. Memastikan transaksi dan data pengguna tidak tercampur dengan akun lain.
+Gunakan bottom action bar:
 
-## 12. Prioritas Pengembangan
+Total Pembayaran
+Rp xxx
 
-**Prioritas P0 — Keamanan dan kebenaran transaksi**
-- Status halaman dan penanganan kesalahan API.
-- Validasi checkout.
-- Perlindungan transaksi ganda.
-- Validasi ulang harga, stok, dan ongkir.
-- Status draft dan status pesanan yang jelas.
+[Bayar Sekarang]
 
-**Prioritas P1 — Pengalaman offline**
-- Penyimpanan katalog.
-- Informasi kesegaran data.
-- Penyimpanan riwayat pesanan.
-- Draft checkout offline.
+Ketentuan:
+- CTA tidak menutupi konten.
+- Safe area diperhatikan.
+- Tombol memiliki loading state.
+- Cegah double submission.
+- Tampilkan error dengan jelas.
+- Jangan membuat order ganda akibat klik berulang.
 
-**Prioritas P2 — Sinkronisasi**
-- Sinkronisasi setelah koneksi kembali.
-- Informasi status sinkronisasi.
-- Penanganan konflik dan transaksi tertunda.
-- Pemulihan proses yang gagal.
+---
 
-## 13. Ketentuan Anti-Regresi
+# 8. PAYMENT INSTRUCTION PAGE
 
-- Semua fitur lama harus dipertahankan.
-- Perubahan harus mengikuti struktur project yang sudah ada.
-- Tidak boleh membuat alur checkout baru yang menggantikan alur lama tanpa kebutuhan yang jelas.
-- Tidak boleh mengganti kontrak API secara sepihak.
-- Perubahan kontrak backend harus tetap kompatibel dengan aplikasi mobile.
-- Perubahan database harus mempertahankan data lama.
-- Tidak boleh menghapus atau menimpa data pengguna ketika memperbarui penyimpanan lokal.
-- Fitur yang sudah berjalan harus tetap dapat digunakan meskipun pengguna tidak mengaktifkan fitur offline.
-- Seluruh perubahan harus dapat diuji secara terpisah dan bersama-sama.
-- Tidak boleh menyatakan fitur selesai hanya berdasarkan keberhasilan kompilasi.
+Ikuti komposisi halaman instruksi pembayaran pada gambar referensi.
 
-## 14. Definisi Selesai (Definition of Done)
+### Layout
 
-Pengembangan dinyatakan selesai jika:
+- AppBar dengan tombol kembali.
+- Status pembayaran.
+- Label Pembayaran VA.
+- Nominal pembayaran besar.
+- Kartu Virtual Account.
+- Tombol Salin.
+- Countdown pembayaran.
+- Langkah pembayaran.
+- Tombol riwayat pembayaran.
 
-1. Seluruh fitur yang masuk ruang lingkup telah tersedia.
-2. Kondisi online dan offline telah diuji.
-3. Draft checkout dapat dipertahankan setelah aplikasi ditutup.
-4. Tidak terjadi transaksi ganda dalam pengujian pengiriman ulang.
-5. Perubahan harga, stok, dan ongkir ditangani dengan benar.
-6. Status pesanan selalu sesuai dengan kondisi server.
-7. Sinkronisasi dapat pulih setelah gangguan koneksi.
-8. Data lama tidak hilang setelah perubahan penyimpanan.
-9. Fitur lama tidak mengalami regresi.
-10. Tidak terdapat error kritis yang belum diselesaikan.
-11. Seluruh hasil pengujian terdokumentasi.
+### Mandiri
+Tampilkan Biller Code dan Bill Key secara terpisah sesuai respons Midtrans.
 
-## 15. Hasil yang Diharapkan
+### Status
+Dukung:
+- Pending.
+- Settlement.
+- Expired.
+- Cancelled.
+- Denied.
+- Failed.
 
-Setelah pengembangan selesai, TaniMart diharapkan memiliki pengalaman e-commerce yang lebih andal, terutama dalam kondisi jaringan yang tidak stabil.
+### Functional requirements
 
-Pengguna dapat melihat informasi produk dan riwayat yang pernah dimuat, mempertahankan draft checkout, memahami status transaksi, dan melanjutkan proses ketika koneksi kembali tersedia.
+- Copy VA/Bill Key berfungsi.
+- Countdown berdasarkan expiry_time backend.
+- Refresh status menggunakan endpoint existing.
+- Riwayat menampilkan seluruh payment attempts.
+- Status tidak boleh dibuat berdasarkan asumsi frontend.
+- Tidak boleh membuat nomor VA atau Bill Key dummy.
 
-Sistem tetap mengutamakan keakuratan data server untuk transaksi, sehingga penyimpanan offline tidak menimbulkan pesanan ganda, harga yang salah, atau pesanan yang dianggap berhasil padahal belum dikonfirmasi.
+Pertahankan Midtrans Core API dan webhook.
 
-**Prinsip utama: Data pengguna tidak boleh hilang, transaksi tidak boleh tercatat ganda, dan tidak ada transaksi yang dinyatakan berhasil tanpa konfirmasi server.**
+---
+
+# 9. ORDER HISTORY PAGE
+
+### Layout
+
+- Header Pesanan Saya.
+- Filter status horizontal.
+- Daftar kartu pesanan.
+- Nomor pesanan.
+- Tanggal.
+- Status chip.
+- Thumbnail produk.
+- Total pembayaran.
+- CTA sesuai status.
+
+### Filter
+Gunakan status pesanan yang benar-benar tersedia pada backend.
+
+### Card design
+- Surface putih solid.
+- Border lembut.
+- Radius besar.
+- Status badge berwarna.
+- Produk ditampilkan secara ringkas.
+- Informasi total jelas.
+
+### Interaksi
+- Filter pesanan.
+- Lihat detail.
+- Lacak pesanan.
+- Bayar kembali jika status memungkinkan.
+- Konfirmasi pesanan diterima sesuai aturan existing.
+
+Jangan membuat status pesanan baru tanpa dukungan backend.
+
+---
+
+# 10. ORDER DETAIL PAGE
+
+Tampilkan informasi secara berkelompok:
+
+1. Status pesanan dan timeline.
+2. Informasi pengiriman.
+3. Daftar produk.
+4. Ringkasan harga.
+5. Metode pembayaran.
+6. Informasi transaksi.
+7. Action sesuai status.
+
+Gunakan status color yang konsisten dan mudah dibedakan.
+
+CTA harus mengikuti state pesanan sebenarnya.
+
+---
+
+# 11. PROFILE PAGE
+
+Ikuti halaman profil pada gambar referensi.
+
+### Header
+
+- Background Farm Green.
+- Foto/avatar pengguna.
+- Nama pengguna.
+- Email atau informasi akun.
+- Edit profile action.
+
+### Saldo atau informasi akun
+Jika fitur saldo TaniMart benar-benar tersedia, tampilkan dengan card hijau yang menonjol.
+
+Jangan membuat saldo dummy jika belum tersedia.
+
+### Menu
+
+Kelompokkan:
+- Pesanan Saya.
+- Keranjang.
+- Alamat Saya.
+- Pengaturan.
+- Bantuan.
+- Tentang TaniMart.
+
+### Interaksi
+Semua menu harus mengarah ke halaman yang benar.
+
+Logout harus menggunakan konfirmasi.
+
+Theme selector tetap mendukung:
+- Light.
+- Dark.
+- System.
+
+---
+
+# 12. LOGIN AND REGISTER
+
+Pertahankan desain Home sebagai acuan identitas.
+
+- Background cream.
+- Logo TaniMart.
+- Form putih rounded.
+- Input dengan border lembut.
+- CTA Farm Green.
+- Validasi jelas.
+- Loading state.
+- Error state.
+- Toggle password.
+
+Jangan mengubah authentication flow.
+
+---
+
+# 13. REUSABLE COMPONENTS
+
+Audit komponen yang sudah tersedia sebelum membuat komponen baru.
+
+Gunakan atau sesuaikan:
+- AppBar.
+- AppSearchField.
+- CategoryTile.
+- CategoryBadge.
+- ProductCard.
+- ProductRailCard.
+- QuantitySelector.
+- AppButton.
+- AppCard.
+- BottomActionBar.
+- StatusChip.
+- PaymentInfoRow.
+- PaymentCodeField.
+- PaymentCountdown.
+- EmptyState.
+- Skeleton.
+- ErrorState.
+
+Jangan membuat implementasi duplikat apabila komponen existing masih dapat digunakan.
+
+Semua komponen menggunakan design tokens yang sama dengan Home.
+
+---
+
+# 14. ANIMATION AND INTERACTION
+
+Gunakan animasi yang halus dan memiliki fungsi.
+
+Prioritas:
+- Shared element product image transition.
+- Spring untuk toggle dan bottom sheet.
+- Stagger 30–50 ms untuk daftar produk.
+- Animated selection checkbox.
+- Animated item removal di keranjang.
+- Animated layout ketika jumlah item berubah.
+- Smooth filter transition.
+- Morph button pada Add to Cart.
+- Page transition yang konsisten.
+
+Exit animation harus lebih cepat daripada entrance animation.
+
+Jangan menggunakan animasi dekoratif yang terus berulang.
+
+Perhatikan performa dan Reduce Motion.
+
+---
+
+# 15. TECHNICAL CONSTRAINTS
+
+Pertahankan arsitektur existing:
+
+- Flutter.
+- Laravel API.
+- Provider/ChangeNotifier.
+- Existing routing.
+- Existing models.
+- Existing repositories/services.
+- Existing API contract.
+- Existing authentication.
+- Existing Hive cache.
+- Existing checkout.
+- RajaOngkir Komerce.
+- Leaflet.
+- Midtrans Core API.
+- Payment history.
+- Order lifecycle.
+
+DILARANG:
+- Migrasi Provider ke GetX.
+- Membuat project baru.
+- Mengganti API dengan dummy data.
+- Mengubah backend tanpa kebutuhan yang jelas.
+- Mengubah payment state machine.
+- Menghapus fitur existing.
+- Mengubah kontrak API hanya demi tampilan.
+- Menghapus perubahan lokal yang tidak berkaitan.
+- Menambahkan dependency tanpa alasan teknis yang kuat.
+
+Perubahan backend hanya boleh dilakukan jika memang dibutuhkan untuk mendukung fungsi pemilihan produk di keranjang. Audit terlebih dahulu apakah backend sudah mendukung alur tersebut.
+
+Jika diperlukan perubahan backend, jelaskan alasan dan dampaknya sebelum mengubah kontrak API.
+
+---
+
+# 16. IMPLEMENTATION WORKFLOW
+
+Kerjakan seluruh scope secara bertahap:
+
+PHASE 1 — AUDIT
+- Audit seluruh halaman selain Home.
+- Audit design tokens dan reusable components.
+- Audit cart state management.
+- Audit checkout data flow.
+- Audit API dan order creation.
+
+PHASE 2 — DESIGN SYSTEM
+- Samakan seluruh halaman dengan identitas Home.
+- Perbaiki komponen reusable.
+- Pastikan light dan dark mode konsisten.
+
+PHASE 3 — PAGE REDESIGN
+- Category.
+- Catalog.
+- Product Detail.
+- Cart.
+- Checkout.
+- Payment Instruction.
+- Order History.
+- Order Detail.
+- Profile.
+- Login/Register jika masih perlu penyesuaian.
+
+PHASE 4 — CART FUNCTIONALITY
+- Checkbox per produk.
+- Select all.
+- Selected subtotal.
+- Selected item count.
+- Checkout selected items.
+- Pertahankan item yang tidak dipilih.
+
+PHASE 5 — CHECKOUT UX
+- Progress indicator.
+- Address section.
+- Location preview.
+- Courier selection.
+- Shipping service.
+- Payment method.
+- Order summary.
+- Sticky CTA.
+
+PHASE 6 — TESTING
+- Test seluruh interaksi.
+- Test cart selection.
+- Test checkout.
+- Test pembayaran.
+- Test responsive.
+- Test light/dark mode.
+
+Jangan berhenti setelah audit, dokumentasi, atau satu halaman selesai. Selesaikan seluruh scope.
+
+---
+
+# 17. QUALITY ASSURANCE
+
+Jalankan:
+
+`flutter analyze`
+
+`flutter test`
+
+Uji layout minimal pada:
+- 360 × 640.
+- 390 × 844.
+- 400 × 800.
+- 1280 × 800 jika didukung.
+
+Uji khusus keranjang:
+- Memilih satu produk.
+- Memilih beberapa produk.
+- Select all.
+- Deselect all.
+- Mengubah quantity.
+- Menghapus produk terpilih.
+- Menghapus produk yang tidak dipilih.
+- Checkout hanya produk terpilih.
+- Produk tidak terpilih tetap berada di keranjang.
+
+Uji khusus checkout:
+- Mengubah alamat.
+- Mengubah lokasi.
+- Mengubah kurir.
+- Mengubah layanan.
+- Mengubah metode pembayaran.
+- Menghitung ongkir.
+- Memastikan total benar.
+- Mencegah double submission.
+- Memastikan order berhasil dibuat.
+
+Uji pembayaran:
+- Kelima pilihan bank.
+- Copy VA.
+- Copy Biller Code dan Bill Key.
+- Countdown.
+- Refresh status.
+- Riwayat pembayaran.
+
+Pastikan tidak ada:
+- Overflow.
+- Tombol menutupi konten.
+- Teks terpotong.
+- Data dummy.
+- Total tidak konsisten.
+- Navigasi rusak.
+- Fungsi yang sebelumnya berjalan menjadi gagal.
+
+---
+
+# 18. DEFINITION OF DONE
+
+Pekerjaan dianggap selesai jika:
+
+- Semua halaman selain Home telah menggunakan desain baru.
+- Desain mengikuti referensi visual.
+- Seluruh halaman konsisten dengan Home.
+- Warna kategori konsisten.
+- Product card konsisten.
+- Layout lebih colorful dan tegas.
+- Keranjang memiliki checkbox dan pemilihan produk.
+- Subtotal hanya menghitung produk terpilih.
+- Checkout hanya membawa produk terpilih.
+- Produk yang tidak dipilih tetap tersimpan.
+- Checkout memiliki UX yang lebih baik.
+- Integrasi RajaOngkir dan Midtrans tetap berfungsi.
+- Semua halaman responsif.
+- Tidak ada regresi fitur.
+- Flutter analyze berhasil.
+- Flutter test berhasil.
+
+---
+
+# 19. FINAL REPORT
+
+Setelah implementasi, berikan laporan:
+
+1. Halaman yang berhasil diperbarui.
+2. Komponen yang dibuat atau diperbaiki.
+3. Perubahan design system.
+4. Perubahan fungsi keranjang.
+5. Perubahan UX checkout.
+6. File yang berubah.
+7. Perubahan backend jika ada.
+8. Hasil flutter analyze.
+9. Hasil flutter test.
+10. Hasil pengujian responsive.
+11. Fitur yang belum berhasil dan alasannya.
+
+---
+
+# FINAL EXECUTION INSTRUCTION
+
+Gunakan gambar referensi sebagai standar visual utama.
+
+Home sudah selesai dan disetujui. Jangan merombak ulang Home.
+
+Fokus pada seluruh halaman lainnya, terutama Keranjang dan Checkout.
+
+Saya menginginkan perubahan visual yang nyata, bukan sekadar mengganti warna komponen lama.
+
+**Implementasikan langsung pada project TaniMart yang sudah ada. Jangan hanya memberikan rekomendasi, mockup, atau dokumentasi. Pertahankan semua fitur existing dan pastikan seluruh halaman selesai sebelum menyatakan pekerjaan selesai.**

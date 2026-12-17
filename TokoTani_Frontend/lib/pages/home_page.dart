@@ -5,6 +5,7 @@ import '../core/navigation/app_route.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/utils/cart_actions.dart';
+import '../core/utils/category_icon.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/ui.dart';
 import '../models/category.dart' as category_model;
@@ -16,6 +17,7 @@ import '../providers/product_provider.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_search_field.dart';
 import '../widgets/banner_carousel.dart';
+import '../widgets/category_tile.dart';
 import '../widgets/motion/spring_press.dart';
 import '../widgets/motion/staggered_entrance.dart';
 import '../widgets/product_card.dart';
@@ -25,9 +27,9 @@ import '../widgets/skeleton.dart';
 import '../widgets/state_views.dart';
 import 'product_detail_page.dart';
 
-/// Beranda: sapaan, pencarian, banner toko, kategori, pilihan produk, dan
-/// katalog ringkas. Setiap bagian memakai komposisi berbeda agar halaman
-/// tidak terasa seperti tumpukan kartu yang sama.
+/// Beranda: sapaan, pencarian, kategori, banner promo, pilihan hari ini, dan
+/// katalog ringkas. Komponen yang dipakai di sini (ubin kategori, kartu
+/// produk, banner, judul bagian) menjadi standar untuk halaman lain.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -76,6 +78,14 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  String get _greeting {
+    final hour = DateTime.now().hour;
+    if (hour < 11) return 'Selamat Pagi!';
+    if (hour < 15) return 'Selamat Siang!';
+    if (hour < 18) return 'Selamat Sore!';
+    return 'Selamat Malam!';
+  }
+
   @override
   Widget build(BuildContext context) {
     final products = context.select<ProductProvider, List<Product>>(
@@ -85,19 +95,20 @@ class _HomePageState extends State<HomePage> {
         .select<ProductProvider, List<category_model.ProductCategory>>(
           (p) => p.categories,
         );
+    final selectedCategory = context.select<ProductProvider, String?>(
+      (p) => p.category,
+    );
     final isLoading = context.select<ProductProvider, bool>((p) => p.isLoading);
     final hasLoaded = context.select<ProductProvider, bool>((p) => p.hasLoaded);
     final error = context.select<ProductProvider, String?>(
       (p) => p.errorMessage,
     );
     final isOffline = context.select<ProductProvider, bool>((p) => p.isOffline);
-    final firstName = context.select<AuthProvider, String>((a) => a.firstName);
     final displayName = context.select<AuthProvider, String>(
       (a) => a.displayName,
     );
     final cart = context.watch<CartProvider>();
     final p = context.palette;
-    final text = Theme.of(context).textTheme;
 
     final latest = products.where((e) => e.isAvailable).toList()
       ..sort((a, b) => b.id.compareTo(a.id));
@@ -118,7 +129,7 @@ class _HomePageState extends State<HomePage> {
       content.add(
         const SliverToBoxAdapter(
           child: ProductGridSkeleton(
-            padding: EdgeInsets.fromLTRB(20, 15, 20, 24),
+            padding: EdgeInsets.fromLTRB(20, 18, 20, 24),
             itemCount: 4,
           ),
         ),
@@ -156,8 +167,7 @@ class _HomePageState extends State<HomePage> {
         content.add(
           SliverToBoxAdapter(
             child: SectionHeader(
-              eyebrow: 'Baru masuk',
-              title: 'Pilihan hari ini',
+              title: 'Pilihan Hari Ini',
               onAction: () => _openCatalog(),
             ),
           ),
@@ -165,10 +175,11 @@ class _HomePageState extends State<HomePage> {
         content.add(
           SliverToBoxAdapter(
             child: SizedBox(
-              height: 194,
+              height: ProductRailCard.height + 4,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: AppSpacing.page,
+                clipBehavior: Clip.none,
                 itemCount: latestRow.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 14),
                 itemBuilder: (context, index) {
@@ -178,10 +189,12 @@ class _HomePageState extends State<HomePage> {
                     key: ValueKey<int>(product.id),
                     index: index,
                     playKey: tag,
-                    child: _RailCard(
+                    child: ProductRailCard(
                       product: product,
                       heroTag: tag,
+                      adding: cart.isAdding(product.id),
                       onTap: () => _open(product, heroTag: tag),
+                      onAdd: () => addProductToCart(context, product),
                     ),
                   );
                 },
@@ -194,8 +207,8 @@ class _HomePageState extends State<HomePage> {
       content.add(
         SliverToBoxAdapter(
           child: StaggeredEntrance(
-            playKey: 'home-harvest',
-            child: _HarvestBand(onTap: () => _openCatalog()),
+            playKey: 'home-shipping',
+            child: _ShippingBand(onTap: () => _openCatalog()),
           ),
         ),
       );
@@ -205,7 +218,7 @@ class _HomePageState extends State<HomePage> {
           SliverToBoxAdapter(
             child: SectionHeader(
               eyebrow: 'Lebih hemat',
-              title: 'Ramah kantong',
+              title: 'Ramah Kantong',
               actionLabel: 'Urutkan harga',
               onAction: () {
                 context.read<ProductProvider>().setSort(ProductSort.priceAsc);
@@ -232,8 +245,7 @@ class _HomePageState extends State<HomePage> {
       content.add(
         SliverToBoxAdapter(
           child: SectionHeader(
-            eyebrow: 'Katalog',
-            title: 'Semua produk',
+            title: 'Semua Produk',
             onAction: () => _openCatalog(),
           ),
         ),
@@ -256,23 +268,31 @@ class _HomePageState extends State<HomePage> {
 
     final offlineBanner = isOffline
         ? SliverToBoxAdapter(
-            child: Container(
-              color: p.warningSoft,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xl,
-                vertical: AppSpacing.sm,
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.wifi_off_rounded, size: 16, color: p.warning),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      'Mode offline — menampilkan data tersimpan terakhir',
-                      style: text.bodySmall?.copyWith(color: p.warning),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: p.warningSoft,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.wifi_off_rounded, size: 16, color: p.warning),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Mode offline — menampilkan data tersimpan terakhir',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: p.warning),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           )
@@ -283,6 +303,7 @@ class _HomePageState extends State<HomePage> {
         bottom: false,
         child: RefreshIndicator(
           onRefresh: _refresh,
+          color: p.brand,
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
@@ -290,83 +311,30 @@ class _HomePageState extends State<HomePage> {
               SliverToBoxAdapter(
                 child: StaggeredEntrance(
                   playKey: 'home-top',
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const AppLogo(size: 30),
-                            const Spacer(),
-                            Semantics(
-                              button: true,
-                              label: 'Buka akun',
-                              child: SpringPress(
-                                scale: 0.92,
-                                child: Material(
-                                  color: p.brandSoft,
-                                  shape: const CircleBorder(),
-                                  child: InkWell(
-                                    onTap: () => context
-                                        .read<NavigationProvider>()
-                                        .select(AppTab.account),
-                                    customBorder: const CircleBorder(),
-                                    child: SizedBox(
-                                      width: 40,
-                                      height: 40,
-                                      child: Center(
-                                        child: Text(
-                                          initial,
-                                          style: text.titleSmall?.copyWith(
-                                            color: p.brandText,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                        Text(
-                          'Halo, $firstName',
-                          style: text.bodySmall?.copyWith(color: p.textMuted),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'Hasil panen segar\nuntuk dapur hari ini',
-                          style: text.headlineMedium,
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        AppSearchField(
-                          controller: _search,
-                          hint: 'Cari sayur, buah, atau kebutuhan dapur',
-                          onSubmitted: (value) =>
-                              _openCatalog(query: value.trim()),
-                        ),
-                      ],
+                  child: _HomeHeader(
+                    greeting: _greeting,
+                    name: displayName.isEmpty
+                        ? 'Sahabat TaniMart'
+                        : displayName,
+                    initial: initial,
+                    cartCount: cart.badgeCount,
+                    search: _search,
+                    onCart: () =>
+                        context.read<NavigationProvider>().select(AppTab.cart),
+                    onAccount: () => context.read<NavigationProvider>().select(
+                      AppTab.account,
                     ),
-                  ),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: StaggeredEntrance(
-                  index: 1,
-                  playKey: 'home-banner',
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                    child: BannerCarousel(onTap: () => _openCatalog()),
+                    onSearch: (value) => _openCatalog(query: value.trim()),
+                    onSort: (sort) {
+                      context.read<ProductProvider>().setSort(sort);
+                      _openCatalog();
+                    },
                   ),
                 ),
               ),
               if (categories.isNotEmpty) ...[
                 SliverToBoxAdapter(
                   child: SectionHeader(
-                    eyebrow: 'Jelajahi',
                     title: 'Kategori',
                     actionLabel: 'Semua',
                     onAction: () => _openCatalog(),
@@ -374,22 +342,40 @@ class _HomePageState extends State<HomePage> {
                 ),
                 SliverToBoxAdapter(
                   child: SizedBox(
-                    height: 100,
+                    height: 110,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: AppSpacing.page,
-                      itemCount: categories.length,
+                      itemCount: categories.length + 1,
                       separatorBuilder: (_, _) =>
-                          const SizedBox(width: AppSpacing.md),
+                          const SizedBox(width: AppSpacing.sm),
                       itemBuilder: (context, index) {
-                        final category = categories[index];
+                        if (index == 0) {
+                          return StaggeredEntrance(
+                            playKey: 'home-cat-all',
+                            child: CategoryTile(
+                              label: 'Semua',
+                              icon: Icons.grid_view_rounded,
+                              selected: selectedCategory == null,
+                              tint: p.brandSoft,
+                              onTap: () => _openCatalog(),
+                            ),
+                          );
+                        }
+                        final category = categories[index - 1];
                         final key = 'home-cat-${category.nama}';
                         return StaggeredEntrance(
                           key: ValueKey<String>(key),
                           index: index,
                           playKey: key,
-                          child: _CategoryItem(
-                            category: category,
+                          child: CategoryTile(
+                            label: category.nama,
+                            icon: categoryIcon(category.nama),
+                            imageUrl: category.gambar,
+                            tint: categoryTint(context, index - 1),
+                            selected:
+                                selectedCategory?.toLowerCase() ==
+                                category.nama.toLowerCase(),
                             onTap: () => _openCatalog(category: category.nama),
                           ),
                         );
@@ -397,8 +383,17 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 ),
-                const SliverToBoxAdapter(child: SizedBox(height: 6)),
               ],
+              SliverToBoxAdapter(
+                child: StaggeredEntrance(
+                  index: 1,
+                  playKey: 'home-banner',
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                    child: BannerCarousel(onTap: () => _openCatalog()),
+                  ),
+                ),
+              ),
               ...content,
             ],
           ),
@@ -421,72 +416,237 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-/// Kartu editorial untuk rel produk: foto besar, nama, dan harga tanpa
-/// kotak pembungkus agar berbeda dari grid katalog.
-class _RailCard extends StatelessWidget {
-  const _RailCard({
-    required this.product,
-    required this.heroTag,
-    required this.onTap,
+/// Kepala beranda: logo, aksi cepat, sapaan, dan pencarian. Dua lingkaran
+/// lembut di belakang memberi latar organik tanpa mengganggu keterbacaan.
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader({
+    required this.greeting,
+    required this.name,
+    required this.initial,
+    required this.cartCount,
+    required this.search,
+    required this.onCart,
+    required this.onAccount,
+    required this.onSearch,
+    required this.onSort,
   });
 
-  final Product product;
-  final Object heroTag;
-  final VoidCallback onTap;
+  final String greeting;
+  final String name;
+  final String initial;
+  final int cartCount;
+  final TextEditingController search;
+  final VoidCallback onCart;
+  final VoidCallback onAccount;
+  final ValueChanged<String> onSearch;
+  final ValueChanged<ProductSort> onSort;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
 
-    return SizedBox(
-      width: 168,
-      child: SpringPress(
-        scale: 0.97,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+    return Stack(
+      children: [
+        Positioned(
+          top: -110,
+          right: -70,
+          child: Container(
+            width: 240,
+            height: 240,
+            decoration: BoxDecoration(color: p.beige, shape: BoxShape.circle),
+          ),
+        ),
+        Positioned(
+          top: 44,
+          right: -34,
+          child: Container(
+            width: 120,
+            height: 120,
+            decoration: BoxDecoration(
+              color: p.accentSoft,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                child: SizedBox(
-                  width: 168,
-                  height: 120,
-                  child: ProductImage(
-                    url: product.foto,
-                    cacheWidth: 420,
-                    fit: BoxFit.cover,
-                    heroTag: heroTag,
+              Row(
+                children: [
+                  const AppLogo(size: 34),
+                  const Spacer(),
+                  _HeaderIconButton(
+                    icon: Icons.shopping_bag_outlined,
+                    tooltip: 'Buka keranjang',
+                    badge: cartCount,
+                    onTap: onCart,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  SpringPress(
+                    scale: 0.92,
+                    child: Semantics(
+                      button: true,
+                      label: 'Buka akun',
+                      child: Material(
+                        color: p.brand,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          onTap: onAccount,
+                          customBorder: const CircleBorder(),
+                          child: SizedBox(
+                            width: 42,
+                            height: 42,
+                            child: Center(
+                              child: Text(
+                                initial,
+                                style: text.titleSmall?.copyWith(
+                                  color: p.onBrand,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              Text(
+                '$greeting 👋',
+                style: text.bodyLarge?.copyWith(
+                  color: p.textSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: text.headlineMedium,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Belanja hasil pertanian segar,\nlebih mudah di TaniMart 🌱',
+                style: text.bodyMedium?.copyWith(
+                  color: p.textSecondary,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AppSearchField(
+                controller: search,
+                onSubmitted: onSearch,
+                trailing: PopupMenuButton<ProductSort>(
+                  tooltip: 'Urutkan produk',
+                  icon: Icon(
+                    Icons.tune_rounded,
+                    size: AppIconSize.md,
+                    color: p.brandText,
+                  ),
+                  onSelected: onSort,
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: ProductSort.none,
+                      child: Text('Bawaan'),
+                    ),
+                    PopupMenuItem(
+                      value: ProductSort.priceAsc,
+                      child: Text('Harga terendah'),
+                    ),
+                    PopupMenuItem(
+                      value: ProductSort.priceDesc,
+                      child: Text('Harga tertinggi'),
+                    ),
+                    PopupMenuItem(
+                      value: ProductSort.name,
+                      child: Text('Nama A-Z'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeaderIconButton extends StatelessWidget {
+  const _HeaderIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.badge = 0,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final int badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final scheme = Theme.of(context).colorScheme;
+    return SpringPress(
+      scale: 0.92,
+      child: Semantics(
+        button: true,
+        label: badge > 0 ? '$tooltip, $badge produk' : tooltip,
+        child: SizedBox(
+          width: 46,
+          height: 46,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Material(
+                color: p.card,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  onTap: onTap,
+                  customBorder: const CircleBorder(),
+                  child: SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: Icon(icon, size: 22, color: p.textPrimary),
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.sm + 2),
-              Text(
-                product.kategori,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.labelSmall?.copyWith(color: p.textMuted),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                product.nama,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.titleSmall,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '${formatRupiah(product.harga)} · ${product.satuanJual}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.bodySmall?.copyWith(
-                  color: p.brandText,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              if (badge > 0)
+                Positioned(
+                  top: -2,
+                  right: 0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    constraints: const BoxConstraints(
+                      minWidth: 19,
+                      minHeight: 19,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.error,
+                      borderRadius: BorderRadius.circular(9.5),
+                      border: Border.all(color: p.background, width: 1.5),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      badge > 99 ? '99+' : '$badge',
+                      style: TextStyle(
+                        color: scheme.onError,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -525,25 +685,31 @@ class _BudgetList extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < products.length; i++) ...[
-            if (i > 0) const Divider(height: 1, indent: 80),
+            if (i > 0) Divider(height: 1, indent: 82, color: p.border),
             StaggeredEntrance(
               index: i,
               playKey: 'home-budget-${products[i].id}',
               child: InkWell(
+                borderRadius: BorderRadius.circular(AppRadius.lg),
                 onTap: () =>
                     onOpen(products[i], 'home-budget-${products[i].id}'),
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: Row(
                     children: [
-                      SizedBox(
-                        width: 56,
-                        height: 56,
-                        child: ProductImage(
-                          url: products[i].foto,
-                          cacheWidth: 180,
-                          borderRadius: BorderRadius.circular(AppRadius.sm + 2),
-                          heroTag: 'home-budget-${products[i].id}',
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+                        child: SizedBox(
+                          width: 58,
+                          height: 58,
+                          child: ColoredBox(
+                            color: p.sunken,
+                            child: ProductImage(
+                              url: products[i].foto,
+                              cacheWidth: 180,
+                              heroTag: 'home-budget-${products[i].id}',
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.md),
@@ -572,47 +738,11 @@ class _BudgetList extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
-                      SpringPress(
-                        scale: 0.9,
-                        enabled: !isAdding(products[i].id),
-                        child: Semantics(
-                          button: true,
-                          label: 'Tambah ${products[i].nama} ke keranjang',
-                          child: Material(
-                            color: p.sunken,
-                            borderRadius: BorderRadius.circular(
-                              AppRadius.sm + 2,
-                            ),
-                            child: InkWell(
-                              onTap: isAdding(products[i].id)
-                                  ? null
-                                  : () => onAdd(products[i]),
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.sm + 2,
-                              ),
-                              child: SizedBox(
-                                width: 36,
-                                height: 36,
-                                child: Center(
-                                  child: isAdding(products[i].id)
-                                      ? SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: p.brandText,
-                                          ),
-                                        )
-                                      : Icon(
-                                          Icons.add_rounded,
-                                          size: AppIconSize.md,
-                                          color: p.brandText,
-                                        ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                      AddToCartButton(
+                        enabled: products[i].isAvailable,
+                        loading: isAdding(products[i].id),
+                        onTap: () => onAdd(products[i]),
+                        size: 34,
                       ),
                     ],
                   ),
@@ -626,10 +756,9 @@ class _BudgetList extends StatelessWidget {
   }
 }
 
-/// Pita informasi asal pengiriman. Warna hijau dipakai sebagai satu momen
-/// warna di halaman; tidak ada klaim promo yang tidak tersedia di sistem.
-class _HarvestBand extends StatelessWidget {
-  const _HarvestBand({required this.onTap});
+/// Pita informasi pengiriman: asal gudang dan dasar perhitungan ongkir.
+class _ShippingBand extends StatelessWidget {
+  const _ShippingBand({required this.onTap});
 
   final VoidCallback onTap;
 
@@ -640,135 +769,83 @@ class _HarvestBand extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
       child: SpringPress(
-        scale: 0.985,
+        scale: 0.99,
         child: Material(
           color: p.beige,
-          borderRadius: BorderRadius.circular(AppRadius.xl),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -26,
+                  bottom: -34,
+                  child: Icon(
+                    Icons.eco_rounded,
+                    size: 96,
+                    color: p.brand.withValues(alpha: 0.08),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: p.card,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                        child: Icon(
+                          Icons.local_shipping_rounded,
+                          size: 24,
+                          color: p.brandText,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              width: 14,
-                              height: 3,
-                              decoration: BoxDecoration(
-                                color: p.accent,
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                            const SizedBox(width: 7),
                             Text(
-                              'Dari gudang Malang',
-                              style: text.labelSmall?.copyWith(
-                                color: p.accentText,
-                                fontWeight: FontWeight.w600,
+                              'Dikirim dari Tanjungrejo, Malang',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.titleSmall,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Ongkir dihitung sesuai alamat tujuan saat checkout',
+                              maxLines: 2,
+                              style: text.bodySmall?.copyWith(
+                                color: p.textSecondary,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: AppSpacing.xs + 2),
-                        Text(
-                          'Dikirim dari Tanjungrejo ke alamatmu',
-                          style: text.titleMedium?.copyWith(
-                            color: p.textPrimary,
-                          ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: p.card,
+                          shape: BoxShape.circle,
                         ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'Ongkir dihitung dari lokasi pengiriman saat checkout',
-                          style: text.bodySmall?.copyWith(
-                            color: p.textSecondary,
-                          ),
+                        child: Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 18,
+                          color: p.brandText,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Icon(
-                    Icons.local_shipping_outlined,
-                    size: 34,
-                    color: p.accentText,
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoryItem extends StatelessWidget {
-  const _CategoryItem({required this.category, required this.onTap});
-
-  final category_model.ProductCategory category;
-  final VoidCallback onTap;
-
-  static IconData iconFor(String name) {
-    final n = name.toLowerCase();
-    if (n.contains('sayur')) return Icons.eco_rounded;
-    if (n.contains('buah')) return Icons.local_florist_rounded;
-    if (n.contains('bibit') || n.contains('benih')) return Icons.spa_rounded;
-    if (n.contains('pupuk')) return Icons.grass_rounded;
-    if (n.contains('alat')) return Icons.agriculture_rounded;
-    if (n.contains('pangan') || n.contains('sembako') || n.contains('harian')) {
-      return Icons.rice_bowl_rounded;
-    }
-    return Icons.category_rounded;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final icon = iconFor(category.nama);
-    final image = category.gambar;
-
-    return SizedBox(
-      width: 76,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md + 2),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: p.sunken,
-                borderRadius: BorderRadius.circular(AppRadius.md + 2),
-                border: Border.all(color: p.border),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: image == null || image.trim().isEmpty
-                  ? Icon(icon, color: p.brandText, size: AppIconSize.lg)
-                  : ProductImage(
-                      url: image,
-                      cacheWidth: 180,
-                      fit: BoxFit.cover,
-                    ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              category.nama,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(
-                context,
-              ).textTheme.labelSmall?.copyWith(color: p.textSecondary),
-            ),
-          ],
         ),
       ),
     );

@@ -169,12 +169,33 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
           ),
           body: Column(
             children: [
-              if (provider.orders.isNotEmpty)
+              if (provider.orders.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: BrandColors.lime,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${orders.length} pesanan',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(color: context.palette.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
                 SizedBox(
-                  height: 46,
+                  height: 44,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
                     itemCount: _OrderFilter.values.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (context, index) {
@@ -187,6 +208,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
                     },
                   ),
                 ),
+              ],
               Expanded(child: body),
             ],
           ),

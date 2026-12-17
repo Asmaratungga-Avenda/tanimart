@@ -162,12 +162,12 @@ class _MorphActionButtonState extends State<MorphActionButton> {
         child: AnimatedContainer(
           duration: duration,
           curve: AppMotion.standard,
-          height: 52,
+          height: 54,
           width: widget.expanded ? double.infinity : null,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: background,
-            borderRadius: BorderRadius.circular(AppRadius.md + 1),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
           child: Material(
             color: Colors.transparent,
