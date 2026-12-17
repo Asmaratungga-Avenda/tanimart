@@ -10,6 +10,7 @@ import '../models/cart_item.dart';
 import '../models/category.dart' as category_model;
 import '../models/courier.dart';
 import '../models/destination_resolution.dart';
+import '../models/notification.dart';
 import '../models/order.dart';
 import '../models/payment_method.dart';
 import '../models/payment_transaction.dart';
@@ -993,6 +994,46 @@ class ApiService {
     } catch (e) {
       throw _handleNetworkError(e);
     }
+  }
+
+  // =========================================================================
+  // NOTIFIKASI IN-APP (PRD Second Section 4.4)
+  // =========================================================================
+
+  static Future<Map<String, dynamic>> getNotifications({
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    try {
+      final response = await httpClient
+          .get(
+            _uri('/notifications', {
+              'page': page.toString(),
+              'per_page': perPage.toString(),
+            }),
+            headers: await _headers(),
+          )
+          .timeout(ApiConfig.timeout);
+      final body = _decodeResponse(response);
+      final data = _extractData(body);
+      final rawList = _requireList(data, 'notifikasi');
+      final notifications = rawList
+          .map((e) => NotificationItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      final unreadCount = int.tryParse('${body['unread_count'] ?? 0}') ?? 0;
+      return {
+        'notifications': notifications,
+        'unread_count': unreadCount,
+        'current_page': page,
+        'per_page': perPage,
+      };
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  static Future<void> markNotificationRead(int id) async {
+    await _send('PATCH', '/notifications/$id/read');
   }
 
   // =========================================================================
