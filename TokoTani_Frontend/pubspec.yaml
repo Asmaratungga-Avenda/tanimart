@@ -9,7 +9,7 @@ environment:
 
 dependencies:
   flutter:
-    sdk: flutter
+    sdk: flutter 
   cupertino_icons: ^1.0.8
   http: ^1.6.0
   cached_network_image: ^3.4.1
@@ -37,6 +37,18 @@ flutter:
   assets:
     - assets/images/logo/tanimart_logo.png
     - assets/images/background/tanimart_background.png
+    - assets/images/categories/sayuran_segar.png
+    - assets/images/categories/sayuran_segar.svg
+    - assets/images/categories/buah_segar.png
+    - assets/images/categories/buah_segar.svg
+    - assets/images/categories/umbi.png
+    - assets/images/categories/umbi.svg
+    - assets/images/categories/bumbu_dapur.png
+    - assets/images/categories/bumbu_dapur.svg
+    - assets/images/categories/biji_bijian.png
+    - assets/images/categories/biji_bijian.svg
+    - assets/images/categories/hasil_tani_lainnya.png
+    - assets/images/categories/hasil_tani_lainnya.svg
   fonts:
     - family: Poppins
       fonts:
