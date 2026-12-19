@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/theme/app_palette.dart';
 import '../core/utils/cart_actions.dart';
 import '../core/utils/ui.dart';
+import '../models/banner.dart';
 import '../models/category.dart' as category_model;
 import '../models/product.dart';
 import '../providers/auth_provider.dart';
@@ -13,6 +14,7 @@ import '../providers/product_provider.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_search_field.dart';
 import '../widgets/product_card.dart';
+import '../widgets/product_image.dart';
 import '../widgets/section_header.dart';
 import '../widgets/state_views.dart';
 import 'product_detail_page.dart';
@@ -70,6 +72,9 @@ class _HomePageState extends State<HomePage> {
     final products = context.select<ProductProvider, List<Product>>((p) => p.all);
     final categories = context.select<ProductProvider, List<category_model.ProductCategory>>(
       (p) => p.categories,
+    );
+    final banners = context.select<ProductProvider, List<BannerModel>>(
+      (p) => p.banners,
     );
     final isLoading = context.select<ProductProvider, bool>((p) => p.isLoading);
     final hasLoaded = context.select<ProductProvider, bool>((p) => p.hasLoaded);
@@ -214,8 +219,13 @@ class _HomePageState extends State<HomePage> {
                         onSubmitted: (value) =>
                             _openCatalog(query: value.trim()),
                       ),
-                      const SizedBox(height: 16),
-                      _PromoBanner(onTap: () => _openCatalog()),
+                      if (banners.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        _PromoBanner(
+                          banner: banners.first,
+                          onTap: () => _openCatalog(),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -261,12 +271,18 @@ class _HomePageState extends State<HomePage> {
 }
 
 class _PromoBanner extends StatelessWidget {
-  const _PromoBanner({required this.onTap});
+  const _PromoBanner({required this.banner, required this.onTap});
 
+  final BannerModel banner;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final gambar = banner.gambar?.trim();
+    if (gambar == null || gambar.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     return Material(
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
@@ -274,11 +290,12 @@ class _PromoBanner extends StatelessWidget {
         onTap: onTap,
         child: AspectRatio(
           aspectRatio: 2,
-          child: Image.asset(
-            'assets/images/banners/tanimart_banner.png',
-            width: double.infinity,
+          child: ProductImage(
+            url: gambar,
             fit: BoxFit.cover,
-            semanticLabel: 'Banner TaniMart',
+            cacheWidth: 1200,
+            width: double.infinity,
+            height: double.infinity,
           ),
         ),
       ),
@@ -309,6 +326,7 @@ class _CategoryItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final icon = iconFor(category.nama);
+    final gambar = category.gambar?.trim();
 
     return SizedBox(
       width: 72,
@@ -326,7 +344,16 @@ class _CategoryItem extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: p.border),
               ),
-              child: Icon(icon, color: p.brandText, size: 26),
+              clipBehavior: Clip.antiAlias,
+              child: gambar == null || gambar.isEmpty
+                  ? Icon(icon, color: p.brandText, size: 26)
+                  : ProductImage(
+                      url: gambar,
+                      fit: BoxFit.cover,
+                      cacheWidth: 160,
+                      width: 56,
+                      height: 56,
+                    ),
             ),
             const SizedBox(height: 6),
             Text(

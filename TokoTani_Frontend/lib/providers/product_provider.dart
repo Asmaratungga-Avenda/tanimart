@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../core/cache/hive_service.dart';
+import '../models/banner.dart';
 import '../models/category.dart' as category_model;
 import '../models/product.dart';
 import '../services/api_service.dart';
@@ -20,6 +21,7 @@ class ProductProvider extends ChangeNotifier {
   List<Product> _all = const [];
   List<category_model.ProductCategory> _apiCategories = const [];
   List<category_model.ProductCategory> _derivedCategories = const [];
+  List<BannerModel> _banners = const [];
 
   String _query = '';
   String? _category;
@@ -55,6 +57,7 @@ class ProductProvider extends ChangeNotifier {
 
   List<category_model.ProductCategory> get categories =>
       _apiCategories.isNotEmpty ? _apiCategories : _derivedCategories;
+  List<BannerModel> get banners => _banners;
 
   List<Product> get filtered {
     final result = _all.where((p) {
@@ -211,6 +214,10 @@ class ProductProvider extends ChangeNotifier {
       if (_apiCategories.isEmpty) {
         _derivedCategories = _deriveCategories(_all);
       }
+      final cachedBanners = hive.getBanners();
+      if (cachedBanners != null) {
+        _banners = cachedBanners.map(BannerModel.fromJson).toList();
+      }
       notifyListeners();
     }
   }
@@ -262,6 +269,17 @@ class ProductProvider extends ChangeNotifier {
       } catch (_) {
         // Kategori gagal, turunkan dari produk
         _derivedCategories = _deriveCategories(_all);
+      }
+
+      // Muat banner aktif dari database (cache di background)
+      try {
+        final banners = await ApiService.getBanners();
+        _banners = banners;
+        await HiveCacheService.instance.setBanners(
+          banners.map((b) => b.toJson()).toList(),
+        );
+      } catch (_) {
+        // Banner gagal dimuat, pertahankan data sebelumnya
       }
     } on ApiException catch (e) {
       error = e.message;

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../core/config/api_config.dart';
+import '../models/banner.dart';
 import '../models/cart_item.dart';
 import '../models/category.dart' as category_model;
 import '../models/courier.dart';
@@ -469,8 +470,8 @@ class ApiService {
     }
   }
 
-  /// Daftar banner.
-  static Future<List<Map<String, dynamic>>> getBanners() async {
+  /// Daftar banner aktif dari database.
+  static Future<List<BannerModel>> getBanners() async {
     try {
       final response = await httpClient
           .get(_uri('/banners'), headers: await _headers())
@@ -478,7 +479,11 @@ class ApiService {
       final body = _decodeResponse(response);
       final data = _extractData(body);
       final list = _requireList(data, 'banner');
-      return list.cast<Map<String, dynamic>>();
+      return list
+          .whereType<Map>()
+          .map((e) => BannerModel.fromJson(Map<String, dynamic>.from(e)))
+          .where((banner) => (banner.gambar ?? '').trim().isNotEmpty)
+          .toList();
     } catch (e) {
       throw _handleNetworkError(e);
     }

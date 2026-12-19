@@ -33,8 +33,14 @@ flutter:
   assets:
     - assets/images/logo/tanimart_logo.png
     - assets/images/banners/tanimart_banner.png
-    - assets/images/products/
+    - assets/images/categories/biji-bijian/
+    - assets/images/categories/buah-segar/
+    - assets/images/categories/bumbu-dapur/
+    - assets/images/categories/kebutuhan-kebun/
+    - assets/images/categories/sayur-segar/
+    - assets/images/categories/umbi/
     - assets/images/categories/
+    
   fonts:
     - family: Poppins
       fonts:

@@ -109,6 +109,30 @@ class HiveCacheService {
   }
 
   // -----------------------------------------------------------------------
+  // BANNER
+  // -----------------------------------------------------------------------
+
+  List<Map<String, dynamic>>? getBanners() {
+    final raw = _simple?.get('banners');
+    if (raw == null) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      return decoded
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setBanners(List<Map<String, dynamic>> banners) async {
+    if (_simple == null) return;
+    await _simple!.put('banners', jsonEncode(banners));
+  }
+
+  // -----------------------------------------------------------------------
   // SIMPLE KEY-VALUE
   // -----------------------------------------------------------------------
 
