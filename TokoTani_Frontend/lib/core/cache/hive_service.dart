@@ -20,6 +20,7 @@ class HiveCacheService {
   static const String _boxSimple = 'cache_simple';
   static const String _boxOrders = 'cache_orders';
   static const String _boxCheckoutDraft = 'cache_checkout_draft';
+  static const String _boxNotifications = 'cache_notifications';
 
   Box<String>? _categories;
   Box<String>? _productsPage;
@@ -27,6 +28,7 @@ class HiveCacheService {
   Box<String>? _simple;
   Box<String>? _orders;
   Box<String>? _checkoutDraft;
+  Box<String>? _notifications;
 
   bool _initialized = false;
 
@@ -39,6 +41,7 @@ class HiveCacheService {
     _simple = await Hive.openBox<String>(_boxSimple);
     _orders = await Hive.openBox<String>(_boxOrders);
     _checkoutDraft = await Hive.openBox<String>(_boxCheckoutDraft);
+    _notifications = await Hive.openBox<String>(_boxNotifications);
     _initialized = true;
   }
 
@@ -138,6 +141,7 @@ class HiveCacheService {
     await _simple?.clear();
     await _orders?.clear();
     await _checkoutDraft?.clear();
+    await _notifications?.clear();
   }
 
   Future<void> clearOrders() async {
@@ -304,5 +308,53 @@ extension HiveOrderAndDraftCache on HiveCacheService {
   /// Membersihkan draft lama yang belum terikat akun.
   Future<void> clearLegacyCheckoutDraft() async {
     await _checkoutDraft?.delete('active_draft');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CACHE NOTIFIKASI OFFLINE
+// ---------------------------------------------------------------------------
+extension HiveNotificationCache on HiveCacheService {
+  List<Map<String, dynamic>>? getNotifications() {
+    if (_notifications == null) return null;
+    final raw = _notifications!.get('list');
+    if (raw == null) return null;
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return (decoded['notifications'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  DateTime? getNotificationsCachedAt() {
+    if (_notifications == null) return null;
+    final raw = _notifications!.get('list');
+    if (raw == null) return null;
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final ms = int.tryParse('${decoded['cached_at']}') ?? 0;
+      return ms > 0 ? DateTime.fromMillisecondsSinceEpoch(ms) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setNotifications(List<Map<String, dynamic>> notifications) async {
+    if (_notifications == null) return;
+    await _notifications!.put(
+      'list',
+      jsonEncode({
+        'notifications': notifications,
+        'cached_at': DateTime.now().millisecondsSinceEpoch,
+      }),
+    );
+  }
+
+  Future<void> clearNotifications() async {
+    if (_notifications == null) return;
+    await _notifications!.delete('list');
   }
 }

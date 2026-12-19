@@ -96,3 +96,25 @@ CategoryTone categoryTone(BuildContext context, String name) {
   final palette = isDark ? dark : light;
   return palette[index.abs() % palette.length];
 }
+
+/// Path aset SVG ikon kategori berdasarkan nama kategori (dari API).
+/// Mengembalikan null jika tidak ada aset lokal yang cocok.
+String? categoryAsset(String name) {
+  final n = name.toLowerCase();
+  if (n.contains('sayur')) return 'assets/images/categories/sayuran_segar.svg';
+  if (n.contains('buah')) return 'assets/images/categories/buah_segar.svg';
+  if (n.contains('umbi')) return 'assets/images/categories/umbi.svg';
+  if (n.contains('bumbu') || n.contains('rempah')) {
+    return 'assets/images/categories/bumbu_dapur.svg';
+  }
+  if (n.contains('biji') ||
+      n.contains('beras') ||
+      n.contains('pangan') ||
+      n.contains('sembako')) {
+    return 'assets/images/categories/biji_bijian.svg';
+  }
+  if (n.contains('pupuk') || n.contains('tani') || n.contains('lainnya')) {
+    return 'assets/images/categories/hasil_tani_lainnya.svg';
+  }
+  return null;
+}
