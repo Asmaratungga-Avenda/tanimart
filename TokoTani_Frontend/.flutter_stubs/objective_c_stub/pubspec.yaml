@@ -1,0 +1,4 @@
+name: objective_c
+description: Objective-C stub package for Flutter on non-macOS platforms.
+version: 1.0.0
+publish_to: none

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="vegGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#4CAF50;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#2E7D32;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="24" fill="#E8F5E9" />
+  <path d="M32 14 Q22 14 20 22 Q18 30 24 34 Q30 38 32 34 Q34 38 40 34 Q46 30 44 22 Q42 14 32 14 Z" fill="url(#vegGrad)" />
+  <path d="M28 18 Q24 22 26 28 Q28 34 32 30 Q36 26 38 22 Q40 18 36 14 Q34 10 32 14 Q30 18 28 18 Z" fill="#1B5E20" opacity="0.3" />
+  <path d="M32 46 Q32 50 30 52 Q28 50 28 46 Q28 42 30 40 Q32 38 34 40 Q36 42 36 46 Q36 50 34 52 Q32 50 32 46 Z" fill="#8BC34A" />
+  <path d="M30 52 Q28 56 30 58 Q32 56 30 52 Z" fill="#33691E" />
+</svg>

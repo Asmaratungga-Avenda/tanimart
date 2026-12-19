@@ -82,8 +82,8 @@ void main() {
 
     test('memuat sekali lalu memfilter di perangkat', () async {
       final provider = ProductProvider();
-      final error = await provider.load();
-      expect(error, isNull);
+      await provider.ensureLoaded();
+      expect(provider.errorMessage, isNull);
       expect(provider.all.length, 2);
       expect(provider.categories, ['Sayuran', 'Buah']);
 
@@ -100,7 +100,7 @@ void main() {
 
     test('produk stok 0 tidak dianggap tersedia', () async {
       final provider = ProductProvider();
-      await provider.load();
+      await provider.ensureLoaded();
       expect(provider.all.firstWhere((p) => p.id == 2).isAvailable, isFalse);
       expect(provider.latest().map((p) => p.id), [1]);
     });
