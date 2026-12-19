@@ -30,8 +30,8 @@ TaniMart adalah aplikasi toko online untuk produk pertanian dan kebutuhan harian
 ```text
 TaniMart/
 ├── README.md
-├── TokoTani_Backend/     # REST API dan panel admin Laravel
-└── TokoTani_Frontend/    # Aplikasi pelanggan Flutter
+├── B/                    # REST API dan panel admin Laravel
+└── M/                    # Aplikasi pelanggan Flutter
 ```
 
 ## Menjalankan Backend
@@ -48,7 +48,7 @@ cd TaniMart
 Saat mengambil pembaruan di clone yang sudah ada, jalankan `git pull` dari root repository. Perubahan kode dan berkas gambar yang terlacak akan ikut diperbarui; data database lokal tidak otomatis dihapus atau diganti.
 
 ```powershell
-cd TokoTani_Backend
+cd B
 composer install
 Copy-Item .env.example .env
 php artisan key:generate
@@ -106,7 +106,7 @@ Alamat ini menjadi sumber tunggal pada `config/shipping.php` (`shipping.origin`)
 
 #### Mengaktifkan integrasi
 
-1. Isi `RAJAONGKIR_API_KEY` dengan API key baru hasil rotasi dari dashboard Komerce (**Developer → Settings → Api Key → Shipping Cost**) langsung di `TokoTani_Backend/.env`. Jangan menaruhnya di `.env.example`, dokumentasi, atau aplikasi Flutter.
+1. Isi `RAJAONGKIR_API_KEY` dengan API key baru hasil rotasi dari dashboard Komerce (**Developer → Settings → Api Key → Shipping Cost**) langsung di `B/.env`. Jangan menaruhnya di `.env.example`, dokumentasi, atau aplikasi Flutter.
 2. Verifikasi `RAJAONGKIR_ORIGIN_ID`: cari gudang lewat `GET /api/shipping/destinations?search=Tanjungrejo` (atau nama kecamatan/kota), lalu pastikan ID hasilnya cocok dengan alamat di atas. Baru setelah itu isi ID tersebut.
 3. Lengkapi data pendukung: isi `couriers.kode` untuk kurir yang dipetakan (mis. `jne`, `pos`, `tiki`) dan `products.berat_gram`.
 4. Set `RAJAONGKIR_ENABLED=true`, lalu jalankan `php artisan config:clear`.
@@ -118,7 +118,7 @@ Setelah login, panggil `GET /api/shipping/status`. Respons `data.configured: tru
 #### Mengganti API key dengan aman
 
 1. Rotasi/revoke key lama di dashboard Komerce.
-2. Perbarui `RAJAONGKIR_API_KEY` hanya di `TokoTani_Backend/.env`.
+2. Perbarui `RAJAONGKIR_API_KEY` hanya di `B/.env`.
 3. Jalankan `php artisan config:clear` (dan `php artisan config:cache` bila memakai cache konfigurasi).
 4. Pastikan `git status` tidak menampilkan `.env`, lalu cek `GET /api/shipping/status`.
 
@@ -142,7 +142,7 @@ Origin gudang `46776` (TANJUNGREJO, SUKUN, MALANG) sudah diverifikasi terhadap a
 Prasyarat: Flutter SDK versi stabil dan Android Studio/emulator atau Chrome.
 
 ```powershell
-cd TokoTani_Frontend
+cd M
 flutter pub get
 flutter analyze
 flutter test
@@ -343,7 +343,7 @@ Tabel transaksi utama:
 
 `keranjang` memiliki batas unik pada pasangan pelanggan dan produk. `order_items` menyimpan `nama_produk`, `harga_satuan`, serta `subtotal` sebagai snapshot transaksi. `orders` menyimpan ringkasan biaya, status, jadwal pengantaran, dan kunci idempoten unik. `couriers.tipe` menandai kurir `internal` atau `external`, `couriers.kode` memetakan kurir ke kode RajaOngkir (unik), sedangkan `products.berat_gram` menyimpan berat per produk untuk perhitungan ongkir.
 
-Berkas gambar demo backend disimpan dan dilacak Git di `TokoTani_Backend/storage/app/public/`; seeder menghubungkan gambar kategori, dua foto produk contoh, dan banner ke berkas tersebut. Route Laravel `/storage/{path}` menyajikan berkas secara langsung, sehingga tidak perlu membuat symlink `public/storage`. Aset logo, banner, font, dan ikon Flutter juga disimpan di `TokoTani_Frontend/assets/` serta direktori platform. Jangan menghapus atau mengganti nama berkas yang dirujuk seeder atau `pubspec.yaml`.
+Berkas gambar demo backend disimpan dan dilacak Git di `B/storage/app/public/`; seeder menghubungkan gambar kategori, dua foto produk contoh, dan banner ke berkas tersebut. Route Laravel `/storage/{path}` menyajikan berkas secara langsung, sehingga tidak perlu membuat symlink `public/storage`. Aset logo, banner, font, dan ikon Flutter juga disimpan di `M/assets/` serta direktori platform. Jangan menghapus atau mengganti nama berkas yang dirujuk seeder atau `pubspec.yaml`.
 
 Setelah pull yang memuat perubahan data contoh/seeder, jalankan dari folder backend:
 
@@ -355,7 +355,7 @@ Perintah tersebut memperbarui data contoh, termasuk referensi gambar, tanpa meng
 
 ## Pengujian
 
-Jalankan pengujian backend dari `TokoTani_Backend`:
+Jalankan pengujian backend dari `B`:
 
 ```powershell
 php artisan test
@@ -372,7 +372,7 @@ php artisan test --filter=KurirTest
 php artisan test --filter=ShippingTest
 ```
 
-Suite backend mencakup validasi checkout, perhitungan server, snapshot transaksi, idempotensi, rollback, keranjang, tarif dan penghapusan kurir, integrasi ongkir dengan HTTP palsu, matriks transisi status, serta checkout konkuren. Pengujian shipping tidak memanggil RajaOngkir secara langsung. Jalankan pengujian frontend dari `TokoTani_Frontend` dengan `flutter analyze` dan `flutter test`. Hasil yang dicatat pada dokumen terdahulu merupakan snapshot dari waktu berbeda; gunakan hasil perintah terbaru sebagai acuan.
+Suite backend mencakup validasi checkout, perhitungan server, snapshot transaksi, idempotensi, rollback, keranjang, tarif dan penghapusan kurir, integrasi ongkir dengan HTTP palsu, matriks transisi status, serta checkout konkuren. Pengujian shipping tidak memanggil RajaOngkir secara langsung. Jalankan pengujian frontend dari `M` dengan `flutter analyze` dan `flutter test`. Hasil yang dicatat pada dokumen terdahulu merupakan snapshot dari waktu berbeda; gunakan hasil perintah terbaru sebagai acuan.
 
 ### Uji API Checkout dengan Postman
 
@@ -381,7 +381,7 @@ Collection siap impor: [`postman/TaniMart Checkout Tests.postman_collection.json
 1. Pastikan database lokal berisi seed dan server berjalan:
 
    ```powershell
-   cd TokoTani_Backend
+   cd B
    php artisan migrate --seed
    php artisan serve
    ```
@@ -464,7 +464,7 @@ Collection mencakup endpoint publik katalog/kategori/banner/kurir/metode pembaya
 
 ## Aset Launch Screen Flutter
 
-Aset launch screen dapat diganti dengan berkas gambar yang diinginkan. Di macOS, aset juga dapat dikelola melalui project Xcode pada `ios/Runner.xcworkspace`, di bagian `Runner/Assets.xcassets`. Perintah menjalankan frontend tetap dilakukan dari folder `TokoTani_Frontend`:
+Aset launch screen dapat diganti dengan berkas gambar yang diinginkan. Di macOS, aset juga dapat dikelola melalui project Xcode pada `ios/Runner.xcworkspace`, di bagian `Runner/Assets.xcassets`. Perintah menjalankan frontend tetap dilakukan dari folder `M`:
 
 ```shell
 flutter pub get
