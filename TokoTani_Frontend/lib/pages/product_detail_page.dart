@@ -6,6 +6,7 @@ import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/utils/cart_actions.dart';
+import '../core/utils/category_icon.dart';
 import '../core/utils/formatters.dart';
 import '../models/product.dart';
 import '../providers/cart_provider.dart';
@@ -243,6 +244,7 @@ class _ProductDetailView extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: _InfoTile(
+                                    icon: categoryIcon(product.kategori),
                                     label: 'Kategori',
                                     value: product.kategori,
                                   ),
@@ -575,10 +577,11 @@ class _Tag extends StatelessWidget {
 }
 
 class _InfoTile extends StatelessWidget {
-  const _InfoTile({required this.label, required this.value});
+  const _InfoTile({required this.label, required this.value, this.icon});
 
   final String label;
   final String value;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -598,7 +601,22 @@ class _InfoTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: text.labelSmall?.copyWith(color: p.textMuted)),
+          Row(
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 14, color: p.textMuted),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelSmall?.copyWith(color: p.textMuted),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             value.isEmpty ? '-' : value,

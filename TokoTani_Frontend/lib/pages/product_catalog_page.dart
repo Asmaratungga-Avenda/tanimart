@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,10 +8,11 @@ import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/utils/cart_actions.dart';
+import '../core/utils/category_icon.dart';
 import '../core/utils/ui.dart';
 import '../models/product.dart';
-import '../providers/cart_provider.dart';
 import '../providers/product_provider.dart';
+import '../widgets/app_logo.dart';
 import '../widgets/app_search_field.dart';
 import '../widgets/filter_pill.dart';
 import '../widgets/product_card.dart';
@@ -31,6 +34,7 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
   late final ProductProvider _provider;
   late final TextEditingController _search;
   bool _hasInitListener = false;
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -46,9 +50,21 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     if (_hasInitListener) _provider.removeListener(_syncQuery);
     _search.dispose();
     super.dispose();
+  }
+
+  void _onQueryChanged(String value) {
+    _searchDebounce?.cancel();
+    if (value.trim().isEmpty) {
+      _provider.setQuery('');
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) _provider.setQuery(value);
+    });
   }
 
   void _syncQuery() {
@@ -75,7 +91,6 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ProductProvider>();
-    final cart = context.watch<CartProvider>();
     final p = context.palette;
     final text = Theme.of(context).textTheme;
     final items = provider.filtered;
@@ -128,7 +143,6 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
                     'catalog-${provider.category ?? 'all'}-${provider.sort.name}',
                 onOpen: _open,
                 onAdd: (product) => addProductToCart(context, product),
-                isAdding: cart.isAdding,
               ),
             ),
             if (provider.isLoadingMore)
@@ -154,7 +168,9 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
       appBar: AppBar(
         automaticallyImplyLeading: widget.showBackButton,
         titleSpacing: widget.showBackButton ? 0 : 20,
-        title: const Text('Semua Produk'),
+        title: widget.showBackButton
+            ? const Text('Semua Produk')
+            : const AppBarBrandTitle('Semua Produk'),
         actions: [
           PopupMenuButton<ProductSort>(
             tooltip: 'Urutkan',
@@ -184,7 +200,7 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
             child: AppSearchField(
               controller: _search,
               hint: 'Cari sayur, buah, atau kebutuhan lainnya...',
-              onChanged: provider.setQuery,
+              onChanged: _onQueryChanged,
             ),
           ),
           if (categories.isNotEmpty)
@@ -197,15 +213,23 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
                   if (index == 0) {
+                    final tone = categoryTone(context, 'Semua');
                     return FilterPill(
                       label: 'Semua',
+                      icon: Icons.grid_view_rounded,
+                      background: tone.background,
+                      foreground: tone.foreground,
                       selected: provider.category == null,
                       onTap: () => provider.setCategory(null),
                     );
                   }
                   final category = categories[index - 1];
+                  final tone = categoryTone(context, category.nama);
                   return FilterPill(
                     label: category.nama,
+                    icon: categoryIcon(category.nama),
+                    background: tone.background,
+                    foreground: tone.foreground,
                     selected:
                         provider.category?.toLowerCase() ==
                         category.nama.toLowerCase(),

@@ -10,6 +10,7 @@ import '../models/order.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/order_provider.dart';
 import '../widgets/app_card.dart';
+import '../widgets/app_logo.dart';
 import '../widgets/filter_pill.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/motion/staggered_entrance.dart';
@@ -165,7 +166,9 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
           appBar: AppBar(
             automaticallyImplyLeading: widget.showBackButton,
             titleSpacing: widget.showBackButton ? 0 : 20,
-            title: const Text('Pesanan Saya'),
+            title: widget.showBackButton
+                ? const Text('Pesanan Saya')
+                : const AppBarBrandTitle('Pesanan Saya'),
           ),
           body: Column(
             children: [

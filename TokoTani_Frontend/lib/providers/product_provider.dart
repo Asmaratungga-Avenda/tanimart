@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../core/cache/hive_service.dart';
+import '../core/cache/hive_service.dart';
 import '../models/category.dart' as category_model;
 import '../models/product.dart';
 import '../services/api_service.dart';
@@ -37,6 +37,7 @@ class ProductProvider extends ChangeNotifier {
   String? _refreshError;
   final bool _isOffline = false;
   bool _isRefreshing = false;
+  int _requestSeq = 0;
 
   List<Product> get all => _all;
   String get query => _query;
@@ -109,6 +110,7 @@ class ProductProvider extends ChangeNotifier {
 
   /// Tarik untuk segarkan (pull-to-refresh). Reset pagination.
   Future<String?> refresh() async {
+    if (_isRefreshing) return null;
     _isRefreshing = true;
     _refreshError = null;
     notifyListeners();
@@ -225,8 +227,10 @@ class ProductProvider extends ChangeNotifier {
     required int page,
     required bool refresh,
   }) async {
+    final seq = ++_requestSeq;
     if (refresh) {
       _isInitialLoading = true;
+      _isLoadingMore = false;
       _errorMessage = null;
       notifyListeners();
     } else {
@@ -242,6 +246,7 @@ class ProductProvider extends ChangeNotifier {
         kategori: _category,
         cari: _query.isNotEmpty ? _query : null,
       );
+      if (seq != _requestSeq) return;
 
       final products = pageResult.products;
       if (page == 1) {
@@ -257,10 +262,12 @@ class ProductProvider extends ChangeNotifier {
 
       // Simpan ke cache Hive
       await _saveToCache(pageResult, page);
+      if (seq != _requestSeq) return;
 
       // Muat kategori dari server (cache di background)
       try {
         final cats = await ApiService.getCategories();
+        if (seq != _requestSeq) return;
         _apiCategories = cats;
         await HiveCacheService.instance.setCategories(
           cats
@@ -268,11 +275,14 @@ class ProductProvider extends ChangeNotifier {
               .toList(),
         );
       } catch (_) {
-        // Kategori gagal, turunkan dari produk
-        _derivedCategories = _deriveCategories(_all);
+        if (seq == _requestSeq) {
+          // Kategori gagal, turunkan dari produk
+          _derivedCategories = _deriveCategories(_all);
+        }
       }
     } on ApiException catch (e) {
       error = e.message;
+      if (seq != _requestSeq) return;
       if (page == 1 && _all.isEmpty) {
         _errorMessage = e.message;
       } else if (refresh) {
@@ -284,6 +294,7 @@ class ProductProvider extends ChangeNotifier {
       }
     } catch (_) {
       error = 'Produk belum dapat dimuat. Silakan coba lagi.';
+      if (seq != _requestSeq) return;
       if (page == 1 && _all.isEmpty) {
         _errorMessage = error;
       } else if (refresh) {
@@ -293,12 +304,14 @@ class ProductProvider extends ChangeNotifier {
         error = null;
       }
     } finally {
-      if (refresh) {
-        _isInitialLoading = false;
-      } else {
-        _isLoadingMore = false;
+      if (seq == _requestSeq) {
+        if (refresh) {
+          _isInitialLoading = false;
+        } else {
+          _isLoadingMore = false;
+        }
+        notifyListeners();
       }
-      notifyListeners();
     }
   }
 

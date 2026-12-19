@@ -61,18 +61,35 @@ class ProductController extends Controller
 
     public function index(Request $request)
     {
+        $validator = Validator::make($request->query(), [
+            'per_page' => 'sometimes|integer|min:1|max:100',
+            'page' => 'sometimes|integer|min:1',
+            'kategori' => 'sometimes|nullable|string|max:100',
+            'cari' => 'sometimes|nullable|string|max:100',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->jsonResponse(
+                'gagal',
+                422,
+                'Parameter pencarian tidak valid',
+                null,
+                $validator->errors()
+            );
+        }
+
         $query = Product::query();
 
-        if ($request->has('kategori') && !empty($request->kategori)) {
-            $query->where('kategori', $request->kategori);
+        if ($request->filled('kategori')) {
+            $query->where('kategori', $request->input('kategori'));
         }
 
-        if ($request->has('cari') && !empty($request->cari)) {
-            $query->where('nama', 'like', '%' . $request->cari . '%');
+        if ($request->filled('cari')) {
+            $query->where('nama', 'like', '%' . $request->input('cari') . '%');
         }
 
-        $perPage = $request->integer('per_page', 15);
-        $page = $request->integer('page', 1);
+        $perPage = min(100, max(1, $request->integer('per_page', 15)));
+        $page = max(1, $request->integer('page', 1));
 
         $products = $query->paginate($perPage, ['*'], 'page', $page);
 

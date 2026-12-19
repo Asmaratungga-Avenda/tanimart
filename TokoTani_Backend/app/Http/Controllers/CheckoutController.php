@@ -46,6 +46,77 @@ class CheckoutController extends Controller
         return (int) $request->user()->id;
     }
 
+    /**
+     * Hash kanonis dari niat checkout agar kunci idempoten yang sama
+     * tidak dapat dipakai ulang untuk payload berbeda.
+     */
+    private function checkoutRequestHash(Request $request): string
+    {
+        $input = $request->only([
+            'nama_penerima',
+            'alamat_penerima',
+            'latitude',
+            'longitude',
+            'accuracy',
+            'kurir_id',
+            'payment_method_id',
+            'tanggal_antar',
+            'slot_pengantaran',
+        ]);
+
+        if ($request->has('items') && is_array($request->input('items'))) {
+            $input['items'] = collect($request->input('items'))
+                ->filter(fn ($item) => is_array($item))
+                ->map(fn ($item) => [
+                    'product_id' => (int) ($item['product_id'] ?? 0),
+                    'quantity' => (int) ($item['quantity'] ?? 0),
+                ])
+                ->sortBy([['product_id', 'asc'], ['quantity', 'asc']])
+                ->values()
+                ->all();
+        }
+
+        if ($request->has('shipping') && is_array($request->input('shipping'))) {
+            $shipping = $request->input('shipping');
+            $input['shipping'] = [
+                'destination_id' => $shipping['destination_id'] ?? null,
+                'courier_code' => $shipping['courier_code'] ?? null,
+                'service' => $shipping['service'] ?? null,
+            ];
+        }
+
+        ksort($input);
+
+        return hash('sha256', json_encode($input, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    }
+
+    private function idempotentResponse(?Order $existingOrder, int $customerId, string $requestHash)
+    {
+        if ((int) $existingOrder->customer_id !== $customerId) {
+            return $this->jsonResponse(
+                'gagal',
+                409,
+                'Kunci idempotensi tidak dapat digunakan untuk akun ini.'
+            );
+        }
+
+        if ($existingOrder->idempotency_request_hash !== null
+            && ! hash_equals($existingOrder->idempotency_request_hash, $requestHash)) {
+            return $this->jsonResponse(
+                'gagal',
+                409,
+                'Kunci idempotensi sudah digunakan untuk permintaan yang berbeda.'
+            );
+        }
+
+        return $this->jsonResponse(
+            'sukses',
+            200,
+            'Pesanan sudah diproses sebelumnya',
+            $existingOrder->load(['items.product', 'courier', 'paymentMethod'])
+        );
+    }
+
     public function couriers()
     {
         $couriers = Courier::where('aktif', true)->get();
@@ -134,31 +205,44 @@ class CheckoutController extends Controller
         }
 
         $nextStatus = $request->input('status');
-        if (! $order->canTransitionTo($nextStatus)) {
-            return $this->jsonResponse(
-                'gagal',
-                409,
-                'Perubahan status pesanan tidak diizinkan.'
-            );
-        }
 
-        $order->status = $nextStatus;
-        if ($nextStatus === 'dibayar') {
-            $order->payment_status = 'lunas';
+        try {
+            $order = DB::transaction(function () use ($id, $nextStatus) {
+                $order = Order::with('items.product')
+                    ->lockForUpdate()
+                    ->findOrFail($id);
+
+                if (! $order->canTransitionTo($nextStatus)) {
+                    abort($this->jsonResponse(
+                        'gagal',
+                        409,
+                        'Perubahan status pesanan tidak diizinkan.'
+                    ));
+                }
+
+                $order->status = $nextStatus;
+                if ($nextStatus === 'dibayar') {
+                    $order->payment_status = 'lunas';
+                }
+                if ($nextStatus === 'tiba' && $order->tiba_at === null) {
+                    $order->tiba_at = now();
+                }
+                if ($nextStatus === 'selesai' && $order->selesai_at === null) {
+                    $order->selesai_at = now();
+                }
+                $order->save();
+
+                return $order->load(['items.product', 'courier', 'paymentMethod']);
+            });
+        } catch (HttpResponseException $e) {
+            return $e->getResponse();
         }
-        if ($nextStatus === 'tiba' && $order->tiba_at === null) {
-            $order->tiba_at = now();
-        }
-        if ($nextStatus === 'selesai' && $order->selesai_at === null) {
-            $order->selesai_at = now();
-        }
-        $order->save();
 
         return $this->jsonResponse(
             'sukses',
             200,
             'Status pesanan berhasil diperbarui',
-            $order->load(['items.product', 'courier', 'paymentMethod'])
+            $order
         );
     }
 
@@ -348,6 +432,7 @@ class CheckoutController extends Controller
             ?: $request->input('idempotency_key');
 
         $idempotencyKey = is_string($idempotencyKey) && trim($idempotencyKey) !== '' ? trim($idempotencyKey) : null;
+        $requestHash = $this->checkoutRequestHash($request);
 
         if ($idempotencyKey) {
             $existingOrder = Order::with('items')
@@ -355,20 +440,7 @@ class CheckoutController extends Controller
                 ->first();
 
             if ($existingOrder) {
-                if ((int) $existingOrder->customer_id !== $customerId) {
-                    return $this->jsonResponse(
-                        'gagal',
-                        409,
-                        'Kunci idempotensi tidak dapat digunakan untuk akun ini.'
-                    );
-                }
-
-                return $this->jsonResponse(
-                    'sukses',
-                    200,
-                    'Pesanan sudah diproses sebelumnya',
-                    $existingOrder
-                );
+                return $this->idempotentResponse($existingOrder, $customerId, $requestHash);
             }
         }
 
@@ -407,6 +479,7 @@ class CheckoutController extends Controller
             'shipping.courier_code' => 'required_with:shipping|string|max:20',
             'shipping.service' => 'required_with:shipping|string|max:50',
             'tanggal_antar' => 'required|date_format:Y-m-d|after_or_equal:today',
+            'slot_pengantaran' => 'nullable|string|max:50',
             'idempotency_key' => 'nullable|string|max:255',
         ]);
 
@@ -470,7 +543,7 @@ class CheckoutController extends Controller
         }
 
         try {
-            $order = DB::transaction(function () use ($validated, $isSameDay, $idempotencyKey, $customerId, $shippingQuote) {
+            $order = DB::transaction(function () use ($validated, $isSameDay, $idempotencyKey, $requestHash, $customerId, $shippingQuote) {
                 $subtotal = 0;
                 $orderItems = [];
 
@@ -584,6 +657,7 @@ class CheckoutController extends Controller
                     'status' => 'menunggu_pembayaran',
                     'payment_status' => 'belum_bayar',
                     'idempotency_key' => $idempotencyKey,
+                    'idempotency_request_hash' => $idempotencyKey ? $requestHash : null,
                     'tanggal_antar' => $validated['tanggal_antar'],
                     'tanggal_pengantaran' => $validated['tanggal_antar'],
                     'slot_pengantaran' => $validated['slot_pengantaran'] ?? null,
@@ -615,20 +689,7 @@ class CheckoutController extends Controller
                     ->first();
 
                 if ($existingOrder) {
-                    if ((int) $existingOrder->customer_id !== $customerId) {
-                        return $this->jsonResponse(
-                            'gagal',
-                            409,
-                            'Kunci idempotensi tidak dapat digunakan untuk akun ini.'
-                        );
-                    }
-
-                    return $this->jsonResponse(
-                        'sukses',
-                        200,
-                        'Pesanan sudah diproses sebelumnya',
-                        $existingOrder
-                    );
+                    return $this->idempotentResponse($existingOrder, $customerId, $requestHash);
                 }
             }
 
@@ -652,17 +713,7 @@ class CheckoutController extends Controller
 
     public function updateOrder(Request $request, $id)
     {
-        $order = Order::with('items')
-            ->where('customer_id', $request->user()->id)
-            ->find($id);
-
-        if (! $order) {
-            return $this->jsonResponse('gagal', 404, 'Pesanan tidak ditemukan');
-        }
-
-        if ($order->status !== 'menunggu_pembayaran' || $order->payment_status === 'lunas') {
-            return $this->jsonResponse('gagal', 422, 'Pesanan yang sudah dibayar atau diproses tidak dapat diubah');
-        }
+        $customerId = (int) $request->user()->id;
 
         $validator = Validator::make($request->all(), [
             'items' => 'required|array|min:1',
@@ -676,41 +727,100 @@ class CheckoutController extends Controller
 
         $validated = $validator->validated();
 
-        $updated = DB::transaction(function () use ($order, $validated) {
-            foreach ($order->items as $oldItem) {
-                Product::where('id', $oldItem->product_id)->increment('stok', $oldItem->quantity);
-            }
-            $order->items()->delete();
+        try {
+            $updated = DB::transaction(function () use ($id, $customerId, $validated) {
+                $order = Order::where('customer_id', $customerId)
+                    ->whereKey($id)
+                    ->lockForUpdate()
+                    ->first();
 
-            $newItems = [];
-            $subtotal = 0;
-            foreach ($validated['items'] as $item) {
-                $product = Product::lockForUpdate()->findOrFail($item['product_id']);
-                if (! $product->tersedia || $product->stok < $item['quantity']) {
-                    throw new HttpResponseException(
-                        $this->jsonResponse('gagal', 422, "Stok {$product->nama} tidak mencukupi")
-                    );
+                if (! $order) {
+                    abort($this->jsonResponse('gagal', 404, 'Pesanan tidak ditemukan'));
                 }
-                $product->decrement('stok', $item['quantity']);
-                $itemSubtotal = $product->harga * $item['quantity'];
-                $subtotal += $itemSubtotal;
-                $newItems[] = [
-                    'product_id' => $product->id,
-                    'nama_produk' => $product->nama,
-                    'quantity' => $item['quantity'],
-                    'harga_saat_beli' => $product->harga,
-                    'subtotal' => $itemSubtotal,
-                ];
-            }
 
-            $order->items()->createMany($newItems);
-            $order->update([
-                'subtotal' => $subtotal,
-                'total_harga' => $subtotal + (int) $order->ongkos_kirim,
-            ]);
+                if ($order->status !== 'menunggu_pembayaran' || $order->payment_status === 'lunas') {
+                    abort($this->jsonResponse('gagal', 422, 'Pesanan yang sudah dibayar atau diproses tidak dapat diubah'));
+                }
 
-            return $order->load(['items.product', 'courier', 'paymentMethod']);
-        });
+                if (\App\Models\PaymentTransaction::where('order_id', $order->id)->exists()) {
+                    abort($this->jsonResponse('gagal', 422, 'Pesanan dengan transaksi pembayaran tidak dapat diubah'));
+                }
+
+                $oldItems = $order->items()->get();
+
+                // Kunci semua produk terkait dalam urutan menaik untuk mencegah deadlock.
+                $productIds = collect($oldItems)
+                    ->pluck('product_id')
+                    ->merge(collect($validated['items'])->pluck('product_id'))
+                    ->unique()
+                    ->sort()
+                    ->values();
+
+                $products = Product::whereIn('id', $productIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                // Kembalikan stok item lama terlebih dahulu (termasuk yang produknya kini tersedia lagi).
+                foreach ($oldItems as $oldItem) {
+                    $product = $products->get($oldItem->product_id);
+                    if (! $product) {
+                        continue;
+                    }
+                    $product->stok += (int) $oldItem->quantity;
+                    if ($product->stok > 0 && ! $product->tersedia) {
+                        $product->tersedia = true;
+                    }
+                }
+
+                $order->items()->delete();
+
+                $newItems = [];
+                $subtotal = 0;
+                foreach (collect($validated['items'])->sortBy('product_id') as $item) {
+                    $product = $products->get($item['product_id']);
+                    if (! $product) {
+                        abort($this->jsonResponse('gagal', 422, 'Produk tidak ditemukan'));
+                    }
+                    if (! $product->tersedia || $product->stok < $item['quantity']) {
+                        abort($this->jsonResponse('gagal', 422, "Stok {$product->nama} tidak mencukupi"));
+                    }
+
+                    $product->stok -= (int) $item['quantity'];
+                    if ($product->stok <= 0) {
+                        $product->tersedia = false;
+                    }
+
+                    $itemSubtotal = $product->harga * $item['quantity'];
+                    $subtotal += $itemSubtotal;
+                    $newItems[] = [
+                        'product_id' => $product->id,
+                        'nama_produk' => $product->nama,
+                        'quantity' => $item['quantity'],
+                        'harga_satuan' => $product->harga,
+                        'subtotal' => $itemSubtotal,
+                    ];
+                }
+
+                // Simpan stok produk yang berubah.
+                foreach ($products as $product) {
+                    if ($product->isDirty()) {
+                        $product->save();
+                    }
+                }
+
+                $order->items()->createMany($newItems);
+                $order->update([
+                    'subtotal' => $subtotal,
+                    'total_harga' => $subtotal + (int) $order->ongkir,
+                ]);
+
+                return $order->load(['items.product', 'courier', 'paymentMethod']);
+            }, 5);
+        } catch (HttpResponseException $e) {
+            return $e->getResponse();
+        }
 
         return $this->jsonResponse('sukses', 200, 'Pesanan berhasil diperbarui', $updated);
     }
@@ -721,7 +831,7 @@ class CheckoutController extends Controller
         if (! $order) {
             return $this->jsonResponse('gagal', 404, 'Pesanan tidak ditemukan');
         }
-        if (in_array($order->status, ['selesai', 'dibatalkan', 'pending_cancellation'], true)) {
+        if (! in_array($order->status, ['menunggu_pembayaran', 'menunggu_konfirmasi', 'dibayar', 'diproses'], true)) {
             return $this->jsonResponse('gagal', 422, 'Pesanan tidak dapat diajukan pembatalan');
         }
 
@@ -731,7 +841,13 @@ class CheckoutController extends Controller
         }
 
         $history = is_array($order->cancellation_history) ? $order->cancellation_history : [];
-        $history[] = ['by' => 'user', 'action' => 'requested', 'reason' => $reason, 'at' => now()->toIso8601String()];
+        $history[] = [
+            'by' => 'user',
+            'action' => 'requested',
+            'reason' => $reason,
+            'previous_status' => $order->status,
+            'at' => now()->toIso8601String(),
+        ];
 
         $order->update([
             'status' => 'pending_cancellation',
@@ -763,45 +879,72 @@ class CheckoutController extends Controller
 
     public function confirmCancellation(Request $request, $id)
     {
-        $order = Order::with('items')->where('customer_id', $request->user()->id)->find($id);
-        if (! $order || $order->status !== 'pending_cancellation') {
-            return $this->jsonResponse('gagal', 422, 'Pesanan tidak sedang menunggu pembatalan');
+        try {
+            $order = DB::transaction(function () use ($request, $id) {
+                $order = Order::with(['items.product'])
+                    ->where('customer_id', $request->user()->id)
+                    ->whereKey($id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $order || $order->status !== 'pending_cancellation') {
+                    abort($this->jsonResponse('gagal', 422, 'Pesanan tidak sedang menunggu pembatalan'));
+                }
+                if (! $order->cancellation_admin_approved_at) {
+                    abort($this->jsonResponse('gagal', 422, 'Menunggu persetujuan admin terlebih dahulu'));
+                }
+
+                $history = is_array($order->cancellation_history) ? $order->cancellation_history : [];
+                $history[] = ['by' => 'user', 'action' => 'confirmed', 'at' => now()->toIso8601String()];
+
+                // Perubahan status ke dibatalkan memicu hook Order::booted() yang
+                // mengembalikan stok sekali saja (tanpa increment manual ganda).
+                $order->update([
+                    'status' => 'dibatalkan',
+                    'cancellation_user_confirmed_at' => now(),
+                    'cancellation_history' => $history,
+                ]);
+
+                return $order->fresh();
+            });
+        } catch (HttpResponseException $e) {
+            return $e->getResponse();
         }
-        if (! $order->cancellation_admin_approved_at) {
-            return $this->jsonResponse('gagal', 422, 'Menunggu persetujuan admin terlebih dahulu');
-        }
 
-        DB::transaction(function () use ($order) {
-            foreach ($order->items as $item) {
-                Product::where('id', $item->product_id)->increment('stok', $item->quantity);
-            }
-            $history = is_array($order->cancellation_history) ? $order->cancellation_history : [];
-            $history[] = ['by' => 'user', 'action' => 'confirmed', 'at' => now()->toIso8601String()];
-
-            $order->update([
-                'status' => 'dibatalkan',
-                'cancellation_user_confirmed_at' => now(),
-                'cancellation_history' => $history,
-            ]);
-        });
-
-        return $this->jsonResponse('sukses', 200, 'Pesanan resmi dibatalkan', $order->fresh());
+        return $this->jsonResponse('sukses', 200, 'Pesanan resmi dibatalkan', $order);
     }
 
     public function rejectCancellation(Request $request, $id)
     {
+        $user = $request->user();
         $order = Order::find($id);
         if (! $order || $order->status !== 'pending_cancellation') {
             return $this->jsonResponse('gagal', 422, 'Pesanan tidak sedang menunggu pembatalan');
         }
 
-        $by = $request->user()->role === 'admin' ? 'admin' : 'user';
+        if ($user->role !== 'admin' && (int) $order->customer_id !== (int) $user->id) {
+            return $this->jsonResponse('gagal', 403, 'Anda bukan pemilik pesanan ini.');
+        }
+
+        $by = $user->role === 'admin' ? 'admin' : 'user';
         $reason = trim((string) $request->input('reason', 'Ditolak'));
         $history = is_array($order->cancellation_history) ? $order->cancellation_history : [];
+
+        $previousStatus = null;
+        foreach (array_reverse($history) as $entry) {
+            if (($entry['action'] ?? null) === 'requested' && isset($entry['previous_status'])) {
+                $previousStatus = $entry['previous_status'];
+                break;
+            }
+        }
+        $restoreStatus = in_array($previousStatus, ['menunggu_pembayaran', 'menunggu_konfirmasi', 'dibayar', 'diproses'], true)
+            ? $previousStatus
+            : 'menunggu_pembayaran';
+
         $history[] = ['by' => $by, 'action' => 'rejected', 'reason' => $reason, 'at' => now()->toIso8601String()];
 
         $order->update([
-            'status' => 'menunggu_pembayaran',
+            'status' => $restoreStatus,
             'cancellation_rejected_by' => $by,
             'cancellation_rejected_reason' => $reason,
             'cancellation_history' => $history,

@@ -107,7 +107,6 @@ class _HomePageState extends State<HomePage> {
     final displayName = context.select<AuthProvider, String>(
       (a) => a.displayName,
     );
-    final cart = context.watch<CartProvider>();
     final p = context.palette;
 
     final latest = products.where((e) => e.isAvailable).toList()
@@ -185,16 +184,19 @@ class _HomePageState extends State<HomePage> {
                 itemBuilder: (context, index) {
                   final product = latestRow[index];
                   final tag = 'home-rail-${product.id}';
-                  return StaggeredEntrance(
-                    key: ValueKey<int>(product.id),
-                    index: index,
-                    playKey: tag,
-                    child: ProductRailCard(
-                      product: product,
-                      heroTag: tag,
-                      adding: cart.isAdding(product.id),
-                      onTap: () => _open(product, heroTag: tag),
-                      onAdd: () => addProductToCart(context, product),
+                  return Selector<CartProvider, bool>(
+                    selector: (_, cart) => cart.isAdding(product.id),
+                    builder: (context, adding, _) => StaggeredEntrance(
+                      key: ValueKey<int>(product.id),
+                      index: index,
+                      playKey: tag,
+                      child: ProductRailCard(
+                        product: product,
+                        heroTag: tag,
+                        adding: adding,
+                        onTap: () => _open(product, heroTag: tag),
+                        onAdd: () => addProductToCart(context, product),
+                      ),
                     ),
                   );
                 },
@@ -233,7 +235,6 @@ class _HomePageState extends State<HomePage> {
               padding: AppSpacing.page,
               child: _BudgetList(
                 products: budget,
-                isAdding: cart.isAdding,
                 onOpen: (product, tag) => _open(product, heroTag: tag),
                 onAdd: (product) => addProductToCart(context, product),
               ),
@@ -260,7 +261,6 @@ class _HomePageState extends State<HomePage> {
             onOpen: (product) =>
                 _open(product, heroTag: 'home-grid-${product.id}'),
             onAdd: (product) => addProductToCart(context, product),
-            isAdding: cart.isAdding,
           ),
         ),
       );
@@ -311,24 +311,28 @@ class _HomePageState extends State<HomePage> {
               SliverToBoxAdapter(
                 child: StaggeredEntrance(
                   playKey: 'home-top',
-                  child: _HomeHeader(
-                    greeting: _greeting,
-                    name: displayName.isEmpty
-                        ? 'Sahabat TaniMart'
-                        : displayName,
-                    initial: initial,
-                    cartCount: cart.badgeCount,
-                    search: _search,
-                    onCart: () =>
-                        context.read<NavigationProvider>().select(AppTab.cart),
-                    onAccount: () => context.read<NavigationProvider>().select(
-                      AppTab.account,
+                  child: Selector<CartProvider, int>(
+                    selector: (_, cart) => cart.badgeCount,
+                    builder: (context, cartCount, _) => _HomeHeader(
+                      greeting: _greeting,
+                      name: displayName.isEmpty
+                          ? 'Sahabat TaniMart'
+                          : displayName,
+                      initial: initial,
+                      cartCount: cartCount,
+                      search: _search,
+                      onCart: () => context
+                          .read<NavigationProvider>()
+                          .select(AppTab.cart),
+                      onAccount: () => context
+                          .read<NavigationProvider>()
+                          .select(AppTab.account),
+                      onSearch: (value) => _openCatalog(query: value.trim()),
+                      onSort: (sort) {
+                        context.read<ProductProvider>().setSort(sort);
+                        _openCatalog();
+                      },
                     ),
-                    onSearch: (value) => _openCatalog(query: value.trim()),
-                    onSort: (sort) {
-                      context.read<ProductProvider>().setSort(sort);
-                      _openCatalog();
-                    },
                   ),
                 ),
               ),
@@ -357,7 +361,6 @@ class _HomePageState extends State<HomePage> {
                               label: 'Semua',
                               icon: Icons.grid_view_rounded,
                               selected: selectedCategory == null,
-                              tint: p.brandSoft,
                               onTap: () => _openCatalog(),
                             ),
                           );
@@ -371,8 +374,6 @@ class _HomePageState extends State<HomePage> {
                           child: CategoryTile(
                             label: category.nama,
                             icon: categoryIcon(category.nama),
-                            imageUrl: category.gambar,
-                            tint: categoryTint(context, index - 1),
                             selected:
                                 selectedCategory?.toLowerCase() ==
                                 category.nama.toLowerCase(),
@@ -659,13 +660,11 @@ class _HeaderIconButton extends StatelessWidget {
 class _BudgetList extends StatelessWidget {
   const _BudgetList({
     required this.products,
-    required this.isAdding,
     required this.onOpen,
     required this.onAdd,
   });
 
   final List<Product> products;
-  final bool Function(int productId) isAdding;
 
   /// Menerima tag Hero yang sudah dinamai per sumber.
   final void Function(Product product, String heroTag) onOpen;
@@ -738,11 +737,15 @@ class _BudgetList extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
-                      AddToCartButton(
-                        enabled: products[i].isAvailable,
-                        loading: isAdding(products[i].id),
-                        onTap: () => onAdd(products[i]),
-                        size: 34,
+                      Selector<CartProvider, bool>(
+                        selector: (_, cart) =>
+                            cart.isAdding(products[i].id),
+                        builder: (_, adding, _) => AddToCartButton(
+                          enabled: products[i].isAvailable,
+                          loading: adding,
+                          onTap: () => onAdd(products[i]),
+                          size: 34,
+                        ),
                       ),
                     ],
                   ),

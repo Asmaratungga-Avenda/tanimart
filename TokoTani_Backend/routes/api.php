@@ -28,12 +28,14 @@ Route::get('/wilayah', [KurirController::class, 'index']);
 Route::post('/midtrans/notification', [MidtransNotificationController::class, 'handle'])
     ->middleware('throttle:120,1');
 
-Route::get('/banners', [ProductController::class, 'banners']);
-Route::get('/banner', [ProductController::class, 'banners']);
-Route::get('/kategori', [ProductController::class, 'categories']);
-Route::get('/categories', [ProductController::class, 'categories']);
-Route::get('/produk', [ProductController::class, 'index']);
-Route::get('/produk/{id}', [ProductController::class, 'show']);
+Route::middleware('throttle:120,1')->group(function () {
+    Route::get('/banners', [ProductController::class, 'banners']);
+    Route::get('/banner', [ProductController::class, 'banners']);
+    Route::get('/kategori', [ProductController::class, 'categories']);
+    Route::get('/categories', [ProductController::class, 'categories']);
+    Route::get('/produk', [ProductController::class, 'index']);
+    Route::get('/produk/{id}', [ProductController::class, 'show']);
+});
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/shipping/status', [ShippingController::class, 'status']);
@@ -41,32 +43,34 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/shipping/resolve-destination', [ShippingController::class, 'resolveDestination'])->middleware('throttle:30,1');
     Route::post('/shipping/cost', [ShippingController::class, 'cost'])->middleware('throttle:30,1');
 
-    Route::get('/keranjang', [CartController::class, 'index']);
-    Route::post('/keranjang', [CartController::class, 'store']);
-    Route::put('/keranjang/{id}', [CartController::class, 'update']);
-    Route::delete('/keranjang/{id}', [CartController::class, 'destroy']);
-    Route::delete('/keranjang', [CartController::class, 'clear']);
+    Route::middleware('throttle:60,1')->group(function () {
+        Route::get('/keranjang', [CartController::class, 'index']);
+        Route::post('/keranjang', [CartController::class, 'store']);
+        Route::put('/keranjang/{id}', [CartController::class, 'update']);
+        Route::delete('/keranjang/{id}', [CartController::class, 'destroy']);
+        Route::delete('/keranjang', [CartController::class, 'clear']);
 
-    Route::get('/cart', [CartController::class, 'index']);
-    Route::post('/cart', [CartController::class, 'store']);
-    Route::put('/cart/{id}', [CartController::class, 'update']);
-    Route::delete('/cart/{id}', [CartController::class, 'destroy']);
+        Route::get('/cart', [CartController::class, 'index']);
+        Route::post('/cart', [CartController::class, 'store']);
+        Route::put('/cart/{id}', [CartController::class, 'update']);
+        Route::delete('/cart/{id}', [CartController::class, 'destroy']);
+    });
 
-    Route::post('/checkout', [CheckoutController::class, 'store']);
+    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:30,1');
     Route::get('/checkout/{id}', [CheckoutController::class, 'show']);
     Route::get('/pesanan', [CheckoutController::class, 'index']);
     Route::get('/pesanan/{id}', [CheckoutController::class, 'show']);
-    Route::put('/pesanan/{id}', [CheckoutController::class, 'updateOrder']);
-    Route::post('/pesanan/{id}/ajukan-batal', [CheckoutController::class, 'requestCancellation']);
-    Route::post('/pesanan/{id}/konfirmasi-batal', [CheckoutController::class, 'confirmCancellation']);
-    Route::post('/pesanan/{id}/tolak-batal', [CheckoutController::class, 'rejectCancellation']);
+    Route::put('/pesanan/{id}', [CheckoutController::class, 'updateOrder'])->middleware('throttle:30,1');
+    Route::post('/pesanan/{id}/ajukan-batal', [CheckoutController::class, 'requestCancellation'])->middleware('throttle:20,1');
+    Route::post('/pesanan/{id}/konfirmasi-batal', [CheckoutController::class, 'confirmCancellation'])->middleware('throttle:20,1');
+    Route::post('/pesanan/{id}/tolak-batal', [CheckoutController::class, 'rejectCancellation'])->middleware('throttle:20,1');
     Route::delete('/pesanan/{id}', [CheckoutController::class, 'destroy']);
-    Route::post('/pesanan/{id}/pembayaran', [CheckoutController::class, 'pembayaran']);
-    Route::post('/pesanan/{id}/selesai', [CheckoutController::class, 'selesai']);
+    Route::post('/pesanan/{id}/pembayaran', [CheckoutController::class, 'pembayaran'])->middleware('throttle:30,1');
+    Route::post('/pesanan/{id}/selesai', [CheckoutController::class, 'selesai'])->middleware('throttle:30,1');
     Route::get('/pembayaran/banks', [PaymentController::class, 'banks']);
-    Route::post('/pesanan/{id}/pembayaran/midtrans', [PaymentController::class, 'start']);
+    Route::post('/pesanan/{id}/pembayaran/midtrans', [PaymentController::class, 'start'])->middleware('throttle:20,1');
     Route::get('/pesanan/{id}/pembayaran', [PaymentController::class, 'show']);
-    Route::post('/pesanan/{id}/pembayaran/refresh', [PaymentController::class, 'refresh']);
+    Route::post('/pesanan/{id}/pembayaran/refresh', [PaymentController::class, 'refresh'])->middleware('throttle:30,1');
     Route::get('/pesanan/{id}/pembayaran/riwayat', [PaymentController::class, 'history']);
     Route::get('/orders', [CheckoutController::class, 'index']);
     Route::get('/orders/{id}', [CheckoutController::class, 'show']);

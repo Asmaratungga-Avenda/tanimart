@@ -42,11 +42,15 @@ class OfflineQueueItem {
   };
 
   factory OfflineQueueItem.fromJson(Map<String, dynamic> json) {
+    final rawMultipart = json['is_multipart'];
+    final rawPayload = json['payload'];
     return OfflineQueueItem(
       id: '${json['id']}',
       endpoint: '${json['endpoint']}',
       method: '${json['method']}',
-      payload: Map<String, dynamic>.from(json['payload'] ?? {}),
+      payload: rawPayload is Map
+          ? Map<String, dynamic>.from(rawPayload)
+          : <String, dynamic>{},
       localFilePath: json['local_file_path']?.toString(),
       createdAt:
           DateTime.tryParse(json['created_at']?.toString() ?? '') ??
@@ -54,7 +58,10 @@ class OfflineQueueItem {
       retryCount: int.tryParse('${json['retry_count']}') ?? 0,
       maxRetries: int.tryParse('${json['max_retries']}') ?? 5,
       lastError: json['last_error']?.toString(),
-      isMultipart: (json['is_multipart'] ?? 0) == 1,
+      isMultipart:
+          rawMultipart == true ||
+          rawMultipart == 1 ||
+          '$rawMultipart'.toLowerCase() == 'true',
     );
   }
 }
@@ -75,8 +82,9 @@ class OfflineQueueService {
 
   Future<void> init() async {
     if (_box != null) return;
-    await Hive.initFlutter();
-    Hive.registerAdapter(OfflineQueueItemAdapter());
+    if (!Hive.isAdapterRegistered(101)) {
+      Hive.registerAdapter(OfflineQueueItemAdapter());
+    }
     _box = await Hive.openBox<OfflineQueueItem>(_boxName);
   }
 
@@ -107,27 +115,32 @@ class OfflineQueueService {
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
   }
 
+  dynamic _keyForId(String id) {
+    final box = _box;
+    if (box == null) return null;
+    for (final key in box.keys) {
+      if (box.get(key)?.id == id) return key;
+    }
+    return null;
+  }
+
   /// Tandai item berhasil dihapus dari antrean.
   Future<void> remove(String id) async {
-    if (_box == null) return;
-    final key = _box!.keys.firstWhere(
-      (k) => _box!.get(k)?.id == id,
-      orElse: () => -1 as dynamic,
-    );
-    if (key != -1) await _box!.delete(key);
+    final box = _box;
+    if (box == null) return;
+    final key = _keyForId(id);
+    if (key != null) await box.delete(key);
   }
 
   /// Tandai gagal: increment retry count dan simpan error terakhir.
   Future<void> fail(String id, String error) async {
-    if (_box == null) return;
-    final key = _box!.keys.firstWhere(
-      (k) => _box!.get(k)?.id == id,
-      orElse: () => -1 as dynamic,
-    );
-    if (key == -1) return;
-    final item = _box!.get(key);
+    final box = _box;
+    if (box == null) return;
+    final key = _keyForId(id);
+    if (key == null) return;
+    final item = box.get(key);
     if (item == null) return;
-    await _box!.put(
+    await box.put(
       key,
       OfflineQueueItem(
         id: item.id,
@@ -191,10 +204,13 @@ class OfflineQueueItemAdapter extends TypeAdapter<OfflineQueueItem> {
       payload: Map<String, dynamic>.from(fields[3] ?? {}),
       localFilePath: fields[4] as String?,
       createdAt: DateTime.parse(fields[5] as String),
-      retryCount: fields[6] as int,
-      maxRetries: fields[7] as int,
-      lastError: fields[8] as String?,
-      isMultipart: fields[9] as bool,
+      retryCount: int.tryParse('${fields[6]}') ?? 0,
+      maxRetries: int.tryParse('${fields[7]}') ?? 5,
+      lastError: fields[8]?.toString(),
+      isMultipart:
+          fields[9] == true ||
+          fields[9] == 1 ||
+          '${fields[9]}'.toLowerCase() == 'true',
     );
   }
 

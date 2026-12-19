@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../services/api_service.dart';
@@ -9,6 +11,7 @@ import '../services/api_service.dart';
 /// formulir login tidak hilang dari layar ketika proses masuk berjalan atau gagal.
 class AuthProvider extends ChangeNotifier {
   AuthProvider() {
+    ApiService.resetUnauthorizedGuard();
     ApiService.onUnauthorized = _handleUnauthorized;
   }
 
@@ -50,6 +53,8 @@ class AuthProvider extends ChangeNotifier {
       final token = await ApiService.readAuthToken();
       if (token != null && token.isNotEmpty) {
         _user = await ApiService.currentUser();
+      } else {
+        _user = null;
       }
     } on ApiException catch (error) {
       if (error.statusCode == 401) {
@@ -81,6 +86,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
     try {
       _user = await action();
+      _sessionError = null;
       return true;
     } on ApiException catch (error) {
       _errorMessage = error.message;
@@ -100,6 +106,7 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> signOut() async {
     var serverRevoked = true;
     _errorMessage = null;
+    _sessionError = null;
     try {
       await ApiService.logout();
     } catch (_) {
@@ -116,10 +123,11 @@ class AuthProvider extends ChangeNotifier {
 
   /// Server menjawab 401 saat sesi aktif: token sudah tidak berlaku.
   void _handleUnauthorized() {
-    if (_user == null) return;
+    final hadUser = _user != null;
     _user = null;
+    unawaited(ApiService.clearAuthToken());
+    if (!hadUser) return;
     _errorMessage = 'Sesi Anda berakhir. Silakan masuk kembali.';
-    ApiService.clearAuthToken();
     notifyListeners();
   }
 

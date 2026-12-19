@@ -136,6 +136,12 @@ class HiveCacheService {
     await _productsPage?.clear();
     await _productDetail?.clear();
     await _simple?.clear();
+    await _orders?.clear();
+    await _checkoutDraft?.clear();
+  }
+
+  Future<void> clearOrders() async {
+    await _orders?.clear();
   }
 }
 
@@ -268,9 +274,12 @@ extension HiveOrderAndDraftCache on HiveCacheService {
   // DRAFT CHECKOUT OFFLINE
   // -----------------------------------------------------------------------
 
-  Map<String, dynamic>? getCheckoutDraft() {
+  String _draftKey(int? userId) =>
+      userId == null ? 'legacy_draft' : 'active_draft_$userId';
+
+  Map<String, dynamic>? getCheckoutDraft({int? userId}) {
     if (_checkoutDraft == null) return null;
-    final raw = _checkoutDraft!.get('active_draft');
+    final raw = _checkoutDraft!.get(_draftKey(userId));
     if (raw == null) return null;
     try {
       return Map<String, dynamic>.from(jsonDecode(raw) as Map);
@@ -279,13 +288,21 @@ extension HiveOrderAndDraftCache on HiveCacheService {
     }
   }
 
-  Future<void> setCheckoutDraft(Map<String, dynamic> draft) async {
+  Future<void> setCheckoutDraft(
+    Map<String, dynamic> draft, {
+    int? userId,
+  }) async {
     if (_checkoutDraft == null) return;
-    await _checkoutDraft!.put('active_draft', jsonEncode(draft));
+    await _checkoutDraft!.put(_draftKey(userId), jsonEncode(draft));
   }
 
-  Future<void> clearCheckoutDraft() async {
+  Future<void> clearCheckoutDraft({int? userId}) async {
     if (_checkoutDraft == null) return;
-    await _checkoutDraft!.delete('active_draft');
+    await _checkoutDraft!.delete(_draftKey(userId));
+  }
+
+  /// Membersihkan draft lama yang belum terikat akun.
+  Future<void> clearLegacyCheckoutDraft() async {
+    await _checkoutDraft?.delete('active_draft');
   }
 }

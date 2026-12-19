@@ -12,6 +12,7 @@ import '../providers/cart_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
+import '../widgets/app_logo.dart';
 import '../widgets/bottom_action_bar.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/motion/staggered_entrance.dart';
@@ -171,9 +172,15 @@ class _CartPageState extends State<CartPage> {
       appBar: AppBar(
         automaticallyImplyLeading: widget.showBackButton,
         titleSpacing: widget.showBackButton ? 0 : 20,
-        title: Text(
-          cart.isEmpty ? 'Keranjang' : 'Keranjang (${cart.items.length})',
-        ),
+        title: widget.showBackButton
+            ? Text(
+                cart.isEmpty ? 'Keranjang' : 'Keranjang (${cart.items.length})',
+              )
+            : AppBarBrandTitle(
+                cart.isEmpty
+                    ? 'Keranjang'
+                    : 'Keranjang (${cart.items.length})',
+              ),
         actions: [
           if (showSummary)
             TextButton(

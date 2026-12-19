@@ -126,6 +126,14 @@ class PaymentService
                 if (blank($details['bill_key']) || blank($details['biller_code'])) {
                     throw new MidtransException('Bill Key Mandiri tidak tersedia pada respons pembayaran.');
                 }
+            } elseif ($bank === 'qris') {
+                if (blank($details['qr_url'])) {
+                    throw new MidtransException('Kode QRIS tidak tersedia pada respons pembayaran.');
+                }
+            } elseif (in_array($bank, ['gopay', 'shopeepay'], true)) {
+                if (blank($details['deeplink_url']) && blank($details['qr_url'])) {
+                    throw new MidtransException('Tautan pembayaran tidak tersedia pada respons pembayaran.');
+                }
             } elseif (blank($details['va_number'])) {
                 throw new MidtransException('Nomor Virtual Account tidak tersedia pada respons pembayaran.');
             }
@@ -176,16 +184,12 @@ class PaymentService
             return $transaction;
         }
 
-        if ($transaction->isPending() && $transaction->isExpired()) {
-            $transaction->update(['status' => PaymentTransaction::STATUS_EXPIRE]);
-
-            return $transaction->fresh();
-        }
-
         if ($transaction->status !== PaymentTransaction::STATUS_PENDING) {
             return $transaction;
         }
 
+        // Status akhir (termasuk kedaluwarsa) selalu mengikuti verifikasi
+        // penyedia pembayaran, bukan sekadar timestamp lokal.
         $payload = $this->midtrans->status($transaction->midtrans_order_id);
         $this->applyProviderData($transaction, $payload, verifiedAmount: true);
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/cart_item.dart';
@@ -17,6 +19,7 @@ class CartProvider extends ChangeNotifier {
   int _loadSeq = 0;
   int? _userId;
   DateTime? _lastLoaded;
+  Future<void>? _loadFuture;
 
   final Set<int> _busyItemIds = <int>{};
   final Set<int> _addingProductIds = <int>{};
@@ -117,6 +120,7 @@ class CartProvider extends ChangeNotifier {
     _isClearing = false;
     _errorMessage = null;
     _lastLoaded = null;
+    _loadFuture = null;
     _busyItemIds.clear();
     _addingProductIds.clear();
     _selectedIds.clear();
@@ -133,7 +137,24 @@ class CartProvider extends ChangeNotifier {
     return loadCart();
   }
 
-  Future<void> loadCart() async {
+  /// Memuat ulang keranjang. Request paralel digabung agar tidak duplikat;
+  /// [force] memulai request baru setelah mutasi keranjang.
+  Future<void> loadCart({bool force = false}) {
+    if (!force) {
+      final pending = _loadFuture;
+      if (pending != null) return pending;
+    }
+    final future = _fetchCart();
+    _loadFuture = future;
+    unawaited(
+      future.whenComplete(() {
+        if (identical(_loadFuture, future)) _loadFuture = null;
+      }),
+    );
+    return future;
+  }
+
+  Future<void> _fetchCart() async {
     final seq = ++_loadSeq;
     _isLoading = true;
     _errorMessage = null;
@@ -169,7 +190,7 @@ class CartProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await ApiService.addCart(productId, quantity);
-      await loadCart();
+      await loadCart(force: true);
       // Produk yang baru ditambahkan (termasuk lewat Beli Sekarang) dipilih
       // agar langsung ikut checkout tanpa pengguna harus mencentangnya lagi.
       _selectedIds.addAll(
@@ -195,7 +216,7 @@ class CartProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await ApiService.updateCart(cartId, quantity);
-      await loadCart();
+      await loadCart(force: true);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -213,7 +234,7 @@ class CartProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await ApiService.deleteCart(cartId);
-      await loadCart();
+      await loadCart(force: true);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -231,7 +252,7 @@ class CartProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await ApiService.clearCart();
-      await loadCart();
+      await loadCart(force: true);
       return null;
     } on ApiException catch (e) {
       return e.message;

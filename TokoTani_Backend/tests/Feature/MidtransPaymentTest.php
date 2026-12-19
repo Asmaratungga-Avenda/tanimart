@@ -29,7 +29,7 @@ class MidtransPaymentTest extends TestCase
             'services.midtrans.merchant_id' => 'merchant-test',
             'services.midtrans.server_key' => 'server-key-test',
             'services.midtrans.base_url' => 'https://api.sandbox.midtrans.com',
-            'services.midtrans.enabled_banks' => ['bca', 'bni', 'bri', 'mandiri', 'permata'],
+            'services.midtrans.enabled_banks' => ['bca', 'bni', 'bri', 'mandiri', 'permata', 'qris', 'gopay', 'shopeepay'],
             'services.midtrans.expiry_hours' => 24,
             'services.midtrans.timeout' => 5,
         ]);
@@ -38,7 +38,7 @@ class MidtransPaymentTest extends TestCase
         $this->authenticateAs($this->customer);
     }
 
-    public function test_bank_list_contains_only_five_supported_banks(): void
+    public function test_bank_list_contains_eight_supported_methods(): void
     {
         $response = $this->getJson('/api/pembayaran/banks');
 
@@ -47,7 +47,10 @@ class MidtransPaymentTest extends TestCase
             ->assertJsonCount(8, 'data.banks')
             ->assertJsonPath('data.banks.0.code', 'bca')
             ->assertJsonPath('data.banks.3.code', 'mandiri')
-            ->assertJsonPath('data.banks.4.code', 'permata');
+            ->assertJsonPath('data.banks.4.code', 'permata')
+            ->assertJsonPath('data.banks.5.code', 'qris')
+            ->assertJsonPath('data.banks.6.code', 'gopay')
+            ->assertJsonPath('data.banks.7.code', 'shopeepay');
 
         foreach ($response->json('data.banks') as $bank) {
             $this->assertTrue($bank['aktif']);
@@ -115,6 +118,55 @@ class MidtransPaymentTest extends TestCase
                 && $request['payment_type'] === 'echannel'
                 && isset($request['echannel']);
         });
+    }
+
+    public function test_qris_returns_qr_url_and_instructions(): void
+    {
+        $order = $this->makeOrder();
+        $this->fakeCharge();
+
+        $response = $this->postJson("/api/pesanan/{$order->id}/pembayaran/midtrans", ['bank' => 'qris']);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.payment.bank', 'qris')
+            ->assertJsonPath('data.payment.payment_type', 'qris')
+            ->assertJsonPath('data.payment.status', 'pending')
+            ->assertJsonPath('data.payment.qr_url', 'https://app.sandbox.midtrans.com/qris/qr-code.png');
+
+        $payment = PaymentTransaction::firstOrFail();
+        $this->assertNotEmpty($payment->instructions);
+
+        Http::assertSent(function (ClientRequest $request) {
+            return str_ends_with($request->url(), '/v2/charge')
+                && $request['payment_type'] === 'qris'
+                && isset($request['qris']);
+        });
+    }
+
+    #[DataProvider('ewalletMethods')]
+    public function test_ewallet_returns_deeplink_url_and_instructions(string $bank): void
+    {
+        $order = $this->makeOrder();
+        $this->fakeCharge();
+
+        $response = $this->postJson("/api/pesanan/{$order->id}/pembayaran/midtrans", ['bank' => $bank]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.payment.bank', $bank)
+            ->assertJsonPath('data.payment.payment_type', $bank)
+            ->assertJsonPath('data.payment.status', 'pending')
+            ->assertJsonPath('data.payment.deeplink_url', "https://app.sandbox.midtrans.com/{$bank}/deeplink");
+
+        $payment = PaymentTransaction::firstOrFail();
+        $this->assertNotEmpty($payment->instructions);
+    }
+
+    public static function ewalletMethods(): array
+    {
+        return [
+            'gopay' => ['gopay'],
+            'shopeepay' => ['shopeepay'],
+        ];
     }
 
     public function test_invalid_bank_is_rejected(): void
@@ -613,7 +665,14 @@ class MidtransPaymentTest extends TestCase
                 ], 200);
             }
             $orderId = $body['transaction_details']['order_id'];
-            $bank = $body['bank_transfer']['bank'] ?? 'mandiri';
+            $paymentType = $body['payment_type'] ?? 'bank_transfer';
+            $bank = $body['bank_transfer']['bank'] ?? match ($paymentType) {
+                'echannel' => 'mandiri',
+                'qris' => 'qris',
+                'gopay' => 'gopay',
+                'shopeepay' => 'shopeepay',
+                default => 'bank_transfer',
+            };
 
             $base = [
                 'status_code' => '201',
@@ -634,6 +693,26 @@ class MidtransPaymentTest extends TestCase
 
             if ($bank === 'permata') {
                 return Http::response($base + ['permata_va_number' => '9876543210'], 200);
+            }
+
+            if ($bank === 'qris') {
+                return Http::response($base + [
+                    'actions' => [[
+                        'name' => 'generate-qr-code-v2',
+                        'method' => 'GET',
+                        'url' => 'https://app.sandbox.midtrans.com/qris/qr-code.png',
+                    ]],
+                ], 200);
+            }
+
+            if (in_array($bank, ['gopay', 'shopeepay'], true)) {
+                return Http::response($base + [
+                    'actions' => [[
+                        'name' => 'deeplink-redirect',
+                        'method' => 'GET',
+                        'url' => "https://app.sandbox.midtrans.com/{$bank}/deeplink",
+                    ]],
+                ], 200);
             }
 
             return Http::response($base + [
