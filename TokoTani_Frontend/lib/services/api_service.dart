@@ -91,15 +91,31 @@ class ApiService {
 
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
   static const String _tokenKey = 'sanctum_token';
+  static bool _unauthorizedNotified = false;
   @visibleForTesting
   static http.Client httpClient = http.Client();
   @visibleForTesting
   static Future<String?> Function()? authTokenReader;
 
+  static void resetUnauthorizedGuard() {
+    _unauthorizedNotified = false;
+  }
+
   static Future<String?> readAuthToken() =>
       authTokenReader?.call() ?? _secureStorage.read(key: _tokenKey);
 
   static Future<void> clearAuthToken() => _secureStorage.delete(key: _tokenKey);
+
+  /// Memanggil callback sesi kedaluwarsa hanya sekali sampai login berikutnya,
+  /// sehingga beberapa request paralel yang sama-sama menerima 401 tidak
+  /// memicu pembersihan sesi berulang.
+  static void _notifyUnauthorized() {
+    if (_unauthorizedNotified) return;
+    final callback = onUnauthorized;
+    if (callback == null) return;
+    _unauthorizedNotified = true;
+    callback();
+  }
 
   static Future<Map<String, String>> _headers({
     Map<String, String>? extraHeaders,
@@ -123,7 +139,10 @@ class ApiService {
     ).replace(queryParameters: query);
   }
 
-  static Map<String, dynamic> _decodeResponse(http.Response response) {
+  static Map<String, dynamic> _decodeResponse(
+    http.Response response, {
+    bool notifyUnauthorized = true,
+  }) {
     dynamic decoded;
     try {
       decoded = jsonDecode(response.body);
@@ -146,7 +165,9 @@ class ApiService {
     final isHttpSuccess =
         response.statusCode >= 200 && response.statusCode < 300;
 
-    if (response.statusCode == 401) onUnauthorized?.call();
+    if (response.statusCode == 401 && notifyUnauthorized) {
+      _notifyUnauthorized();
+    }
 
     if (!isHttpSuccess || !isSuccessStatus) {
       final code = int.tryParse('${body['code']}') ?? response.statusCode;
@@ -239,8 +260,11 @@ class ApiService {
   }
 
   static Future<void> logout() async {
-    await _send('POST', '/auth/logout');
-    await clearAuthToken();
+    try {
+      await _send('POST', '/auth/logout');
+    } finally {
+      await clearAuthToken();
+    }
   }
 
   static Future<Map<String, dynamic>> _storeAuthResponse(
@@ -252,6 +276,7 @@ class ApiService {
       throw _invalidResponse('autentikasi');
     }
     await _secureStorage.write(key: _tokenKey, value: token);
+    _unauthorizedNotified = false;
     return _requireMap(data['user'], 'profil pelanggan');
   }
 
@@ -1042,7 +1067,14 @@ class ApiService {
           );
       }
 
-      return _decodeResponse(response);
+      final notifyUnauthorized =
+          path != '/auth/login' &&
+          path != '/auth/register' &&
+          path != '/auth/logout';
+      return _decodeResponse(
+        response,
+        notifyUnauthorized: notifyUnauthorized,
+      );
     } catch (e) {
       throw _handleNetworkError(e);
     }

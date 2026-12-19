@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
@@ -6,6 +7,7 @@ import '../core/theme/app_tokens.dart';
 import '../core/utils/category_icon.dart';
 import '../core/utils/formatters.dart';
 import '../models/product.dart';
+import '../providers/cart_provider.dart';
 import 'motion/spring_press.dart';
 import 'motion/staggered_entrance.dart';
 import 'product_image.dart';
@@ -77,22 +79,31 @@ class ProductCategoryBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = productCategoryTone(context.palette, category);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
         color: tone.background,
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
-      child: Text(
-        category.toUpperCase(),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: tone.foreground,
-          fontSize: 9.5,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.4,
-          height: 1.1,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(categoryIcon(category), size: 12, color: tone.foreground),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              category.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: tone.foreground,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.4,
+                height: 1.1,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -570,7 +581,6 @@ class SliverProductGrid extends StatelessWidget {
     required this.products,
     required this.onOpen,
     required this.onAdd,
-    required this.isAdding,
     this.heroPrefix = 'grid',
     this.staggerPrefix = 'grid',
   });
@@ -578,7 +588,6 @@ class SliverProductGrid extends StatelessWidget {
   final List<Product> products;
   final ValueChanged<Product> onOpen;
   final ValueChanged<Product> onAdd;
-  final bool Function(int productId) isAdding;
 
   /// Awalan tag Hero agar tidak bentrok bila produk yang sama muncul di
   /// beberapa bagian halaman.
@@ -607,16 +616,19 @@ class SliverProductGrid extends StatelessWidget {
           ),
           delegate: SliverChildBuilderDelegate((context, index) {
             final product = products[index];
-            return StaggeredEntrance(
-              key: ValueKey<int>(product.id),
-              index: index,
-              playKey: '$staggerPrefix-${product.id}',
-              child: ProductCard(
-                product: product,
-                adding: isAdding(product.id),
-                heroTag: '$heroPrefix-${product.id}',
-                onTap: () => onOpen(product),
-                onAdd: () => onAdd(product),
+            return Selector<CartProvider, bool>(
+              selector: (_, cart) => cart.isAdding(product.id),
+              builder: (context, adding, _) => StaggeredEntrance(
+                key: ValueKey<int>(product.id),
+                index: index,
+                playKey: '$staggerPrefix-${product.id}',
+                child: ProductCard(
+                  product: product,
+                  adding: adding,
+                  heroTag: '$heroPrefix-${product.id}',
+                  onTap: () => onOpen(product),
+                  onAdd: () => onAdd(product),
+                ),
               ),
             );
           }, childCount: products.length),

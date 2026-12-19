@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../core/cache/hive_service.dart';
@@ -43,11 +45,14 @@ class OrderProvider extends ChangeNotifier {
     _details.clear();
     _isLoading = false;
     _hasLoaded = false;
+    _isFromCache = false;
     _errorMessage = null;
     _lastLoaded = null;
+    _lastUpdatedAt = null;
     _loadingDetailIds.clear();
     _busyOrderIds.clear();
     _detailErrors.clear();
+    unawaited(HiveCacheService.instance.clearOrders());
   }
 
   Future<void> loadIfStale({Duration maxAge = const Duration(seconds: 20)}) {
@@ -72,9 +77,7 @@ class OrderProvider extends ChangeNotifier {
       _isFromCache = false;
       _lastLoaded = DateTime.now();
       _lastUpdatedAt = _lastLoaded;
-      await HiveCacheService.instance.setOrders(
-        _orders.map((e) => e.toJson()).toList(),
-      );
+      await _persistCache();
     } on ApiException catch (e) {
       if (seq != _loadSeq) return;
       if (!_tryLoadFromCache()) {
@@ -183,6 +186,14 @@ class OrderProvider extends ChangeNotifier {
       next[index] = merged;
     }
     _orders = _sortNewestFirst(next);
+    _lastUpdatedAt = DateTime.now();
+    unawaited(_persistCache());
+  }
+
+  Future<void> _persistCache() async {
+    await HiveCacheService.instance.setOrders(
+      _orders.map((e) => e.toJson()).toList(),
+    );
   }
 
   OrderModel _withItems(OrderModel order, OrderModel source) => OrderModel(

@@ -183,6 +183,21 @@ class MidtransService
         $vaNumber = data_get($data, 'va_numbers.0.va_number')
             ?? $data['permata_va_number']
             ?? null;
+        $actions = is_array($data['actions'] ?? null) ? $data['actions'] : [];
+        $actionUrl = function (array $names) use ($actions): ?string {
+            foreach ($actions as $action) {
+                if (is_array($action) && in_array($action['name'] ?? '', $names, true)) {
+                    $url = $action['url'] ?? null;
+                    if (is_string($url) && trim($url) !== '') {
+                        return $url;
+                    }
+                }
+            }
+
+            return null;
+        };
+        $qrUrl = $actionUrl(['generate-qr-code-v2', 'generate-qr-code']);
+        $deeplinkUrl = $actionUrl(['deeplink-redirect']);
         $expiry = $data['expiry_time'] ?? null;
         if ($expiry === null && $data['transaction_time'] ?? null) {
             $expiry = Carbon::parse($data['transaction_time'])
@@ -198,6 +213,8 @@ class MidtransService
             'va_number' => $vaNumber,
             'bill_key' => $data['bill_key'] ?? null,
             'biller_code' => $data['biller_code'] ?? null,
+            'qr_url' => $qrUrl,
+            'deeplink_url' => $deeplinkUrl,
             'transaction_time' => $this->parseDateTime($data['transaction_time'] ?? null),
             'expiry_time' => $this->parseDateTime($expiry),
         ];

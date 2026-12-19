@@ -361,9 +361,12 @@ class _PaymentCodeFieldState extends State<PaymentCodeField> {
 /// Hitung mundur dari `expiry_time` backend. Berhenti di nol, tidak pernah
 /// memperpanjang waktu sendiri.
 class PaymentCountdown extends StatefulWidget {
-  const PaymentCountdown({super.key, required this.expiryTime});
+  const PaymentCountdown({super.key, required this.expiryTime, this.now});
 
   final String? expiryTime;
+
+  /// Sumber waktu yang dapat diganti pada pengujian timer.
+  final DateTime Function()? now;
 
   @override
   State<PaymentCountdown> createState() => _PaymentCountdownState();
@@ -372,6 +375,8 @@ class PaymentCountdown extends StatefulWidget {
 class _PaymentCountdownState extends State<PaymentCountdown> {
   Timer? _timer;
   Duration _remaining = Duration.zero;
+
+  DateTime get _currentTime => (widget.now ?? DateTime.now)();
 
   DateTime? get _expiry {
     final raw = widget.expiryTime?.trim();
@@ -383,7 +388,7 @@ class _PaymentCountdownState extends State<PaymentCountdown> {
   void initState() {
     super.initState();
     _sync(notify: false);
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _sync());
+    _startTimer();
   }
 
   @override
@@ -391,6 +396,7 @@ class _PaymentCountdownState extends State<PaymentCountdown> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.expiryTime != widget.expiryTime) {
       _sync(notify: false);
+      _startTimer();
     }
   }
 
@@ -400,16 +406,32 @@ class _PaymentCountdownState extends State<PaymentCountdown> {
     super.dispose();
   }
 
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = null;
+    if (_expiry == null || _remaining == Duration.zero) return;
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _sync());
+  }
+
   void _sync({bool notify = true}) {
     final expiry = _expiry;
-    if (expiry == null) return;
-    final next = expiry.difference(DateTime.now());
+    if (expiry == null) {
+      _timer?.cancel();
+      _remaining = Duration.zero;
+      return;
+    }
+    final next = expiry.difference(_currentTime);
     final clamped = next.isNegative ? Duration.zero : next;
     if (!notify) {
       _remaining = clamped;
       return;
     }
-    if (clamped.inSeconds == _remaining.inSeconds) return;
+    if (clamped == Duration.zero) {
+      _timer?.cancel();
+      _timer = null;
+    }
+    final expiredNow = clamped == Duration.zero && _remaining != Duration.zero;
+    if (!expiredNow && clamped.inSeconds == _remaining.inSeconds) return;
     if (!mounted) return;
     setState(() => _remaining = clamped);
   }

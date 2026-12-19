@@ -72,7 +72,7 @@ return [
         'base_url' => rtrim((string) env('MIDTRANS_BASE_URL', 'https://api.sandbox.midtrans.com'), '/'),
         'enabled_banks' => array_values(array_filter(array_map(
             'trim',
-            explode(',', (string) env('MIDTRANS_ENABLED_BANKS', 'bca,bni,bri,mandiri,permata'))
+            explode(',', (string) env('MIDTRANS_ENABLED_BANKS', 'bca,bni,bri,mandiri,permata,qris,gopay,shopeepay'))
         ))),
         'expiry_hours' => (int) env('MIDTRANS_EXPIRY_HOURS', 24),
         'timeout' => (int) env('MIDTRANS_TIMEOUT', 20),

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Cart;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class CartController extends Controller
@@ -119,46 +120,61 @@ class CartController extends Controller
             );
         }
 
-        $product = Product::find($productId);
+        $result = DB::transaction(function () use ($customerId, $productId, $quantity) {
+            $product = Product::lockForUpdate()->find($productId);
 
-        if (! $product->tersedia || $product->stok <= 0) {
-            return $this->jsonResponse(
-                'gagal',
-                409,
-                "Produk {$product->nama} saat ini tidak tersedia atau stok habis."
-            );
+            if (! $product) {
+                return ['error' => $this->jsonResponse('gagal', 422, 'Produk tidak ditemukan.')];
+            }
+
+            if (! $product->tersedia || $product->stok <= 0) {
+                return ['error' => $this->jsonResponse(
+                    'gagal',
+                    409,
+                    "Produk {$product->nama} saat ini tidak tersedia atau stok habis."
+                )];
+            }
+
+            $existing = Cart::where('customer_id', $customerId)
+                ->where('product_id', $productId)
+                ->lockForUpdate()
+                ->first();
+
+            $desiredQty = $existing ? ($existing->quantity + (int) $quantity) : (int) $quantity;
+
+            if ($desiredQty > $product->stok) {
+                return ['error' => $this->jsonResponse(
+                    'gagal',
+                    409,
+                    "Stok untuk '{$product->nama}' tidak mencukupi (tersedia: {$product->stok})."
+                )];
+            }
+
+            if ($existing) {
+                $existing->update(['quantity' => $desiredQty]);
+                $cart = $existing;
+            } else {
+                $cart = Cart::create([
+                    'customer_id' => $customerId,
+                    'product_id' => $productId,
+                    'quantity' => $desiredQty,
+                ]);
+            }
+
+            $cart->setRelation('product', $product);
+
+            return ['cart' => $cart, 'existing' => (bool) $existing];
+        }, 5);
+
+        if (isset($result['error'])) {
+            return $result['error'];
         }
 
-        $existing = Cart::where('customer_id', $customerId)
-            ->where('product_id', $productId)
-            ->first();
-
-        $desiredQty = $existing ? ($existing->quantity + (int) $quantity) : (int) $quantity;
-
-        if ($desiredQty > $product->stok) {
-            return $this->jsonResponse(
-                'gagal',
-                409,
-                "Stok untuk '{$product->nama}' tidak mencukupi (tersedia: {$product->stok})."
-            );
-        }
-
-        if ($existing) {
-            $existing->update(['quantity' => $desiredQty]);
-            $cart = $existing;
-        } else {
-            $cart = Cart::create([
-                'customer_id' => $customerId,
-                'product_id' => $productId,
-                'quantity' => $desiredQty,
-            ]);
-        }
-
-        $cart->load('product');
+        $cart = $result['cart'];
 
         return $this->jsonResponse(
             'sukses',
-            $existing ? 200 : 201,
+            $result['existing'] ? 200 : 201,
             'Produk berhasil ditambahkan ke keranjang',
             [
                 'id' => $cart->id,

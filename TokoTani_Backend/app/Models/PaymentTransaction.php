@@ -69,6 +69,10 @@ class PaymentTransaction extends Model
         'raw_response',
         'raw_notification',
         'notification_hash',
+        'attempt',
+        'failure_reason',
+        'notification_count',
+        'fraud_status',
     ];
 
     protected function casts(): array
@@ -163,6 +167,27 @@ class PaymentTransaction extends Model
                 'Masukkan nomor Virtual Account yang tertera.',
                 'Masukkan nominal sesuai total pembayaran.',
                 'Periksa data lalu selesaikan pembayaran.',
+            ];
+        }
+
+        if ($this->bank === 'qris') {
+            return [
+                'Buka aplikasi pembayaran yang mendukung QRIS.',
+                'Pindai kode QR yang tertera pada halaman pembayaran.',
+                'Pastikan nama merchant dan nominal sesuai pesanan.',
+                'Selesaikan pembayaran melalui aplikasi tersebut.',
+                'Status pembayaran diperbarui setelah penyedia mengonfirmasi.',
+            ];
+        }
+
+        if (in_array($this->bank, ['gopay', 'shopeepay'], true)) {
+            $label = $this->bank === 'gopay' ? 'GoPay' : 'ShopeePay';
+
+            return [
+                "Buka tautan pembayaran {$label} yang tertera atau pindai kode QR-nya.",
+                "Pastikan saldo {$label} mencukupi total pembayaran.",
+                'Konfirmasi pembayaran di aplikasi.',
+                'Kembali ke TaniMart dan periksa status pembayaran.',
             ];
         }
 

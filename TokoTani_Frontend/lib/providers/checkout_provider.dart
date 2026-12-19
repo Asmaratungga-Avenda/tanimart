@@ -61,20 +61,25 @@ class CheckoutProvider extends ChangeNotifier {
   }) async {
     final key = _idempotencyKey ??= _newKey();
     _draftStatus = CheckoutDraftStatus.draftTersimpan;
-    await HiveCacheService.instance.setCheckoutDraft({
-      'nama': nama,
-      'telepon': telepon,
-      'alamat': alamat,
-      'catatan': catatan,
-      'idempotency_key': key,
-      'status': _draftStatus.name,
-      'saved_at': DateTime.now().toIso8601String(),
-    });
+    await HiveCacheService.instance.setCheckoutDraft(
+      {
+        'nama': nama,
+        'telepon': telepon,
+        'alamat': alamat,
+        'catatan': catatan,
+        'idempotency_key': key,
+        'status': _draftStatus.name,
+        'saved_at': DateTime.now().toIso8601String(),
+      },
+      userId: _auth.userId,
+    );
     _notify();
   }
 
   Map<String, dynamic>? loadDraft() {
-    final draft = HiveCacheService.instance.getCheckoutDraft();
+    final draft = HiveCacheService.instance.getCheckoutDraft(
+      userId: _auth.userId,
+    );
     if (draft != null) {
       final key = draft['idempotency_key']?.toString();
       if (key != null && key.isNotEmpty) {
@@ -89,7 +94,8 @@ class CheckoutProvider extends ChangeNotifier {
     _draftStatus = cancelled
         ? CheckoutDraftStatus.dibatalkan
         : CheckoutDraftStatus.none;
-    await HiveCacheService.instance.clearCheckoutDraft();
+    _idempotencyKey = null;
+    await HiveCacheService.instance.clearCheckoutDraft(userId: _auth.userId);
     _notify();
   }
 
@@ -242,9 +248,15 @@ class CheckoutProvider extends ChangeNotifier {
         throw const FormatException('Respons pesanan tidak dikenali.');
       }
       final order = OrderModel.fromJson(Map<String, dynamic>.from(data));
-      _idempotencyKey = null;
+      await clearDraft();
+      _courier = null;
+      _payment = null;
+      _deliveryLocation = null;
+      _serverErrors = const {};
+      _conflictMessage = null;
+      _generalError = null;
       _orders.upsert(order);
-      unawaited(_cart.loadCart());
+      unawaited(_orders.loadOrders());
       unawaited(
         AddressStore.save(
           _auth.userId,
@@ -262,6 +274,7 @@ class CheckoutProvider extends ChangeNotifier {
           ),
         ),
       );
+      await _cart.loadCart(force: true);
       return order;
     } on ApiException catch (e) {
       if (_disposed) return null;
@@ -272,14 +285,14 @@ class CheckoutProvider extends ChangeNotifier {
       } else if (e.statusCode == 409) {
         _idempotencyKey = null;
         _conflictMessage = e.message;
-        unawaited(_cart.loadCart());
+        unawaited(_cart.loadCart(force: true));
       } else {
         _generalError = e.message;
       }
       return null;
     } on FormatException {
       if (_disposed) return null;
-      unawaited(_cart.loadCart());
+      unawaited(_cart.loadCart(force: true));
       _generalError =
           'Pesanan kemungkinan sudah dibuat, tetapi rinciannya belum terbaca. '
           'Periksa tab Pesanan sebelum mencoba lagi.';

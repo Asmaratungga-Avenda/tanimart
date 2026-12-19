@@ -20,6 +20,11 @@ class Order extends Model
         return '#TRX' . str_pad($this->id, 10, '0', STR_PAD_LEFT);
     }
 
+    protected $hidden = [
+        'idempotency_key',
+        'idempotency_request_hash',
+    ];
+
     protected $fillable = [
         'customer_id',
         'pelanggan_id',
@@ -49,6 +54,7 @@ class Order extends Model
         'tiba_at',
         'selesai_at',
         'idempotency_key',
+        'idempotency_request_hash',
     ];
 
     protected function casts(): array
@@ -64,6 +70,10 @@ class Order extends Model
             'dikirim_at' => 'datetime',
             'tiba_at' => 'datetime',
             'selesai_at' => 'datetime',
+            'cancellation_requested_at' => 'datetime',
+            'cancellation_admin_approved_at' => 'datetime',
+            'cancellation_user_confirmed_at' => 'datetime',
+            'cancellation_history' => 'array',
             'payment_status' => 'string',
         ];
     }

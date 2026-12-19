@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\MidtransException;
 use App\Models\Order;
+use App\Models\PaymentTransaction;
 use App\Services\MidtransService;
 use App\Services\PaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class PaymentController extends Controller
 {
@@ -40,7 +42,7 @@ class PaymentController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'bank' => 'required|string|in:bca,bni,bri,mandiri,permata',
+            'bank' => ['required', 'string', Rule::in(array_keys(PaymentTransaction::BANKS))],
         ]);
         if ($validator->fails()) {
             return $this->jsonResponse('gagal', 422, 'Validasi gagal', null, $validator->errors());

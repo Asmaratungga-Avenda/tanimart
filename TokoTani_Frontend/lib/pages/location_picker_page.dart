@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
 import '../models/delivery_location.dart';
+import '../models/destination_resolution.dart';
 import '../models/location_selection.dart';
 import '../providers/location_picker_provider.dart';
 import '../services/location_service.dart';
@@ -150,7 +151,6 @@ class _LocationPickerViewState extends State<_LocationPickerView> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<LocationPickerProvider>();
     final palette = context.palette;
     final text = Theme.of(context).textTheme;
 
@@ -175,95 +175,164 @@ class _LocationPickerViewState extends State<_LocationPickerView> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
-                    controller: _searchController,
-                    onChanged: provider.onQueryChanged,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      hintText: 'Cari alamat atau nama tempat',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      suffixIcon: provider.isSearching
-                          ? const Padding(
-                              padding: EdgeInsets.all(14),
-                              child: SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              ),
-                            )
-                          : IconButton(
-                              tooltip: 'Gunakan lokasi saya',
-                              onPressed: provider.isLocating
-                                  ? null
-                                  : _useCurrentLocation,
-                              icon: provider.isLocating
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
+                  Selector<
+                    LocationPickerProvider,
+                    ({
+                      bool isSearching,
+                      bool isLocating,
+                      String? searchError,
+                      List<LocationSuggestion> suggestions,
+                    })
+                  >(
+                    selector: (_, provider) => (
+                      isSearching: provider.isSearching,
+                      isLocating: provider.isLocating,
+                      searchError: provider.searchError,
+                      suggestions: provider.suggestions,
+                    ),
+                    builder: (context, state, _) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TextField(
+                            controller: _searchController,
+                            onChanged: _provider!.onQueryChanged,
+                            textInputAction: TextInputAction.search,
+                            decoration: InputDecoration(
+                              hintText: 'Cari alamat atau nama tempat',
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              suffixIcon: state.isSearching
+                                  ? const Padding(
+                                      padding: EdgeInsets.all(14),
+                                      child: SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
                                       ),
                                     )
-                                  : const Icon(Icons.my_location),
+                                  : IconButton(
+                                      tooltip: 'Gunakan lokasi saya',
+                                      onPressed: state.isLocating
+                                          ? null
+                                          : _useCurrentLocation,
+                                      icon: state.isLocating
+                                          ? const SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Icon(Icons.my_location),
+                                    ),
                             ),
-                    ),
-                  ),
-                  if (provider.searchError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6, left: 12),
-                      child: Text(
-                        provider.searchError!,
-                        style: text.bodySmall?.copyWith(color: palette.danger),
-                      ),
-                    ),
-                  if (provider.suggestions.isNotEmpty)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 140),
-                      child: Card(
-                        margin: const EdgeInsets.only(top: 6),
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: provider.suggestions.length,
-                          separatorBuilder: (_, _) => const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            final suggestion = provider.suggestions[index];
-                            return ListTile(
-                              dense: true,
-                              leading: const Icon(Icons.place_outlined),
-                              title: Text(
-                                suggestion.address,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                          ),
+                          if (state.searchError != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6, left: 12),
+                              child: Text(
+                                state.searchError!,
+                                style: text.bodySmall?.copyWith(
+                                  color: palette.danger,
+                                ),
                               ),
-                              onTap: () => _chooseSuggestion(suggestion),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
+                            ),
+                          if (state.suggestions.isNotEmpty)
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 140),
+                              child: Card(
+                                margin: const EdgeInsets.only(top: 6),
+                                child: ListView.separated(
+                                  shrinkWrap: true,
+                                  itemCount: state.suggestions.length,
+                                  separatorBuilder: (_, _) =>
+                                      const Divider(height: 1),
+                                  itemBuilder: (context, index) {
+                                    final suggestion = state.suggestions[index];
+                                    return ListTile(
+                                      dense: true,
+                                      leading: const Icon(Icons.place_outlined),
+                                      title: Text(
+                                        suggestion.address,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      onTap: () => _chooseSuggestion(suggestion),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
                 ],
               ),
             ),
             Expanded(
-              child: provider.location == null
-                  ? _MapPrompt(
+              child: Selector<
+                LocationPickerProvider,
+                ({
+                  DeliveryLocation? location,
+                  bool isLocating,
+                  String? locationError,
+                  bool mapTileError,
+                  int mapTileRetry,
+                })
+              >(
+                selector: (_, provider) => (
+                  location: provider.location,
+                  isLocating: provider.isLocating,
+                  locationError: provider.locationError,
+                  mapTileError: provider.mapTileError,
+                  mapTileRetry: provider.mapTileRetry,
+                ),
+                builder: (context, state, _) {
+                  if (state.location == null) {
+                    return _MapPrompt(
                       onUseCurrentLocation: _useCurrentLocation,
-                      isLocating: provider.isLocating,
-                      message: provider.locationError,
-                    )
-                  : _buildMap(provider, palette),
+                      isLocating: state.isLocating,
+                      message: state.locationError,
+                    );
+                  }
+                  return _buildMap(_provider!, palette);
+                },
+              ),
             ),
-            _locationDetails(provider, palette, text),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: provider.canConfirm ? _confirmLocation : null,
-                  icon: const Icon(Icons.check_rounded),
-                  label: const Text('Gunakan Lokasi Ini'),
+            Selector<
+              LocationPickerProvider,
+              ({
+                DeliveryLocation? location,
+                bool isResolvingAddress,
+                bool isMatchingDestination,
+                DestinationResolution? destinationResolution,
+                String? locationError,
+              })
+            >(
+              selector: (_, provider) => (
+                location: provider.location,
+                isResolvingAddress: provider.isResolvingAddress,
+                isMatchingDestination: provider.isMatchingDestination,
+                destinationResolution: provider.destinationResolution,
+                locationError: provider.locationError,
+              ),
+              builder: (context, _, _) =>
+                  _locationDetails(_provider!, palette, text),
+            ),
+            Selector<LocationPickerProvider, bool>(
+              selector: (_, provider) => provider.canConfirm,
+              builder: (context, canConfirm, _) => Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: canConfirm ? _confirmLocation : null,
+                    icon: const Icon(Icons.check_rounded),
+                    label: const Text('Gunakan Lokasi Ini'),
+                  ),
                 ),
               ),
             ),

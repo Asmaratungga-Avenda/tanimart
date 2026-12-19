@@ -46,7 +46,10 @@ class TaniMartApp extends StatelessWidget {
           create: (_) => OrderProvider(),
           update: (_, auth, orders) => orders!..bindUser(auth.userId),
         ),
-        ChangeNotifierProvider(create: (_) => PaymentProvider()),
+        ChangeNotifierProxyProvider<AuthProvider, PaymentProvider>(
+          create: (_) => PaymentProvider(),
+          update: (_, auth, payment) => payment!..bindUser(auth.userId),
+        ),
       ],
       child: _AppView(home: home),
     );
