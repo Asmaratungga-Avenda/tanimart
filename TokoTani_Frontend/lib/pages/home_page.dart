@@ -13,6 +13,7 @@ import '../models/product.dart';
 import '../providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/navigation_provider.dart';
+import '../providers/notification_provider.dart';
 import '../providers/product_provider.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_search_field.dart';
@@ -26,6 +27,7 @@ import '../widgets/section_header.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/state_views.dart';
 import 'product_detail_page.dart';
+import 'notification_page.dart';
 
 /// Beranda: sapaan, pencarian, kategori, banner promo, pilihan hari ini, dan
 /// katalog ringkas. Komponen yang dipakai di sini (ubin kategori, kartu
@@ -107,6 +109,10 @@ class _HomePageState extends State<HomePage> {
     final displayName = context.select<AuthProvider, String>(
       (a) => a.displayName,
     );
+    final cartCount = context.select<CartProvider, int>(
+      (cart) => cart.badgeCount,
+    );
+    final notifications = context.watch<NotificationProvider>();
     final p = context.palette;
 
     final latest = products.where((e) => e.isAvailable).toList()
@@ -311,28 +317,25 @@ class _HomePageState extends State<HomePage> {
               SliverToBoxAdapter(
                 child: StaggeredEntrance(
                   playKey: 'home-top',
-                  child: Selector<CartProvider, int>(
-                    selector: (_, cart) => cart.badgeCount,
-                    builder: (context, cartCount, _) => _HomeHeader(
-                      greeting: _greeting,
-                      name: displayName.isEmpty
-                          ? 'Sahabat TaniMart'
-                          : displayName,
-                      initial: initial,
-                      cartCount: cartCount,
-                      search: _search,
-                      onCart: () => context
-                          .read<NavigationProvider>()
-                          .select(AppTab.cart),
-                      onAccount: () => context
-                          .read<NavigationProvider>()
-                          .select(AppTab.account),
-                      onSearch: (value) => _openCatalog(query: value.trim()),
-                      onSort: (sort) {
-                        context.read<ProductProvider>().setSort(sort);
-                        _openCatalog();
-                      },
+                  child: _HomeHeader(
+                    greeting: _greeting,
+                    name: displayName.isEmpty
+                        ? 'Sahabat TaniMart'
+                        : displayName,
+                    initial: initial,
+                    cartCount: cartCount,
+                    notificationCount: notifications.unreadCount,
+                    search: _search,
+                    onCart: () =>
+                        context.read<NavigationProvider>().select(AppTab.cart),
+                    onAccount: () => context.read<NavigationProvider>().select(
+                      AppTab.account,
                     ),
+                    onSearch: (value) => _openCatalog(query: value.trim()),
+                    onSort: (sort) {
+                      context.read<ProductProvider>().setSort(sort);
+                      _openCatalog();
+                    },
                   ),
                 ),
               ),
@@ -388,6 +391,17 @@ class _HomePageState extends State<HomePage> {
               SliverToBoxAdapter(
                 child: StaggeredEntrance(
                   index: 1,
+                  playKey: 'home-counter',
+                  child: _CounterBar(
+                    totalProduk: products.where((p) => p.isAvailable).length,
+                    cartCount: cartCount,
+                    totalKategori: categories.length,
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: StaggeredEntrance(
+                  index: 1,
                   playKey: 'home-banner',
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -425,6 +439,7 @@ class _HomeHeader extends StatelessWidget {
     required this.name,
     required this.initial,
     required this.cartCount,
+    required this.notificationCount,
     required this.search,
     required this.onCart,
     required this.onAccount,
@@ -436,6 +451,7 @@ class _HomeHeader extends StatelessWidget {
   final String name;
   final String initial;
   final int cartCount;
+  final int notificationCount;
   final TextEditingController search;
   final VoidCallback onCart;
   final VoidCallback onAccount;
@@ -484,6 +500,15 @@ class _HomeHeader extends StatelessWidget {
                     tooltip: 'Buka keranjang',
                     badge: cartCount,
                     onTap: onCart,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  _HeaderIconButton(
+                    icon: Icons.notifications_outlined,
+                    tooltip: 'Notifikasi',
+                    badge: notificationCount,
+                    onTap: () => Navigator.of(context).push(
+                      AppRoute<void>(builder: (_) => const NotificationPage()),
+                    ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   SpringPress(
@@ -738,8 +763,7 @@ class _BudgetList extends StatelessWidget {
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Selector<CartProvider, bool>(
-                        selector: (_, cart) =>
-                            cart.isAdding(products[i].id),
+                        selector: (_, cart) => cart.isAdding(products[i].id),
                         builder: (_, adding, _) => AddToCartButton(
                           enabled: products[i].isAvailable,
                           loading: adding,
@@ -849,6 +873,119 @@ class _ShippingBand extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bar penghitung ringan di Beranda: total produk tersedia, jumlah item
+/// keranjang, dan jumlah kategori. Data diambil dari state in-memory/cache
+/// tanpa request API tambahan (PRD Second Section 4.1).
+class _CounterBar extends StatelessWidget {
+  const _CounterBar({
+    required this.totalProduk,
+    required this.cartCount,
+    required this.totalKategori,
+  });
+
+  final int totalProduk;
+  final int cartCount;
+  final int totalKategori;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      child: Row(
+        children: [
+          _CounterItem(
+            label: 'Produk Tersedia',
+            value: totalProduk.toString(),
+            icon: Icons.inventory_2_outlined,
+            color: p.brand,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          _CounterItem(
+            label: 'Di Keranjang',
+            value: cartCount.toString(),
+            icon: Icons.shopping_bag_outlined,
+            color: p.warning,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          _CounterItem(
+            label: 'Kategori',
+            value: totalKategori.toString(),
+            icon: Icons.category_outlined,
+            color: p.accent,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CounterItem extends StatelessWidget {
+  const _CounterItem({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: p.card,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: p.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, size: 18, color: color),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  value,
+                  style: text.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: p.textPrimary,
+                  ),
+                ),
+                Text(
+                  label,
+                  style: text.bodySmall?.copyWith(color: p.textSecondary),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

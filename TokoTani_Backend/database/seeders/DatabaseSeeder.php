@@ -12,8 +12,8 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         if (! app()->isProduction()) {
-            User::firstOrCreate(
-                ['email' => 'admin@tokotani.test'],
+            User::updateOrCreate(
+                ['email' => 'Admin@tokotani.com'],
                 [
                     'name' => 'Admin TaniMart',
                     'password' => 'password',
@@ -21,8 +21,8 @@ class DatabaseSeeder extends Seeder
                 ],
             );
 
-            User::firstOrCreate(
-                ['email' => 'user@tokotani.test'],
+            User::updateOrCreate(
+                ['email' => 'User@tokotani.com'],
                 [
                     'name' => 'Pelanggan TaniMart',
                     'password' => 'password',
