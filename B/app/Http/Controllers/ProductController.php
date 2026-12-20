@@ -78,7 +78,9 @@ class ProductController extends Controller
             );
         }
 
-        $query = Product::query();
+        $query = Product::query()
+            ->withCount('ratings')
+            ->withAvg('ratings', 'rating');
 
         if ($request->filled('kategori')) {
             $query->where('kategori', $request->input('kategori'));
@@ -110,7 +112,9 @@ class ProductController extends Controller
 
     public function show($id)
     {
-        $product = Product::find($id);
+        $product = Product::withCount('ratings')
+            ->withAvg('ratings', 'rating')
+            ->find($id);
 
         if (!$product) {
             return $this->jsonResponse(

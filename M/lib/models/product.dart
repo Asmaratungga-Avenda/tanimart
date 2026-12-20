@@ -9,6 +9,8 @@ class Product {
   final String satuanJual;
   final bool mudahRusak;
   final String? foto;
+  final double ratingRataRata;
+  final int jumlahRating;
 
   const Product({
     required this.id,
@@ -21,6 +23,8 @@ class Product {
     required this.satuanJual,
     required this.mudahRusak,
     this.foto,
+    this.ratingRataRata = 0,
+    this.jumlahRating = 0,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) {
@@ -53,6 +57,8 @@ class Product {
 
     final harga = int.tryParse('${json['harga'] ?? 0}') ?? 0;
     final stok = int.tryParse('${json['stok'] ?? 0}') ?? 0;
+    final ratingRata = double.tryParse('${json['rating_rata_rata'] ?? 0}') ?? 0;
+    final jumlahRating = int.tryParse('${json['jumlah_rating'] ?? 0}') ?? 0;
 
     return Product(
       id: int.tryParse('${json['id']}') ?? 0,
@@ -65,8 +71,25 @@ class Product {
       satuanJual: '${json['satuan_jual'] ?? 'kg'}',
       mudahRusak: isMudahRusak,
       foto: foto,
+      ratingRataRata: ratingRata.clamp(0, 5).toDouble(),
+      jumlahRating: jumlahRating < 0 ? 0 : jumlahRating,
     );
   }
+
+  Product copyWith({double? ratingRataRata, int? jumlahRating}) => Product(
+    id: id,
+    nama: nama,
+    harga: harga,
+    kategori: kategori,
+    stok: stok,
+    tersedia: tersedia,
+    deskripsi: deskripsi,
+    satuanJual: satuanJual,
+    mudahRusak: mudahRusak,
+    foto: foto,
+    ratingRataRata: ratingRataRata ?? this.ratingRataRata,
+    jumlahRating: jumlahRating ?? this.jumlahRating,
+  );
 
   /// Produk dapat dibeli jika tersedia dan stok masih ada.
   bool get isAvailable => tersedia && stok > 0;
@@ -85,5 +108,7 @@ class Product {
     'gambar': foto,
     'gambar_url': foto,
     'image_url': foto,
+    'rating_rata_rata': ratingRataRata,
+    'jumlah_rating': jumlahRating,
   };
 }
