@@ -9,6 +9,7 @@ import '../core/navigation/app_route.dart';
 import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/utils/category_icon.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/order_status.dart';
 import '../core/utils/ui.dart';
@@ -1340,6 +1341,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
                                       ColoredBox(color: p.sunken),
                                       ProductImage(
                                         url: item.foto,
+                                        assetPath: productAsset(item.nama),
                                         cacheWidth: 160,
                                       ),
                                     ],
