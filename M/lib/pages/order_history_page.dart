@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/navigation/app_route.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/utils/category_icon.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/order_status.dart';
 import '../models/order.dart';
@@ -273,6 +274,10 @@ class _OrderCard extends StatelessWidget {
                       height: 52,
                       child: ProductImage(
                         url: item.product?.foto ?? item.fotoProduk,
+                        assetPath: productAsset(
+                          item.namaProduk,
+                          category: item.product?.kategori,
+                        ),
                         cacheWidth: 160,
                         borderRadius: BorderRadius.circular(AppRadius.sm + 2),
                       ),

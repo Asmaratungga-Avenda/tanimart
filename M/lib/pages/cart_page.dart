@@ -5,6 +5,7 @@ import '../core/navigation/app_route.dart';
 import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/utils/category_icon.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/ui.dart';
 import '../models/cart_item.dart';
@@ -384,7 +385,11 @@ class _CartTile extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            ProductImage(url: item.foto, cacheWidth: 240),
+                            ProductImage(
+                              url: item.foto,
+                              assetPath: productAsset(item.nama),
+                              cacheWidth: 240,
+                            ),
                             if (outOfStock)
                               ColoredBox(
                                 color: p.background.withValues(alpha: 0.6),
