@@ -1,0 +1,25 @@
+﻿### server3.tanimart.com fail2ban config test
+OK: configuration test is successful
+Created symlink /etc/systemd/system/multi-user.target.wants/fail2ban.service ÔåÆ /usr/lib/systemd/system/fail2ban.service.
+### server3.tanimart.com service status
+active
+enabled
+### server3.tanimart.com jail status
+Status for the jail: sshd
+|- Filter
+|  |- Currently failed:	2
+|  |- Total failed:	12
+|  `- Journal matches:	_SYSTEMD_UNIT=sshd.service + _COMM=sshd
+`- Actions
+   |- Currently banned:	2
+   |- Total banned:	2
+   `- Banned IP list:	177.75.235.46 202.165.25.8
+### server3.tanimart.com dummy ban test (192.0.2.123, TEST-NET-1)
+1
+rule family="ipv4" source address="202.165.25.8" port port="ssh" protocol="tcp" reject type="icmp-port-unreachable"
+rule family="ipv4" source address="192.0.2.123" port port="ssh" protocol="tcp" reject type="icmp-port-unreachable"
+rule family="ipv4" source address="177.75.235.46" port port="ssh" protocol="tcp" reject type="icmp-port-unreachable"
+1
+### server3.tanimart.com rich rules after unban
+rule family="ipv4" source address="202.165.25.8" port port="ssh" protocol="tcp" reject type="icmp-port-unreachable"
+rule family="ipv4" source address="177.75.235.46" port port="ssh" protocol="tcp" reject type="icmp-port-unreachable"

@@ -1,0 +1,122 @@
+﻿### host=server1.tanimart.com date=2026-12-20T11:00:34+07:00
+== per-file secure log counts ==
+/var/log/secure lines=3578 failed_password=709 invalid_user=505 failed_auth_total=709 accepted=32
+/var/log/secure-20261216 lines=251 failed_password=5 invalid_user=1 failed_auth_total=5 accepted=14
+/var/log/secure-20261220 lines=88439 failed_password=22585 invalid_user=9824 failed_auth_total=22604 accepted=6
+== totals across /var/log/secure* ==
+first=Dec 20 03:09:15  last=Dec 20 03:06:59 
+failed_password=23299
+invalid_user=10330
+failed_auth_total=23318
+accepted_total=52
+repeated_auth_failures=0
+connection_closed_preauth=19047
+== journal (retention) ==
+journal_first=-- Logs begin at Wed 2026
+journal_failed_password=21009
+journal_accepted=39
+== failed auth by source IP (secure*) top 15 ==
+   8151 151.185.58.214
+   2145 91.236.116.50
+   1446 223.123.92.81
+   1446 162.35.37.153
+   1028 103.214.74.137
+   1000 77.239.124.212
+   1000 77.239.124.158
+   1000 77.239.124.152
+    998 77.239.124.156
+    994 77.239.124.235
+    873 54.191.67.119
+    873 125.209.70.5
+    828 103.214.74.136
+    741 205.185.126.219
+    741 113.142.60.99
+unique_failed_source_ips=131
+== failed auth per day ==
+      1 Dec 14
+      5 Dec 15
+   5609 Dec 16
+   8295 Dec 17
+   7122 Dec 18
+   1430 Dec 19
+    837 Dec 20
+== accepted logins (normalized, with counts) ==
+      2 Accepted password for root from 10.0.0.1 ssh2
+      1 Accepted password for root from 103.156.236.116 ssh2
+      2 Accepted password for root from 103.156.236.12 ssh2
+      3 Accepted password for root from 103.156.236.57 ssh2
+      3 Accepted password for root from 103.156.236.88 ssh2
+      1 Accepted password for root from 103.157.70.19 ssh2
+      9 Accepted password for root from 125.166.13.31 ssh2
+      2 Accepted password for root from 42.111.98.20 ssh2
+     29 Accepted publickey for root from 125.166.13.31 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+== accepted logins NOT from 125.166.13.31 ==
+Dec 13 04:36:08 localhost sshd[4904]: Accepted password for root from 103.156.236.12 port 35006 ssh2
+Dec 13 04:45:39 localhost sshd[2803]: Accepted password for root from 103.156.236.12 port 56130 ssh2
+Dec 13 04:53:32 localhost sshd[4951]: Accepted password for root from 42.111.98.20 port 48996 ssh2
+Dec 13 05:06:18 localhost sshd[1207]: Accepted password for root from 42.111.98.20 port 54242 ssh2
+Dec 13 05:20:53 localhost sshd[1606]: Accepted password for root from 103.156.236.88 port 39106 ssh2
+Dec 13 05:30:24 localhost sshd[1659]: Accepted password for root from 103.156.236.88 port 48548 ssh2
+Dec 14 04:33:28 localhost sshd[942]: Accepted password for root from 103.156.236.88 port 52398 ssh2
+Dec 16 03:59:46 localhost sshd[885]: Accepted password for root from 103.156.236.116 port 60838 ssh2
+Dec 16 11:33:35 localhost sshd[893]: Accepted password for root from 103.156.236.57 port 56412 ssh2
+Dec 16 12:14:24 localhost sshd[896]: Accepted password for root from 103.156.236.57 port 56402 ssh2
+Dec 17 03:35:52 localhost sshd[882]: Accepted password for root from 103.156.236.57 port 54114 ssh2
+Jun 11 03:42:19 New-Template-alma-8 sshd[825]: Accepted password for root from 103.157.70.19 port 56862 ssh2
+Dec  5 07:45:34 alma-8 sshd[917]: Accepted password for root from 10.0.0.1 port 42422 ssh2
+Dec  5 07:51:01 alma-8 sshd[847]: Accepted password for root from 10.0.0.1 port 57022 ssh2
+count_non_whitelisted_accepted=14
+== sshd log lines mentioning accepted key fingerprints ==
+     29 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+== su/sudo events (last 15) ==
+== users with login shell ==
+root:0:/root:/bin/bash
+== accounts with usable password hash (no hash shown) ==
+root (hash set)
+bin (no password login)
+daemon (no password login)
+adm (no password login)
+lp (no password login)
+sync (no password login)
+shutdown (no password login)
+halt (no password login)
+mail (no password login)
+operator (no password login)
+games (no password login)
+ftp (no password login)
+nobody (no password login)
+dbus (locked)
+systemd-coredump (locked)
+systemd-resolve (locked)
+tss (locked)
+polkitd (locked)
+sssd (locked)
+chrony (locked)
+sshd (locked)
+unbound (locked)
+== wheel/sudo groups ==
+wheel:x:10:
+== uid 0 accounts ==
+root:x:0:0:root:/root:/bin/bash
+== root/.ssh perms ==
+dr-xr-x--- root:root /root
+drwx------ root:root /root/.ssh
+-rw------- root:root /root/.ssh/authorized_keys
+== authorized_keys fingerprints ==
+256 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w no comment (ED25519)
+== any other authorized_keys/private keys in home dirs ==
+   397099      4 -rw-------   1  root     root           81 Dec 20 10:26 /root/.ssh/authorized_keys
+== last logins (last -a -F | head -15) ==
+root     pts/1        Sun Dec 20 10:20:45 2026 - Sun Dec 20 10:59:48 2026  (00:39)     125.166.13.31
+root     pts/0        Sun Dec 20 10:15:14 2026   still logged in                       125.166.13.31
+root     pts/0        Sat Dec 19 23:22:36 2026 - Sun Dec 20 00:12:03 2026  (00:49)     125.166.13.31
+root     pts/3        Sat Dec 19 21:56:28 2026 - Sun Dec 20 01:36:53 2026  (03:40)     125.166.13.31
+root     pts/2        Sat Dec 19 21:11:14 2026 - Sat Dec 19 21:58:00 2026  (00:46)     125.166.13.31
+root     pts/1        Sat Dec 19 19:54:14 2026 - Sat Dec 19 23:03:58 2026  (03:09)     125.166.13.31
+root     pts/0        Sat Dec 19 19:52:43 2026 - Sat Dec 19 22:07:10 2026  (02:14)     125.166.13.31
+root     pts/0        Sat Dec 19 19:49:18 2026 - Sat Dec 19 19:51:13 2026  (00:01)     125.166.13.31
+reboot   system boot  Wed Dec 16 10:14:52 2026   still running                         4.18.0-513.9.1.el8_9.x86_64
+
+wtmp begins Tue Dec  5 20:03:42 2023
+== lastb entries count ==
+33625

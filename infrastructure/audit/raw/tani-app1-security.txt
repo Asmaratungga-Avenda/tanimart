@@ -1,0 +1,332 @@
+﻿### date
+2026-12-20T10:58:48+07:00
+### secure-files
+-rw-------  1 root root  1213656 Dec 20 10:58 /var/log/secure
+-rw-------. 1 root root    42236 Dec 16 11:47 /var/log/secure-20261216
+-rw-------  1 root root 16545564 Dec 20 03:32 /var/log/secure-20261220
+### secure-coverage-first-last
+[/var/log/secure] lines=10684 first=Dec 20 03:33:01 last=Dec 20 10:58:47
+[/var/log/secure-20261216] lines=403 first=Dec 13 04:35:07 last=Dec 15 23:47:50
+[/var/log/secure-20261220] lines=144665 first=Dec 15 23:50:51 last=Dec 20 03:32:59
+### journal-coverage
+-- Logs begin at Sat 2026-12-19 17:43:30
+2026-12-20T10:58:47+0700 server2.tanimar
+### failed-password-count-per-file
+grep: password: No such file or directory
+grep: user: No such file or directory
+grep: none: No such file or directory
+bash: command substitution: line 6: syntax error near unexpected token `('
+bash: command substitution: line 6: `grep -cE Failed (password|none|publickey|keyboard-interactive) $f)'
+### journal-failed-password-count
+6379
+### failed-auth-by-ip-top20
+   7930 151.185.58.214
+   6688 154.12.32.49
+   4169 152.32.205.148
+   3093 77.239.124.228
+   2498 115.220.2.156
+   2468 203.167.15.85
+   2093 77.239.124.239
+   2000 77.239.124.215
+   1998 77.239.124.149
+   1996 77.239.124.147
+   1994 77.239.124.237
+   1634 83.1.106.78
+   1559 200.62.234.117
+   1336 103.214.74.137
+   1079 103.214.74.136
+   1001 77.239.124.240
+    999 77.239.124.231
+    998 77.239.124.238
+    996 77.239.124.232
+    741 59.185.230.105
+### failed-auth-by-username-top20
+  28374 root
+   2015 admin
+   1117 user
+   1079 ubuntu
+    414 test
+    330 oracle
+    276 user2
+    268 ftpuser
+    264 debian
+    220 deploy
+    184 postgres
+    183 Tronlong
+    180 test1
+    154 test2
+    152 usuario
+    144 pi
+    130 user1
+    126 username
+    120 jenkins
+    103 ubnt
+### accepted-logins-all
+2026-12-19T22:43:14+0700 Accepted password for root from 125.166.13.31 port 15780 ssh2
+2026-12-20T10:16:47+0700 Accepted password for root from 125.166.13.31 port 31272 ssh2
+2026-12-20T10:26:30+0700 Accepted password for root from 125.166.13.31 port 13191 ssh2
+2026-12-20T10:34:23+0700 Accepted password for root from 125.166.13.31 port 2669 ssh2
+2026-12-20T10:44:02+0700 Accepted publickey for root from 125.166.13.31 port 1397 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:45:36+0700 Accepted publickey for root from 125.166.13.31 port 17525 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:46:07+0700 Accepted publickey for root from 125.166.13.31 port 15350 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:48:03+0700 Accepted publickey for root from 125.166.13.31 port 17805 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:48:38+0700 Accepted publickey for root from 125.166.13.31 port 32599 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:49:03+0700 Accepted publickey for root from 125.166.13.31 port 22964 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:49:24+0700 Accepted publickey for root from 125.166.13.31 port 28899 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:50:26+0700 Accepted publickey for root from 125.166.13.31 port 30964 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:50:29+0700 Accepted publickey for root from 125.166.13.31 port 19742 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:50:33+0700 Accepted publickey for root from 125.166.13.31 port 13196 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:50:35+0700 Accepted publickey for root from 125.166.13.31 port 12416 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:50:37+0700 Accepted publickey for root from 125.166.13.31 port 9723 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:51:27+0700 Accepted publickey for root from 125.166.13.31 port 20084 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:52:07+0700 Accepted publickey for root from 125.166.13.31 port 8561 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:52:10+0700 Accepted publickey for root from 125.166.13.31 port 14641 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:52:54+0700 Accepted publickey for root from 125.166.13.31 port 20466 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:52:58+0700 Accepted publickey for root from 125.166.13.31 port 32215 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:53:12+0700 Accepted publickey for root from 125.166.13.31 port 19577 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:53:26+0700 Accepted publickey for root from 125.166.13.31 port 11765 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:53:27+0700 Accepted publickey for root from 125.166.13.31 port 32613 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:53:30+0700 Accepted publickey for root from 125.166.13.31 port 7317 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:53:37+0700 Accepted publickey for root from 125.166.13.31 port 24294 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+2026-12-20T10:58:47+0700 Accepted publickey for root from 125.166.13.31 port 18780 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Binary file /var/log/secure-20261216 matches
+Dec 19 22:43:14 server2 sshd[3856]: Accepted password for root from 125.166.13.31 port 15780 ssh2
+Dec 20 10:16:47 server2 sshd[20133]: Accepted password for root from 125.166.13.31 port 31272 ssh2
+Dec 20 10:26:30 server2 sshd[20293]: Accepted password for root from 125.166.13.31 port 13191 ssh2
+Dec 20 10:34:23 server2 sshd[20419]: Accepted password for root from 125.166.13.31 port 2669 ssh2
+Dec 20 10:44:02 server2 sshd[20581]: Accepted publickey for root from 125.166.13.31 port 1397 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:45:36 server2 sshd[20632]: Accepted publickey for root from 125.166.13.31 port 17525 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:46:07 server2 sshd[20673]: Accepted publickey for root from 125.166.13.31 port 15350 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:48:03 server2 sshd[20718]: Accepted publickey for root from 125.166.13.31 port 17805 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:48:38 server2 sshd[20746]: Accepted publickey for root from 125.166.13.31 port 32599 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:49:03 server2 sshd[20773]: Accepted publickey for root from 125.166.13.31 port 22964 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:49:24 server2 sshd[20855]: Accepted publickey for root from 125.166.13.31 port 28899 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:50:26 server2 sshd[20911]: Accepted publickey for root from 125.166.13.31 port 30964 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:50:29 server2 sshd[20944]: Accepted publickey for root from 125.166.13.31 port 19742 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:50:33 server2 sshd[20969]: Accepted publickey for root from 125.166.13.31 port 13196 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:50:35 server2 sshd[20992]: Accepted publickey for root from 125.166.13.31 port 12416 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:50:37 server2 sshd[21015]: Accepted publickey for root from 125.166.13.31 port 9723 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:51:27 server2 sshd[21045]: Accepted publickey for root from 125.166.13.31 port 20084 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:52:07 server2 sshd[21081]: Accepted publickey for root from 125.166.13.31 port 8561 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:52:10 server2 sshd[21103]: Accepted publickey for root from 125.166.13.31 port 14641 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:52:54 server2 sshd[21134]: Accepted publickey for root from 125.166.13.31 port 20466 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:52:58 server2 sshd[21155]: Accepted publickey for root from 125.166.13.31 port 32215 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:53:12 server2 sshd[21179]: Accepted publickey for root from 125.166.13.31 port 19577 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:53:26 server2 sshd[21203]: Accepted publickey for root from 125.166.13.31 port 11765 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:53:27 server2 sshd[21224]: Accepted publickey for root from 125.166.13.31 port 32613 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:53:30 server2 sshd[21247]: Accepted publickey for root from 125.166.13.31 port 7317 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:53:37 server2 sshd[21273]: Accepted publickey for root from 125.166.13.31 port 24294 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+Dec 20 10:58:47 server2 sshd[21362]: Accepted publickey for root from 125.166.13.31 port 18780 ssh2: ED25519 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w
+### accepted-count
+26
+14
+1
+### last
+root     pts/1        Sun Dec 20 10:45:36 2026 - Sun Dec 20 10:46:02 2026  (00:00)     125.166.13.31
+root     pts/1        Sun Dec 20 10:44:03 2026 - Sun Dec 20 10:44:25 2026  (00:00)     125.166.13.31
+root     pts/0        Sun Dec 20 10:16:48 2026   still logged in                       125.166.13.31
+root     pts/0        Sat Dec 19 22:43:15 2026 - Sun Dec 20 00:12:03 2026  (01:28)     125.166.13.31
+reboot   system boot  Sat Dec 19 17:43:34 2026   still running                         4.18.0-513.9.1.el8_9.x86_64
+reboot   system boot  Wed Dec 16 10:30:48 2026   still running                         4.18.0-513.9.1.el8_9.x86_64
+
+wtmp begins Tue Dec  5 20:03:42 2023
+awk: cmd. line:1: $7 !~ /(nologin|false|sync|shutdown|halt)$/ {print $1:$3:$6:$7}
+awk: cmd. line:1:                                                      ^ syntax error
+### lastb-head
+root     ssh:notty    Sun Dec 20 10:58 - 10:58  (00:00)     115.220.2.156
+root     ssh:notty    Sun Dec 20 10:58 - 10:58  (00:00)     115.220.2.156
+root     ssh:notty    Sun Dec 20 10:58 - 10:58  (00:00)     115.220.2.156
+root     ssh:notty    Sun Dec 20 10:58 - 10:58  (00:00)     115.220.2.156
+root     ssh:notty    Sun Dec 20 10:57 - 10:57  (00:00)     115.220.2.156
+root     ssh:notty    Sun Dec 20 10:57 - 10:57  (00:00)     182.61.43.222
+root     ssh:notty    Sun Dec 20 10:57 - 10:57  (00:00)     115.220.2.156
+root     ssh:notty    Sun Dec 20 10:57 - 10:57  (00:00)     45.232.73.84
+root     ssh:notty    Sun Dec 20 10:57 - 10:57  (00:00)     115.220.2.156
+root     ssh:notty    Sun Dec 20 10:57 - 10:57  (00:00)     45.232.73.84
+root     ssh:notty    Sun Dec 20 10:57 - 10:57  (00:00)     45.232.73.84
+root     ssh:notty    Sun Dec 20 10:57 - 10:57  (00:00)     45.232.73.84
+root     ssh:notty    Sun Dec 20 10:56 - 10:56  (00:00)     115.220.2.156
+root     ssh:notty    Sun Dec 20 10:56 - 10:56  (00:00)     115.220.2.156
+root     ssh:notty    Sun Dec 20 10:56 - 10:56  (00:00)     115.220.2.156
+### lastlog-nonempty
+Username         Port     From             Latest
+root             pts/1    125.166.13.31    Sun Dec 20 10:45:36 +0700 2026
+### login-users
+### passwd-status
+passwd: bad argument -a: unknown option
+### wheel-group
+wheel:x:10:
+### root-ssh-dir
+total 12
+drwx------  2 root root 4096 Dec 20 10:26 .
+dr-xr-x---. 3 root root 4096 Dec 20 10:26 ..
+-rw-------  1 root root   81 Dec 20 10:34 authorized_keys
+root authorized_keys fingerprints:
+256 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w no comment (ED25519)
+### other-authorized-keys
+   262966      4 -rw-------   1  root     root           81 Dec 20 10:34 /root/.ssh/authorized_keys
+### sshd-effective
+listenaddress [::]:22
+listenaddress 0.0.0.0:22
+usepam yes
+logingracetime 120
+maxauthtries 6
+maxsessions 10
+clientaliveinterval 0
+clientalivecountmax 3
+permitrootlogin yes
+hostbasedauthentication no
+pubkeyauthentication yes
+gssapiauthentication yes
+passwordauthentication yes
+kbdinteractiveauthentication no
+challengeresponseauthentication no
+x11forwarding yes
+strictmodes yes
+permitemptypasswords no
+gatewayports no
+allowtcpforwarding yes
+authorizedkeysfile .ssh/authorized_keys
+authenticationmethods any
+maxstartups 10:30:100
+permituserenvironment no
+### sshd-config-noncomment
+HostKey /etc/ssh/ssh_host_rsa_key
+HostKey /etc/ssh/ssh_host_ecdsa_key
+HostKey /etc/ssh/ssh_host_ed25519_key
+SyslogFacility AUTHPRIV
+PermitRootLogin yes
+AuthorizedKeysFile	.ssh/authorized_keys
+PasswordAuthentication yes
+ChallengeResponseAuthentication no
+GSSAPIAuthentication yes
+GSSAPICleanupCredentials no
+UsePAM yes
+X11Forwarding yes
+PrintMotd no
+AcceptEnv LANG LC_CTYPE LC_NUMERIC LC_TIME LC_COLLATE LC_MONETARY LC_MESSAGES
+AcceptEnv LC_PAPER LC_NAME LC_ADDRESS LC_TELEPHONE LC_MEASUREMENT
+AcceptEnv LC_IDENTIFICATION LC_ALL LANGUAGE
+AcceptEnv XMODIFIERS
+Subsystem	sftp	/usr/libexec/openssh/sftp-server
+--- sshd_config.d:
+ls: cannot access '/etc/ssh/sshd_config.d/': No such file or directory
+### sshd-binary-verify
+### fail2ban
+package fail2ban is not installed
+inactive
+### running-services
+UNIT                     LOAD   ACTIVE SUB     DESCRIPTION                        
+auditd.service           loaded active running Security Auditing Service          
+chronyd.service          loaded active running NTP client/server                  
+crond.service            loaded active running Command Scheduler                  
+dbus.service             loaded active running D-Bus System Message Bus           
+firewalld.service        loaded active running firewalld - dynamic firewall daemon
+getty@tty1.service       loaded active running Getty on tty1                      
+NetworkManager.service   loaded active running Network Manager                    
+polkit.service           loaded active running Authorization Manager              
+qemu-guest-agent.service loaded active running QEMU Guest Agent                   
+rsyslog.service          loaded active running System Logging Service             
+sshd.service             loaded active running OpenSSH server daemon              
+systemd-journald.service loaded active running Journal Service                    
+systemd-logind.service   loaded active running Login Service                      
+systemd-udevd.service    loaded active running udev Kernel Device Manager         
+tuned.service            loaded active running Dynamic System Tuning Daemon       
+user@0.service           loaded active running User Manager for UID 0             
+
+LOAD   = Reflects whether the unit definition was properly loaded.
+ACTIVE = The high-level unit activation state, i.e. generalization of SUB.
+SUB    = The low-level unit activation state, values depend on unit type.
+
+16 loaded units listed. Pass --all to see loaded but inactive units, too.
+To show all installed unit files use 'systemctl list-unit-files'.
+### enabled-services
+UNIT FILE                                  STATE  
+auditd.service                             enabled
+autovt@.service                            enabled
+chronyd.service                            enabled
+crond.service                              enabled
+dbus-org.fedoraproject.FirewallD1.service  enabled
+dbus-org.freedesktop.nm-dispatcher.service enabled
+dbus-org.freedesktop.timedate1.service     enabled
+firewalld.service                          enabled
+getty@.service                             enabled
+import-state.service                       enabled
+irqbalance.service                         enabled
+kdump.service                              enabled
+loadmodules.service                        enabled
+microcode.service                          enabled
+NetworkManager-dispatcher.service          enabled
+NetworkManager-wait-online.service         enabled
+NetworkManager.service                     enabled
+nis-domainname.service                     enabled
+qemu-guest-agent.service                   enabled
+rc-local.service                           enabled
+rsyslog.service                            enabled
+selinux-autorelabel-mark.service           enabled
+sshd.service                               enabled
+sssd.service                               enabled
+syslog.service                             enabled
+timedatex.service                          enabled
+tuned.service                              enabled
+sssd-kcm.socket                            enabled
+ctrl-alt-del.target                        enabled
+reboot.target                              enabled
+remote-fs.target                           enabled
+runlevel6.target                           enabled
+dnf-makecache.timer                        enabled
+unbound-anchor.timer                       enabled
+
+34 unit files listed.
+### timers
+NEXT                         LEFT       LAST                         PASSED       UNIT                         ACTIVATES
+Sun 2026-12-20 11:15:37 WIB  16min left Sun 2026-12-20 09:35:19 WIB  1h 23min ago dnf-makecache.timer          dnf-makecache.service
+Sun 2026-12-20 17:58:29 WIB  6h left    Sat 2026-12-19 17:58:29 WIB  17h ago      systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
+Mon 2026-12-21 00:00:00 WIB  13h left   Sun 2026-12-20 00:00:21 WIB  10h ago      unbound-anchor.timer         unbound-anchor.service
+
+3 timers listed.
+### crontabs
+[crontab root]
+no crontab for root
+[cron.d]
+total 12
+drwxr-xr-x.  2 root root 4096 Dec 13  2022 .
+drwxr-xr-x. 81 root root 4096 Dec 19 22:50 ..
+-rw-r--r--.  1 root root  128 Oct  8  2022 0hourly
+[cron.d contents]
+--- /etc/cron.d/0hourly
+SHELL=/bin/bash
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
+MAILTO=root
+01 * * * * root run-parts /etc/cron.hourly
+### processes
+USER         PID    PPID     ELAPSED CMD
+root           1       0    17:15:23 /usr/lib/systemd/systemd --switched-root --system --deserialize 17
+root         444       1    17:15:18 /usr/lib/systemd/systemd-journald
+root         471       1    17:15:17 /usr/lib/systemd/systemd-udevd
+root         496       1    17:15:17 /sbin/auditd
+root         541       1    17:15:16 /usr/bin/qemu-ga --method=virtio-serial --path=/dev/virtio-ports/org.qemu.guest_agent.0 --blacklist=guest-file-seek -F/etc/qemu-ga/fsfreeze-hook
+dbus         548       1    17:15:16 /usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+root         549       1    17:15:16 /usr/sbin/NetworkManager --no-daemon
+root         550       1    17:15:16 /usr/lib/systemd/systemd-logind
+chrony       552       1    17:15:16 /usr/sbin/chronyd
+root         560       1    17:15:15 /usr/libexec/platform-python -Es /usr/sbin/tuned -l -P
+root         562       1    17:15:15 /usr/sbin/sshd -D -oCiphers=aes256-gcm@openssh.com,chacha20-poly1305@openssh.com,aes256-ctr,aes256-cbc,aes128-gcm@openssh.com,aes128-ctr,aes128-cbc -oMACs=hmac-sha2-256-etm@openssh.com,hmac-sha1-etm@openssh.com,umac-128-etm@openssh.com,hmac-sha2-512-etm@openssh.com,hmac-sha2-256,hmac-sha1,umac-128@openssh.com,hmac-sha2-512 -oGSSAPIKexAlgorithms=gss-curve25519-sha256-,gss-nistp256-sha256-,gss-group14-sha256-,gss-group16-sha512-,gss-gex-sha1-,gss-group14-sha1- -oKexAlgorithms=curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group-exchange-sha256,diffie-hellman-group14-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group-exchange-sha1,diffie-hellman-group14-sha1 -oHostKeyAlgorithms=ecdsa-sha2-nistp256,ecdsa-sha2-nistp256-cert-v01@openssh.com,ecdsa-sha2-nistp384,ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521,ecdsa-sha2-nistp521-cert-v01@openssh.com,ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-256,rsa-sha2-256-cert-v01@openssh.com,rsa-sha2-512,rsa-sha2-512-cert-v01@openssh.com,ssh-rsa,ssh-rsa-cert-v01@openssh.com -oPubkeyAcceptedKeyTypes=ecdsa-sha2-nistp256,ecdsa-sha2-nistp256-cert-v01@openssh.com,ecdsa-sha2-nistp384,ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521,ecdsa-sha2-nistp521-cert-v01@openssh.com,ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-256,rsa-sha2-256-cert-v01@openssh.com,rsa-sha2-512,rsa-sha2-512-cert-v01@openssh.com,ssh-rsa,ssh-rsa-cert-v01@openssh.com -oCASignatureAlgorithms=ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,ssh-ed25519,rsa-sha2-256,rsa-sha2-512,ssh-rsa
+root         574       1    17:15:15 /usr/sbin/crond -n
+root         575       1    17:15:15 /sbin/agetty -o -p -- \u --noclear tty1 linux
+root         588       1    17:15:15 /usr/sbin/rsyslogd -n
+polkitd      790       1    17:15:13 /usr/lib/polkit-1/polkitd --no-debug
+root       12320       1    12:08:04 /usr/libexec/platform-python -s /usr/sbin/firewalld --nofork --nopid
+root       20146       1       42:05 /usr/lib/systemd/systemd --user
+root       20149   20146       42:05 (sd-pam)
+root       20155   20133       42:05 sshd: root@pts/0
+root       20156   20155       42:05 -bash
+root       21364   21362       00:05 sshd: root@notty
+root       21478   21365       00:00 tail -30
+### temp-executables
+    23422      4 -rwx------   1  root     root         1752 Dec 20 10:52 /tmp/tanimart-sniff.py
+### who
+root     pts/0        2026-12-20 10:16 (125.166.13.31)
+ 10:58:52 up 17:15,  1 user,  load average: 0.09, 0.10, 0.08
+USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU WHAT
+root     pts/0    125.166.13.31    10:16   39:39   0.00s  0.00s -bash
