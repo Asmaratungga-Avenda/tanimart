@@ -27,9 +27,6 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
 
-dependency_overrides:
-  objective_c:
-    path: tool/objective_c_stub
 
 flutter:
   uses-material-design: true

@@ -1,0 +1,91 @@
+﻿########## server1.tanimart.com
+--- sysctl icmp/forward
+0
+0
+--- selinux
+Disabled
+--- sshd effective
+maxauthtries 4
+clientaliveinterval 300
+clientalivecountmax 2
+permitrootlogin without-password
+pubkeyauthentication yes
+gssapiauthentication no
+passwordauthentication no
+x11forwarding no
+allowusers tanimart
+allowusers root
+--- sshd process
+LISTEN 0      128          0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=61515,fd=3))
+LISTEN 0      128             [::]:22           [::]:*    users:(("sshd",pid=61515,fd=4))
+--- firewalld active
+running
+internal
+  interfaces: eth1
+public
+  interfaces: eth0
+--- public zone
+ssh
+
+rule family="ipv4" source address="189.24.0.223" port port="ssh" protocol="tcp" reject type="icmp-port-unreachable"
+rule family="ipv4" source address="8.213.197.216" port port="ssh" protocol="tcp" reject type="icmp-port-unreachable"
+--- internal zone
+ssh
+
+
+--- listening sockets
+Netid State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess                            
+udp   UNCONN 0      0          127.0.0.1:323       0.0.0.0:*    users:(("chronyd",pid=61607,fd=5))
+udp   UNCONN 0      0              [::1]:323          [::]:*    users:(("chronyd",pid=61607,fd=6))
+tcp   LISTEN 0      128          0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=61515,fd=3))   
+tcp   LISTEN 0      128             [::]:22           [::]:*    users:(("sshd",pid=61515,fd=4))   
+--- failed units
+  UNIT                 LOAD   ACTIVE SUB    DESCRIPTION                      
+ÔùÅ wg-quick@wg0.service loaded failed failed WireGuard via wg-quick(8) for wg0
+
+LOAD   = Reflects whether the unit definition was properly loaded.
+ACTIVE = The high-level unit activation state, i.e. generalization of SUB.
+SUB    = The low-level unit activation state, values depend on unit type.
+
+1 loaded units listed. Pass --all to see loaded but inactive units, too.
+To show all installed unit files use 'systemctl list-unit-files'.
+--- fail2ban
+active
+enabled
+Status for the jail: sshd
+|- Filter
+|  |- Currently failed:	3
+|  |- Total failed:	117
+|  `- Journal matches:	_SYSTEMD_UNIT=sshd.service + _COMM=sshd
+`- Actions
+   |- Currently banned:	2
+   |- Total banned:	3
+   `- Banned IP list:	189.24.0.223 8.213.197.216
+--- web/db packages
+package nginx is not installed
+package php is not installed
+package php-fpm is not installed
+package php-cli is not installed
+package mariadb-server is not installed
+package mysql-server is not installed
+package redis is not installed
+package composer is not installed
+--- users/login shells
+root:0:/bin/bash
+tanimart:1000:/bin/bash
+--- sudoers.d
+total 12
+drwxr-x---.  2 root root 4096 Dec 20 11:05 .
+drwxr-xr-x. 83 root root 4096 Dec 20 11:12 ..
+-r--r-----   1 root root   32 Dec 20 11:05 90-tanimart-admin
+tanimart ALL=(ALL) NOPASSWD:ALL
+--- authorized_keys (root / tanimart)
+256 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w no comment (ED25519)
+256 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w no comment (ED25519)
+--- DNS/egress check
+8.215.152.185   api.sandbox.midtrans.com.31tjp30rmups.e.aliyunwaf1.com api.sandbox.midtrans.com
+https_egress_http=404
+--- memory/disk
+              total        used        free      shared  buff/cache   available
+Mem:          2.2Gi       173Mi       314Mi        90Mi       1.7Gi       1.7Gi
+/dev/vda1        40G  4.3G   34G  12% /
