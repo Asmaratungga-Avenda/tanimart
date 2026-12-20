@@ -1,0 +1,142 @@
+﻿### hostnamectl
+   Static hostname: server2.tanimart.com
+         Icon name: computer-vm
+           Chassis: vm
+        Machine ID: 94ec86214b6d4f709d03069668011c21
+           Boot ID: 1293fdfc9d054bca9287ee2ed1d49e35
+    Virtualization: kvm
+  Operating System: AlmaLinux 8.9 (Midnight Oncilla)
+       CPE OS Name: cpe:/o:almalinux:almalinux:8::baseos
+            Kernel: Linux 4.18.0-513.9.1.el8_9.x86_64
+      Architecture: x86-64
+### os-release
+NAME="AlmaLinux"
+VERSION="8.9 (Midnight Oncilla)"
+ID="almalinux"
+ID_LIKE="rhel centos fedora"
+VERSION_ID="8.9"
+PLATFORM_ID="platform:el8"
+PRETTY_NAME="AlmaLinux 8.9 (Midnight Oncilla)"
+ANSI_COLOR="0;34"
+LOGO="fedora-logo-icon"
+CPE_NAME="cpe:/o:almalinux:almalinux:8::baseos"
+HOME_URL="https://almalinux.org/"
+DOCUMENTATION_URL="https://wiki.almalinux.org/"
+BUG_REPORT_URL="https://bugs.almalinux.org/"
+
+ALMALINUX_MANTISBT_PROJECT="AlmaLinux-8"
+ALMALINUX_MANTISBT_PROJECT_VERSION="8.9"
+REDHAT_SUPPORT_PRODUCT="AlmaLinux"
+REDHAT_SUPPORT_PRODUCT_VERSION="8.9"
+### date
+2026-12-20T10:49:03+07:00
+               Local time: Sun 2026-12-20 10:49:03 WIB
+           Universal time: Sun 2026-12-20 03:49:03 UTC
+                 RTC time: Sun 2026-12-20 03:49:04
+                Time zone: Asia/Jakarta (WIB, +0700)
+System clock synchronized: yes
+              NTP service: active
+          RTC in local TZ: no
+### uptime
+ 10:49:03 up 17:05,  1 user,  load average: 0.16, 0.12, 0.04
+### free
+              total        used        free      shared  buff/cache   available
+Mem:          2.2Gi       146Mi       1.5Gi        31Mi       578Mi       1.9Gi
+Swap:         255Mi          0B       255Mi
+### df
+Filesystem     Type      Size  Used Avail Use% Mounted on
+devtmpfs       devtmpfs  1.1G     0  1.1G   0% /dev
+tmpfs          tmpfs     1.1G     0  1.1G   0% /dev/shm
+tmpfs          tmpfs     1.1G   31M  1.1G   3% /run
+tmpfs          tmpfs     1.1G     0  1.1G   0% /sys/fs/cgroup
+/dev/vda1      ext4       40G  2.8G   35G   8% /
+tmpfs          tmpfs     224M     0  224M   0% /run/user/0
+### lsblk
+NAME   MAJ:MIN RM SIZE RO TYPE MOUNTPOINT
+vda    253:0    0  40G  0 disk 
+ÔööÔöÇvda1 253:1    0  40G  0 part /
+### ip-br-addr
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+eth0             UP             103.253.212.3/24 2001:df0:27b::7441:a32b/64 fe80::216:3eff:fe85:11bd/64 
+eth1             UP             10.0.173.135/19 fe80::216:3eff:fe77:8ec2/64 
+### ip-br-link
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+eth0             UP             00:16:3e:85:11:bd <BROADCAST,MULTICAST,UP,LOWER_UP> 
+eth1             UP             00:16:3e:77:8e:c2 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+### ip-route-all
+default via 103.253.212.1 dev eth0 proto static metric 100 
+10.0.160.0/19 dev eth1 proto kernel scope link src 10.0.173.135 metric 101 
+103.253.212.0/24 dev eth0 proto kernel scope link src 103.253.212.3 metric 100 
+broadcast 10.0.160.0 dev eth1 table local proto kernel scope link src 10.0.173.135 
+local 10.0.173.135 dev eth1 table local proto kernel scope host src 10.0.173.135 
+broadcast 10.0.191.255 dev eth1 table local proto kernel scope link src 10.0.173.135 
+broadcast 103.253.212.0 dev eth0 table local proto kernel scope link src 103.253.212.3 
+local 103.253.212.3 dev eth0 table local proto kernel scope host src 103.253.212.3 
+broadcast 103.253.212.255 dev eth0 table local proto kernel scope link src 103.253.212.3 
+broadcast 127.0.0.0 dev lo table local proto kernel scope link src 127.0.0.1 
+local 127.0.0.0/8 dev lo table local proto kernel scope host src 127.0.0.1 
+local 127.0.0.1 dev lo table local proto kernel scope host src 127.0.0.1 
+broadcast 127.255.255.255 dev lo table local proto kernel scope link src 127.0.0.1 
+::1 dev lo proto kernel metric 256 pref medium
+2001:df0:27b::/64 dev eth0 proto kernel metric 100 pref medium
+fe80::/64 dev eth1 proto kernel metric 256 pref medium
+fe80::/64 dev eth0 proto kernel metric 1024 pref medium
+default via 2001:df0:27b::1 dev eth0 proto static metric 100 pref medium
+local ::1 dev lo table local proto kernel metric 0 pref medium
+local 2001:df0:27b::7441:a32b dev eth0 table local proto kernel metric 0 pref medium
+local fe80::216:3eff:fe77:8ec2 dev eth1 table local proto kernel metric 0 pref medium
+local fe80::216:3eff:fe85:11bd dev eth0 table local proto kernel metric 0 pref medium
+multicast ff00::/8 dev eth0 table local proto kernel metric 256 pref medium
+multicast ff00::/8 dev eth1 table local proto kernel metric 256 pref medium
+### ip-rule
+0:	from all lookup local
+32766:	from all lookup main
+32767:	from all lookup default
+### nmcli-device-status
+DEVICE  TYPE      STATE      CONNECTION  
+eth0    ethernet  connected  System eth0 
+eth1    ethernet  connected  System eth1 
+lo      loopback  unmanaged  --          
+### nmcli-connection-show
+NAME         UUID                                  TYPE      DEVICE  AUTOCONNECT 
+System eth0  5fb06bd0-0bb0-7ffb-45f1-d6edd65f3e03  ethernet  eth0    yes         
+System eth1  9c92fad9-6ecb-3e6c-eb4d-8a47c6f50c04  ethernet  eth1    yes         
+### nmcli-active-detail
+--- [System eth0] device=eth0
+--- [System eth1] device=eth1
+### sysconfig-network-scripts
+total 16
+drwxr-xr-x. 2 root root 4096 Dec 16 10:30 .
+drwxr-xr-x. 5 root root 4096 Dec 19 22:50 ..
+-rw-r--r--  1 root root  219 Dec 16 10:30 ifcfg-eth0
+-rw-r--r--  1 root root  285 Dec 19 22:50 ifcfg-eth1
+### nm-system-connections-files
+total 8
+drwxr-xr-x. 2 root root 4096 Oct 14  2023 .
+drwxr-xr-x. 7 root root 4096 Oct 14  2023 ..
+### hosts
+127.0.0.1 server2.tanimart.com
+::1         localhost localhost.localdomain localhost6 localhost6.localdomain6
+### resolv
+nameserver 103.253.213.134
+nameserver 203.175.8.227
+nameserver 2001:4860:4860::8888
+nameserver 2001:4860:4860::8844
+### ss-tulpn
+Netid State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess                          
+udp   UNCONN 0      0          127.0.0.1:323       0.0.0.0:*    users:(("chronyd",pid=552,fd=5))
+udp   UNCONN 0      0              [::1]:323          [::]:*    users:(("chronyd",pid=552,fd=6))
+tcp   LISTEN 0      128          0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=562,fd=3))   
+tcp   LISTEN 0      128             [::]:22           [::]:*    users:(("sshd",pid=562,fd=4))   
+### systemctl-failed
+0 loaded units listed. Pass --all to see loaded but inactive units, too.
+To show all installed unit files use 'systemctl list-unit-files'.
+### selinux
+Disabled
+SELinux status:                 disabled
+### packages
+firewalld-0.9.11-13.el8_10.alma.1.noarch
+NetworkManager-1.40.16-9.el8.x86_64
+openssh-server-8.0p1-19.el8_8.x86_64
+### kernel
+4.18.0-513.9.1.el8_9.x86_64
