@@ -128,6 +128,43 @@ class MidtransService
     }
 
     /**
+     * Meminta refund nyata ke Midtrans untuk transaksi yang sudah dibayar.
+     *
+     * @return array<string, mixed>
+     */
+    public function refund(string $midtransOrderId, int $amount, string $reason): array
+    {
+        if (! $this->isConfigured()) {
+            throw new MidtransException('Pembayaran Midtrans belum dikonfigurasi.');
+        }
+        if ($amount <= 0) {
+            throw new MidtransException('Nominal refund tidak valid.');
+        }
+
+        $normalizedReason = trim($reason) !== '' ? trim($reason) : 'Pembatalan pesanan';
+
+        $data = $this->request('POST', '/v2/'.rawurlencode($midtransOrderId).'/refund', [
+            'refund_key' => 'refund-'.$midtransOrderId,
+            'amount' => $amount,
+            'reason' => mb_substr($normalizedReason, 0, 200),
+        ]);
+
+        $statusCode = (string) ($data['status_code'] ?? '');
+        $transactionStatus = strtolower((string) ($data['transaction_status'] ?? ''));
+
+        if (! in_array($statusCode, ['200', '201'], true)
+            || ! in_array($transactionStatus, ['refund', 'partial_refund'], true)) {
+            throw new MidtransException(
+                $this->safeMessage($data, 'Refund ditolak oleh penyedia pembayaran.'),
+                $this->providerCode($data),
+                $data['transaction_status'] ?? null,
+            );
+        }
+
+        return $data;
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      */
     public function verifySignature(array $payload): bool

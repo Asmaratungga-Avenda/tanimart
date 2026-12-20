@@ -126,6 +126,125 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     showAppSnack(context, 'Terima kasih! Rating Anda sudah disimpan.');
   }
 
+  Future<String?> _askReasonDialog({
+    required String title,
+    required String hint,
+    required String confirmLabel,
+  }) async {
+    final controller = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: controller,
+            maxLines: 3,
+            decoration: InputDecoration(hintText: hint),
+            validator: (value) =>
+                (value == null || value.trim().isEmpty) ? 'Wajib diisi' : null,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.of(dialogContext).pop(controller.text.trim());
+              }
+            },
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
+  Future<void> _requestCancellation(OrderModel order) async {
+    final reason = await _askReasonDialog(
+      title: 'Ajukan Pembatalan',
+      hint: 'Tuliskan alasan pembatalan pesanan...',
+      confirmLabel: 'Kirim Permintaan',
+    );
+    if (reason == null || !mounted) return;
+    final error = await context.read<OrderProvider>().requestCancellation(
+      order.id,
+      reason,
+    );
+    if (!mounted) return;
+    showAppSnack(
+      context,
+      error ?? 'Permintaan pembatalan dikirim. Menunggu persetujuan admin.',
+      error: error != null,
+    );
+  }
+
+  Future<void> _confirmCancellation(OrderModel order) async {
+    final ok = await confirmDialog(
+      context,
+      title: 'Konfirmasi Akhir Pembatalan?',
+      message: 'Pesanan akan resmi dibatalkan dan stok akan dikembalikan.',
+      confirmLabel: 'Ya, Batalkan',
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    final error = await context.read<OrderProvider>().confirmCancellation(
+      order.id,
+    );
+    if (!mounted) return;
+    showAppSnack(
+      context,
+      error ?? 'Pesanan resmi dibatalkan.',
+      error: error != null,
+    );
+  }
+
+  Future<void> _rejectCancellation(OrderModel order) async {
+    final reason = await _askReasonDialog(
+      title: 'Tolak Pembatalan',
+      hint: 'Tuliskan alasan penolakan pembatalan...',
+      confirmLabel: 'Tolak Pembatalan',
+    );
+    if (reason == null || !mounted) return;
+    final error = await context.read<OrderProvider>().rejectCancellation(
+      order.id,
+      reason,
+    );
+    if (!mounted) return;
+    showAppSnack(
+      context,
+      error ?? 'Pembatalan ditolak. Pesanan dilanjutkan.',
+      error: error != null,
+    );
+  }
+
+  Future<void> _deleteOrder(OrderModel order) async {
+    final ok = await confirmDialog(
+      context,
+      title: 'Hapus dari Riwayat?',
+      message:
+          'Pesanan ini akan disembunyikan dari riwayat Anda. Data transaksi tetap tersimpan.',
+      confirmLabel: 'Hapus dari Riwayat',
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    final error = await context.read<OrderProvider>().deleteOrder(order.id);
+    if (!mounted) return;
+    if (error != null) {
+      showAppSnack(context, error, error: true);
+      return;
+    }
+    showAppSnack(context, 'Pesanan disembunyikan dari riwayat.');
+    Navigator.of(context).pop();
+  }
+
   bool _isMidtransOrder(OrderModel order) {
     final name = (order.paymentMethod?.nama ?? '').toLowerCase();
     return name.contains('transfer') ||
@@ -390,6 +509,66 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ],
               ),
             ],
+            if (OrderStatus.canCancel(order.status) ||
+                OrderStatus.normalize(order.status) ==
+                    OrderStatus.pendingCancellation ||
+                OrderStatus.canDeleteHistory(order.status)) ...[
+              const SizedBox(height: 12),
+              _Block(
+                title: 'Kelola Pesanan',
+                icon: Icons.manage_accounts_outlined,
+                children: [
+                  if (OrderStatus.normalize(order.status) ==
+                      OrderStatus.pendingCancellation) ...[
+                    InlineBanner(
+                      message: order.cancellationAdminApprovedAt != null
+                          ? 'Admin menyetujui pembatalan Anda. Silakan lakukan konfirmasi akhir.'
+                          : 'Permintaan pembatalan sedang menunggu persetujuan admin.',
+                      tone: StatusTone.warning,
+                      icon: Icons.hourglass_top_rounded,
+                    ),
+                    if (order.cancellationAdminApprovedAt != null) ...[
+                      const SizedBox(height: 10),
+                      PrimaryButton(
+                        label: 'Konfirmasi Akhir Pembatalan',
+                        icon: Icons.check_circle_outline_rounded,
+                        loading: busy,
+                        onPressed: () => _confirmCancellation(order),
+                      ),
+                      const SizedBox(height: 8),
+                      SecondaryButton(
+                        label: 'Tolak Pembatalan',
+                        icon: Icons.close_rounded,
+                        onPressed: busy ? null : () => _rejectCancellation(order),
+                      ),
+                    ],
+                  ] else if (OrderStatus.canCancel(order.status)) ...[
+                    if (order.cancellationRejectedReason != null &&
+                        order.cancellationRejectedReason!.isNotEmpty) ...[
+                      InlineBanner(
+                        message:
+                            'Pembatalan ditolak (${order.cancellationRejectedBy ?? 'admin'}): ${order.cancellationRejectedReason}',
+                        tone: StatusTone.danger,
+                        icon: Icons.info_outline_rounded,
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    SecondaryButton(
+                      label: 'Ajukan Pembatalan',
+                      icon: Icons.cancel_outlined,
+                      onPressed: busy ? null : () => _requestCancellation(order),
+                    ),
+                  ],
+                  if (OrderStatus.canDeleteHistory(order.status)) ...[
+                    SecondaryButton(
+                      label: 'Hapus dari Riwayat',
+                      icon: Icons.delete_outline_rounded,
+                      onPressed: busy ? null : () => _deleteOrder(order),
+                    ),
+                  ],
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -463,6 +642,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         return 'Lakukan pembayaran sesuai metode yang dipilih, lalu tekan Konfirmasi Pembayaran.';
       case OrderStatus.waitingConfirmation:
         return 'Pembayaran Anda sedang diverifikasi oleh toko.';
+      case OrderStatus.pendingCancellation:
+        return 'Permintaan pembatalan sedang diproses bersama admin.';
       case OrderStatus.paid:
       case OrderStatus.processing:
         return 'Pesanan sedang disiapkan oleh penjual.';

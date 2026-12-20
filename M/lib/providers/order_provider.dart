@@ -149,6 +149,44 @@ class OrderProvider extends ChangeNotifier {
     'Pembayaran belum dapat dikonfirmasi. Silakan coba lagi.',
   );
 
+  Future<String?> requestCancellation(int id, String reason) => _mutate(
+    id,
+    () => ApiService.requestCancellation(id, reason),
+    'Permintaan pembatalan gagal dikirim. Silakan coba lagi.',
+  );
+
+  Future<String?> confirmCancellation(int id) => _mutate(
+    id,
+    () => ApiService.confirmCancellation(id),
+    'Konfirmasi pembatalan gagal diproses. Silakan coba lagi.',
+  );
+
+  Future<String?> rejectCancellation(int id, String reason) => _mutate(
+    id,
+    () => ApiService.rejectCancellation(id, reason),
+    'Penolakan pembatalan gagal diproses. Silakan coba lagi.',
+  );
+
+  Future<String?> deleteOrder(int id) async {
+    if (_busyOrderIds.contains(id)) return null;
+    _busyOrderIds.add(id);
+    notifyListeners();
+    try {
+      await ApiService.deleteOrder(id);
+      _orders = _orders.where((o) => o.id != id).toList();
+      _details.remove(id);
+      unawaited(_persistCache());
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Pesanan belum dapat dihapus dari riwayat.';
+    } finally {
+      _busyOrderIds.remove(id);
+      notifyListeners();
+    }
+  }
+
   Future<String?> _mutate(
     int id,
     Future<OrderModel> Function() action,

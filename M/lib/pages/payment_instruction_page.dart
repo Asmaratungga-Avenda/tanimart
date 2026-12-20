@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/navigation/app_route.dart';
@@ -15,6 +16,7 @@ import '../widgets/app_card.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/payment/bank_wordmark.dart';
 import '../widgets/payment/payment_components.dart';
+import '../widgets/payment/qris_code_box.dart';
 import '../widgets/state_views.dart';
 import 'bank_selection_page.dart';
 
@@ -366,7 +368,11 @@ class _PaymentDetailCard extends StatelessWidget {
           ),
           if (payment.isPending) ...[
             const SizedBox(height: 16),
-            if (payment.isMandiri) ...[
+            if (payment.isQris) ...[
+              QrisCodeBox(payment: payment),
+            ] else if (payment.isEwallet) ...[
+              _EwalletActionBox(payment: payment),
+            ] else if (payment.isMandiri) ...[
               PaymentCodeField(
                 label: 'Biller Code',
                 value: payment.billerCode ?? '',
@@ -392,8 +398,8 @@ class _PaymentDetailCard extends StatelessWidget {
             const SizedBox(height: 12),
             InlineBanner(
               message: payment.isExpired
-                  ? 'Nomor Virtual Account / Bill Key lama sudah tidak berlaku.'
-                  : 'Pembayaran ini tidak dapat dilanjutkan dengan nomor lama.',
+                  ? 'Transaksi pembayaran lama sudah kedaluwarsa.'
+                  : 'Pembayaran ini tidak dapat dilanjutkan dengan metode lama.',
               tone: StatusTone.danger,
               icon: Icons.block_outlined,
             ),
@@ -490,6 +496,62 @@ class _TransactionDetailsState extends State<_TransactionDetails> {
         ),
         const Divider(height: 1),
       ],
+    );
+  }
+}
+
+class _EwalletActionBox extends StatelessWidget {
+  const _EwalletActionBox({required this.payment});
+
+  final PaymentTransactionModel payment;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    final link = payment.deeplinkUrl?.trim();
+    final label = payment.bankName.isEmpty
+        ? payment.bank.toUpperCase()
+        : payment.bankName;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: p.neutralSoft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Pembayaran via $label',
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            link != null && link.isNotEmpty
+                ? 'Gunakan tautan pembayaran $label di bawah ini untuk menyelesaikan transaksi.'
+                : 'Tautan pembayaran $label belum tersedia. Periksa status atau gunakan metode lain jika kedaluwarsa.',
+            style: text.bodySmall?.copyWith(color: p.textSecondary),
+          ),
+          if (link != null && link.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            PrimaryButton(
+              label: 'Buka $label',
+              icon: Icons.open_in_new_rounded,
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: link));
+                showAppSnack(
+                  context,
+                  'Tautan $label disalin. Buka aplikasi $label untuk melanjutkan.',
+                );
+              },
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

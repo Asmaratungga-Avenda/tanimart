@@ -54,6 +54,11 @@ class PaymentTransaction extends Model
         'raw_notification',
         'notification_hash',
         'notification_count',
+        'refund_status',
+        'refund_amount',
+        'refund_reason',
+        'refunded_at',
+        'refund_response',
     ];
 
     protected $appends = [
@@ -85,6 +90,9 @@ class PaymentTransaction extends Model
             'raw_response' => 'array',
             'raw_notification' => 'array',
             'notification_count' => 'integer',
+            'refund_amount' => 'integer',
+            'refunded_at' => 'datetime',
+            'refund_response' => 'array',
         ];
     }
 

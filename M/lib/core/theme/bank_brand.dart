@@ -68,6 +68,30 @@ class BankBrand {
       softLight: Color(0xFFE9F7EF),
       softDark: Color(0xFF162B20),
     ),
+    BankBrand(
+      code: 'qris',
+      name: 'QRIS',
+      accentLight: Color(0xFF176B45),
+      accentDark: Color(0xFF7BE0A8),
+      softLight: Color(0xFFEAF1DF),
+      softDark: Color(0xFF162D21),
+    ),
+    BankBrand(
+      code: 'gopay',
+      name: 'GoPay',
+      accentLight: Color(0xFF00880F),
+      accentDark: Color(0xFF7BE085),
+      softLight: Color(0xFFEAF7EC),
+      softDark: Color(0xFF162E19),
+    ),
+    BankBrand(
+      code: 'shopeepay',
+      name: 'ShopeePay',
+      accentLight: Color(0xFFEE4D2D),
+      accentDark: Color(0xFFFF9B87),
+      softLight: Color(0xFFFDEEEB),
+      softDark: Color(0xFF361F1B),
+    ),
   ];
 
   static BankBrand? of(String code) {

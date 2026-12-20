@@ -20,6 +20,10 @@ class OrderModel {
   final String tanggalAntar;
   final String? createdAt;
   final String? idempotencyKey;
+  final String? cancellationReason;
+  final String? cancellationAdminApprovedAt;
+  final String? cancellationRejectedReason;
+  final String? cancellationRejectedBy;
   final List<OrderItemModel> items;
 
   const OrderModel({
@@ -40,6 +44,10 @@ class OrderModel {
     required this.tanggalAntar,
     this.createdAt,
     this.idempotencyKey,
+    this.cancellationReason,
+    this.cancellationAdminApprovedAt,
+    this.cancellationRejectedReason,
+    this.cancellationRejectedBy,
     this.items = const [],
   });
 
@@ -64,8 +72,12 @@ class OrderModel {
     status: status ?? this.status,
     tanggalAntar: tanggalAntar,
     createdAt: createdAt,
-    idempotencyKey: idempotencyKey,
-    items: items,
+      idempotencyKey: idempotencyKey,
+      cancellationReason: cancellationReason,
+      cancellationAdminApprovedAt: cancellationAdminApprovedAt,
+      cancellationRejectedReason: cancellationRejectedReason,
+      cancellationRejectedBy: cancellationRejectedBy,
+      items: items,
   );
 
   Map<String, dynamic> toJson() {
@@ -86,6 +98,10 @@ class OrderModel {
       'tanggal_antar': tanggalAntar,
       'created_at': createdAt,
       'idempotency_key': idempotencyKey,
+      'cancellation_reason': cancellationReason,
+      'cancellation_admin_approved_at': cancellationAdminApprovedAt,
+      'cancellation_rejected_reason': cancellationRejectedReason,
+      'cancellation_rejected_by': cancellationRejectedBy,
       'items': items.map((e) => e.toJson()).toList(),
     };
   }
@@ -124,6 +140,12 @@ class OrderModel {
       tanggalAntar: '${json['tanggal_antar'] ?? ''}',
       createdAt: json['created_at']?.toString(),
       idempotencyKey: json['idempotency_key']?.toString(),
+      cancellationReason: json['cancellation_reason']?.toString(),
+      cancellationAdminApprovedAt:
+          json['cancellation_admin_approved_at']?.toString(),
+      cancellationRejectedReason:
+          json['cancellation_rejected_reason']?.toString(),
+      cancellationRejectedBy: json['cancellation_rejected_by']?.toString(),
       items: itemsList,
     );
   }

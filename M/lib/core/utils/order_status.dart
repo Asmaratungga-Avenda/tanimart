@@ -30,6 +30,7 @@ class OrderStatus {
   static const String arrived = 'tiba';
   static const String completed = 'selesai';
   static const String cancelled = 'dibatalkan';
+  static const String pendingCancellation = 'pending_cancellation';
 
   static String normalize(String raw) => raw.trim().toLowerCase();
 
@@ -51,6 +52,8 @@ class OrderStatus {
         return 'Selesai';
       case cancelled:
         return 'Dibatalkan';
+      case pendingCancellation:
+        return 'Menunggu Pembatalan';
       default:
         return raw.trim().isEmpty ? 'Status tidak diketahui' : raw;
     }
@@ -63,6 +66,7 @@ class OrderStatus {
         return StatusTone.success;
       case waitingPayment:
       case waitingConfirmation:
+      case pendingCancellation:
         return StatusTone.warning;
       case processing:
       case shipping:
@@ -104,6 +108,16 @@ class OrderStatus {
   }
 
   static bool canRate(String raw) => normalize(raw) == completed;
+
+  static bool canCancel(String raw) {
+    final s = normalize(raw);
+    return s != completed && s != cancelled && s != pendingCancellation;
+  }
+
+  static bool canDeleteHistory(String raw) {
+    final s = normalize(raw);
+    return s == completed || s == cancelled;
+  }
 
   /// Empat tahap seperti pada desain: Dibuat, Diproses, Dikirim, Selesai.
   /// Tidak ada cap waktu karena API tidak menyediakannya.

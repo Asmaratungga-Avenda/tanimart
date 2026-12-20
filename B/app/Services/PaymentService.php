@@ -280,6 +280,82 @@ class PaymentService
         });
     }
 
+    /**
+     * Mengembalikan dana pesanan yang sudah dibayar melalui Midtrans.
+     *
+     * Status pembayaran manual (tanpa transaksi Midtrans) tidak diklaim sudah
+     * direfund; pengembalian dana manual ditandai untuk diproses admin.
+     *
+     * @return array{status: string, message: string, payment: ?PaymentTransaction}
+     */
+    public function refundForCancellation(Order $order, string $reason): array
+    {
+        $transaction = PaymentTransaction::where('order_id', $order->id)
+            ->where('status', PaymentTransaction::STATUS_SETTLEMENT)
+            ->latest('id')
+            ->first();
+
+        $isPaid = $order->payment_status === 'lunas' || $transaction !== null;
+
+        if (! $isPaid) {
+            return [
+                'status' => 'not_required',
+                'message' => 'Pesanan belum dibayar; tidak ada dana yang perlu dikembalikan.',
+                'payment' => null,
+            ];
+        }
+
+        if ($transaction === null) {
+            return [
+                'status' => 'manual_processing',
+                'message' => 'Pembayaran tercatat manual. Pengembalian dana diproses langsung oleh admin toko.',
+                'payment' => null,
+            ];
+        }
+
+        if ($transaction->refund_status === 'refunded') {
+            return [
+                'status' => 'refunded',
+                'message' => 'Pembayaran sudah pernah direfund.',
+                'payment' => $transaction,
+            ];
+        }
+
+        try {
+            $response = $this->midtrans->refund(
+                (string) $transaction->midtrans_order_id,
+                (int) $transaction->gross_amount,
+                $reason,
+            );
+        } catch (\Throwable $e) {
+            $transaction->forceFill([
+                'refund_status' => 'failed',
+                'refund_reason' => $reason,
+                'refund_response' => ['error' => $e->getMessage()],
+            ])->save();
+
+            $message = $e instanceof MidtransException
+                ? $e->getMessage()
+                : 'Refund pembayaran gagal diproses oleh penyedia pembayaran.';
+
+            throw new MidtransException($message);
+        }
+
+        $transaction->forceFill([
+            'refund_status' => 'refunded',
+            'refund_amount' => (int) $transaction->gross_amount,
+            'refund_reason' => $reason,
+            'refunded_at' => now(),
+            'refund_response' => $response,
+        ])->save();
+
+        return [
+            'status' => 'refunded',
+            'message' => 'Refund pembayaran berhasil diproses.',
+            'payment' => $transaction->fresh(),
+        ];
+    }
+
     public function latest(Order $order): ?PaymentTransaction
     {
         return PaymentTransaction::where('order_id', $order->id)

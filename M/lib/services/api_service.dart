@@ -903,6 +903,52 @@ class ApiService {
     }
   }
 
+  /// Pelanggan mengajukan pembatalan pesanan dengan alasan wajib.
+  static Future<OrderModel> requestCancellation(int id, String reason) async {
+    try {
+      final response = await _send('POST', '/pesanan/$id/ajukan-batal', {
+        'reason': reason,
+      });
+      final data = _extractData(response);
+      return OrderModel.fromJson(_requireMap(data, 'pesanan'));
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  /// Pelanggan melakukan konfirmasi akhir pembatalan setelah disetujui admin.
+  static Future<OrderModel> confirmCancellation(int id) async {
+    try {
+      final response = await _send('POST', '/pesanan/$id/konfirmasi-batal');
+      final data = _extractData(response);
+      return OrderModel.fromJson(_requireMap(data, 'pesanan'));
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  /// Pelanggan menolak pembatalan sehingga pesanan tetap berjalan.
+  static Future<OrderModel> rejectCancellation(int id, String reason) async {
+    try {
+      final response = await _send('POST', '/pesanan/$id/tolak-batal', {
+        'reason': reason,
+      });
+      final data = _extractData(response);
+      return OrderModel.fromJson(_requireMap(data, 'pesanan'));
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  /// Pelanggan menyembunyikan pesanan selesai/dibatalkan dari riwayat.
+  static Future<void> deleteOrder(int id) async {
+    try {
+      await _send('DELETE', '/pesanan/$id');
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
   /// POST /api/pesanan/{id}/pembayaran
   static Future<OrderModel> confirmPayment(int id, int paymentMethodId) async {
     try {

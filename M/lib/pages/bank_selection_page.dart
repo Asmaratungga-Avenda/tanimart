@@ -347,30 +347,67 @@ class _BankSelectionPageState extends State<BankSelectionPage> {
                           ],
                         ),
                       )
-                    else
-                      AppCard(
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          children: [
-                            for (var i = 0; i < activeBanks.length; i++) ...[
-                              if (i > 0)
-                                Divider(height: 1, indent: 84, endIndent: 16),
-                              StaggeredEntrance(
-                                index: i,
-                                playKey: 'bank-${activeBanks[i].code}',
-                                child: BankOptionTile(
-                                  code: activeBanks[i].code,
-                                  name: activeBanks[i].name,
-                                  type: activeBanks[i].type,
-                                  selected:
-                                      _selectedBank == activeBanks[i].code,
-                                  onTap: () => _select(activeBanks[i].code),
-                                ),
-                              ),
-                            ],
-                          ],
+                    else ...[
+                      for (final group in [
+                        (
+                          title: 'Transfer Bank',
+                          items: activeBanks
+                              .where((b) =>
+                                  b.paymentType == 'bank_transfer' ||
+                                  b.paymentType == 'echannel')
+                              .toList(),
                         ),
-                      ),
+                        (
+                          title: 'QR & E-Wallet',
+                          items: activeBanks
+                              .where((b) =>
+                                  b.paymentType == 'qris' ||
+                                  b.paymentType == 'gopay' ||
+                                  b.paymentType == 'shopeepay')
+                              .toList(),
+                        ),
+                      ])
+                        if (group.items.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              group.title,
+                              style: text.labelMedium?.copyWith(
+                                color: p.textSecondary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          AppCard(
+                            padding: EdgeInsets.zero,
+                            child: Column(
+                              children: [
+                                for (var i = 0; i < group.items.length; i++) ...[
+                                  if (i > 0)
+                                    const Divider(
+                                      height: 1,
+                                      indent: 84,
+                                      endIndent: 16,
+                                    ),
+                                  StaggeredEntrance(
+                                    index: i,
+                                    playKey: 'bank-${group.items[i].code}',
+                                    child: BankOptionTile(
+                                      code: group.items[i].code,
+                                      name: group.items[i].name,
+                                      type: group.items[i].type,
+                                      selected:
+                                          _selectedBank == group.items[i].code,
+                                      onTap: () => _select(group.items[i].code),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+                    ],
                     if (selected == null &&
                         provider.isConfigured &&
                         activeBanks.isNotEmpty) ...[

@@ -80,6 +80,14 @@ class PaymentTransactionModel {
   bool get isCancelled => status == 'cancel';
   bool get isDenied => status == 'deny';
   bool get isMandiri => bank.toLowerCase() == 'mandiri';
+  bool get isQris => bank.toLowerCase() == 'qris';
+  bool get isEwallet {
+    final b = bank.toLowerCase();
+    return b == 'gopay' || b == 'shopeepay';
+  }
+
+  String get qrisOrderSeed =>
+      '${midtransOrderId ?? 'ORD-$orderId'}-$grossAmount';
 
   factory PaymentTransactionModel.fromJson(Map<String, dynamic> json) {
     final instructions = json['instructions'] is List

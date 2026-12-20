@@ -5,6 +5,7 @@ use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\KurirController;
 use App\Http\Controllers\MidtransNotificationController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductRatingController;
@@ -65,7 +66,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/pesanan/{id}', [CheckoutController::class, 'updateOrder'])->middleware('throttle:30,1');
     Route::post('/pesanan/{id}/ajukan-batal', [CheckoutController::class, 'requestCancellation'])->middleware('throttle:20,1');
     Route::post('/pesanan/{id}/konfirmasi-batal', [CheckoutController::class, 'confirmCancellation'])->middleware('throttle:20,1');
-    Route::post('/pesanan/{id}/tolak-batal', [CheckoutController::class, 'rejectCancellation'])->middleware('throttle:20,1');
+    Route::get('/pesanan/{id}/lacak', [CheckoutController::class, 'tracking']);
     Route::delete('/pesanan/{id}', [CheckoutController::class, 'destroy']);
     Route::post('/pesanan/{id}/pembayaran', [CheckoutController::class, 'pembayaran'])->middleware('throttle:30,1');
     Route::post('/pesanan/{id}/selesai', [CheckoutController::class, 'selesai'])->middleware('throttle:30,1');
@@ -79,11 +80,16 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/produk/{id}/rating', [ProductRatingController::class, 'store'])->middleware('throttle:30,1');
 
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead']);
+
     Route::middleware('admin')->group(function () {
         Route::patch('/checkout/{id}/status', [CheckoutController::class, 'updateStatus']);
         Route::patch('/pesanan/{id}/status', [CheckoutController::class, 'updateStatus']);
         Route::post('/pesanan/{id}/kirim', [CheckoutController::class, 'kirim']);
         Route::post('/pesanan/{id}/setujui-batal', [CheckoutController::class, 'adminApproveCancellation']);
+        Route::post('/pesanan/{id}/tolak-batal', [CheckoutController::class, 'rejectCancellation']);
+        Route::patch('/pesanan/{id}/pengiriman', [CheckoutController::class, 'updateShipping']);
         Route::patch('/orders/{id}/status', [CheckoutController::class, 'updateStatus']);
         Route::post('/produk', [ProductController::class, 'store']);
         Route::put('/produk/{id}', [ProductController::class, 'update']);
