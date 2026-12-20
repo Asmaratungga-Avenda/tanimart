@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/navigation/app_route.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/utils/category_icon.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/order_status.dart';
 import '../core/utils/ui.dart';
@@ -270,6 +271,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                           height: 56,
                           child: ProductImage(
                             url: item.product?.foto ?? item.fotoProduk,
+                            assetPath: productAsset(
+                              item.namaProduk,
+                              category: item.product?.kategori,
+                            ),
                             cacheWidth: 180,
                             borderRadius: BorderRadius.circular(10),
                           ),
