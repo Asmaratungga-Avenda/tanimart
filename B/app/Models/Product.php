@@ -18,7 +18,17 @@ class Product extends Model
 {
     use HasFactory, HandleImageStorage;
 
-    protected $appends = ['gambar_url', 'image_url'];
+    protected $appends = [
+        'gambar_url',
+        'image_url',
+        'rating_rata_rata',
+        'jumlah_rating',
+    ];
+
+    protected $hidden = [
+        'ratings_count',
+        'ratings_avg_rating',
+    ];
 
     // Melindungi kolom id agar tidak bisa diisi sembarang, sisanya mass-assignable
     protected $guarded = ['id'];
@@ -58,6 +68,35 @@ class Product extends Model
         static::deleted(function (Product $product) {
             $product->deleteImage($product->gambar);
         });
+    }
+
+    /**
+     * Rata-rata rating pelanggan (skala 1-5, satu angka desimal).
+     */
+    public function getRatingRataRataAttribute(): float
+    {
+        if (array_key_exists('ratings_avg_rating', $this->attributes)) {
+            return round((float) ($this->attributes['ratings_avg_rating'] ?? 0), 1);
+        }
+
+        if ($this->relationLoaded('ratings')) {
+            return round((float) ($this->ratings->avg('rating') ?? 0), 1);
+        }
+
+        return round((float) ($this->ratings()->avg('rating') ?? 0), 1);
+    }
+
+    public function getJumlahRatingAttribute(): int
+    {
+        if (array_key_exists('ratings_count', $this->attributes)) {
+            return (int) $this->attributes['ratings_count'];
+        }
+
+        if ($this->relationLoaded('ratings')) {
+            return $this->ratings->count();
+        }
+
+        return $this->ratings()->count();
     }
 
     public function getGambarUrlAttribute(): ?string
@@ -101,6 +140,11 @@ class Product extends Model
     public function carts(): HasMany
     {
         return $this->hasMany(Cart::class);
+    }
+
+    public function ratings(): HasMany
+    {
+        return $this->hasMany(ProductRating::class);
     }
 
     /**

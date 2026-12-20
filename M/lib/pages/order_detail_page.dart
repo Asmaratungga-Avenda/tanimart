@@ -10,15 +10,19 @@ import '../core/utils/order_status.dart';
 import '../core/utils/ui.dart';
 import '../models/order.dart';
 import '../models/payment_transaction.dart';
+import '../models/product_rating.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/order_provider.dart';
 import '../providers/payment_provider.dart';
+import '../providers/product_provider.dart';
+import '../services/api_service.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/motion/staggered_entrance.dart';
 import '../widgets/payment/payment_history_tile.dart';
 import '../widgets/product_image.dart';
+import '../widgets/product_rating_sheet.dart';
 import '../widgets/state_views.dart';
 import '../widgets/status_badge.dart';
 import 'bank_selection_page.dart';
@@ -36,6 +40,9 @@ class OrderDetailPage extends StatefulWidget {
 }
 
 class _OrderDetailPageState extends State<OrderDetailPage> {
+  final Map<int, ProductRating> _myRatings = {};
+  final Set<int> _loadedRatingProductIds = {};
+
   @override
   void initState() {
     super.initState();
@@ -43,12 +50,80 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       _load();
       if (mounted) {
         context.read<PaymentProvider>().loadPayment(widget.orderId);
+        if (widget.initialOrder != null) {
+          _loadRatingsFor(widget.initialOrder!);
+        }
       }
     });
   }
 
   Future<void> _load() async {
     await context.read<OrderProvider>().loadDetail(widget.orderId);
+    if (!mounted) return;
+    final order =
+        context.read<OrderProvider>().detail(widget.orderId) ??
+        widget.initialOrder;
+    if (order != null) {
+      await _loadRatingsFor(order, force: true);
+    }
+  }
+
+  bool _canRateOrder(OrderModel order) => OrderStatus.canRate(order.status);
+
+  Future<void> _loadRatingsFor(OrderModel order, {bool force = false}) async {
+    if (!_canRateOrder(order)) return;
+    final productIds = order.items
+        .map((item) => item.productId)
+        .where((id) => id > 0)
+        .toSet()
+        .where((id) => force || !_loadedRatingProductIds.contains(id))
+        .toList();
+    if (productIds.isEmpty) return;
+
+    _loadedRatingProductIds.addAll(productIds);
+    await Future.wait(
+      productIds.map((productId) async {
+        try {
+          final summary = await ApiService.getProductRatings(productId);
+          if (!mounted) return;
+          final mine = summary.ratingSaya;
+          if (mine != null) {
+            setState(() => _myRatings[productId] = mine);
+          }
+        } catch (_) {
+          // Gagal memuat status rating tidak menghalangi tampilan detail pesanan.
+        }
+      }),
+    );
+  }
+
+  Future<void> _rateItem(OrderItemModel item) async {
+    final existing = _myRatings[item.productId];
+    final summary = await showProductRatingSheet(
+      context,
+      productId: item.productId,
+      productName: item.namaProduk,
+      productImageUrl: item.product?.foto ?? item.fotoProduk,
+      initialRating: existing,
+    );
+    if (!mounted || summary == null) return;
+    final mine = summary.ratingSaya;
+    if (mine != null) {
+      setState(() => _myRatings[item.productId] = mine);
+    }
+    final catalog = context.read<ProductProvider>();
+    for (final product in catalog.all) {
+      if (product.id == item.productId) {
+        catalog.applyFresh(
+          product.copyWith(
+            ratingRataRata: summary.rataRata,
+            jumlahRating: summary.jumlah,
+          ),
+        );
+        break;
+      }
+    }
+    showAppSnack(context, 'Terima kasih! Rating Anda sudah disimpan.');
   }
 
   bool _isMidtransOrder(OrderModel order) {
@@ -159,6 +234,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       showAppSnack(context, error, error: true);
     } else {
       showAppSnack(context, 'Pesanan selesai. Terima kasih sudah berbelanja!');
+      final updated = context.read<OrderProvider>().detail(order.id);
+      if (updated != null) {
+        await _loadRatingsFor(updated, force: true);
+      }
     }
   }
 
@@ -261,51 +340,16 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     'Rincian produk belum tersedia.',
                     style: text.bodySmall?.copyWith(color: p.textSecondary),
                   ),
-                for (final item in order.items)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 56,
-                          height: 56,
-                          child: ProductImage(
-                            url: item.product?.foto ?? item.fotoProduk,
-                            assetPath: productAsset(
-                              item.namaProduk,
-                              category: item.product?.kategori,
-                            ),
-                            cacheWidth: 180,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.namaProduk,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.titleSmall,
-                              ),
-                              Text(
-                                '${item.quantity} × ${formatRupiah(item.hargaSatuan)}',
-                                style: text.bodySmall?.copyWith(
-                                  color: p.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          formatRupiah(item.subtotal),
-                          style: text.titleSmall,
-                        ),
-                      ],
-                    ),
+                for (var i = 0; i < order.items.length; i++) ...[
+                  if (i > 0) Divider(height: 20, color: p.border),
+                  _OrderItemRow(
+                    item: order.items[i],
+                    canRate:
+                        _canRateOrder(order) && order.items[i].productId > 0,
+                    myRating: _myRatings[order.items[i].productId],
+                    onRate: () => _rateItem(order.items[i]),
                   ),
+                ],
               ],
             ),
             const SizedBox(height: AppSpacing.md + 2),
@@ -427,7 +471,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       case OrderStatus.arrived:
         return 'Pesanan sudah tiba. Periksa produk, lalu tekan Pesanan Diterima.';
       case OrderStatus.completed:
-        return 'Pesanan selesai. Terima kasih sudah berbelanja di TaniMart.';
+        return 'Pesanan selesai. Terima kasih sudah berbelanja di TaniMart. Anda dapat memberi rating pada produk pesanan di bawah.';
       case OrderStatus.cancelled:
         return 'Pesanan ini dibatalkan.';
       default:
@@ -600,6 +644,148 @@ class _Block extends StatelessWidget {
           ...children,
         ],
       ),
+    );
+  }
+}
+
+class _OrderItemRow extends StatelessWidget {
+  const _OrderItemRow({
+    required this.item,
+    required this.canRate,
+    required this.onRate,
+    this.myRating,
+  });
+
+  final OrderItemModel item;
+  final bool canRate;
+  final ProductRating? myRating;
+  final VoidCallback onRate;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    final rating = myRating;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            SizedBox(
+              width: 56,
+              height: 56,
+              child: ProductImage(
+                url: item.product?.foto ?? item.fotoProduk,
+                assetPath: productAsset(
+                  item.namaProduk,
+                  category: item.product?.kategori,
+                ),
+                cacheWidth: 180,
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.namaProduk,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleSmall,
+                  ),
+                  Text(
+                    '${item.quantity} × ${formatRupiah(item.hargaSatuan)}',
+                    style: text.bodySmall?.copyWith(color: p.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            Text(formatRupiah(item.subtotal), style: text.titleSmall),
+          ],
+        ),
+        if (canRate) ...[
+          const SizedBox(height: 10),
+          if (rating != null)
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                color: p.sunken,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            RatingStars(
+                              value: rating.rating.toDouble(),
+                              size: 15,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${rating.rating}/5',
+                              style: text.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: p.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if ((rating.ulasan ?? '').trim().isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            rating.ulasan!.trim(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodySmall?.copyWith(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  OutlinedButton.icon(
+                    key: ValueKey<String>('rate-product-${item.productId}'),
+                    onPressed: onRate,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: const Icon(Icons.rate_review_outlined, size: 15),
+                    label: const Text('Ubah Rating'),
+                  ),
+                ],
+              ),
+            )
+          else
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonalIcon(
+                key: ValueKey<String>('rate-product-${item.productId}'),
+                onPressed: onRate,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: const Icon(Icons.star_outline_rounded, size: 16),
+                label: const Text('Beri Rating'),
+              ),
+            ),
+        ],
+      ],
     );
   }
 }
