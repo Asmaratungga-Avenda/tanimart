@@ -5,13 +5,15 @@ import '../core/config/api_config.dart';
 import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
 
-/// Foto produk dari backend Laravel. Hanya memuat gambar jaringan —
-/// tidak ada fallback ikon atau placeholder gambar. Bila URL kosong
-/// atau gagal muat, area kosong (tidak ada gambar) ditampilkan.
+/// Foto produk: memakai aset lokal lebih dulu (cepat dan tetap tampil saat
+/// offline / mobile debugging), lalu jatuh ke gambar jaringan Laravel bila
+/// aset tidak tersedia. Bila keduanya kosong atau gagal, area kosong
+/// ditampilkan tanpa placeholder ikon.
 class ProductImage extends StatelessWidget {
   const ProductImage({
     super.key,
     required this.url,
+    this.assetPath,
     this.fit = BoxFit.cover,
     this.borderRadius,
     this.cacheWidth = 480,
@@ -21,6 +23,7 @@ class ProductImage extends StatelessWidget {
   });
 
   final String? url;
+  final String? assetPath;
   final BoxFit fit;
   final BorderRadius? borderRadius;
   final int cacheWidth;
@@ -34,23 +37,26 @@ class ProductImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resolved = ApiConfig.resolveMedia(url);
+    final local = assetPath;
+    final hasNetwork = resolved != null && resolved.isNotEmpty;
 
     Widget image;
-    if (resolved == null || resolved.isEmpty) {
-      image = _empty(context);
-    } else {
-      image = CachedNetworkImage(
-        imageUrl: resolved,
+    if (local != null && local.isNotEmpty) {
+      image = Image.asset(
+        local,
         fit: fit,
         width: width,
         height: height,
-        memCacheWidth: cacheWidth,
-        fadeInDuration: AppMotion.enabled(context)
-            ? AppMotion.micro
-            : Duration.zero,
-        placeholder: (context, _) => _skeleton(context),
-        errorWidget: (context, _, _) => _empty(context),
+        cacheWidth: cacheWidth,
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
+        errorBuilder: (context, _, _) =>
+            hasNetwork ? _network(context, resolved) : _empty(context),
       );
+    } else if (hasNetwork) {
+      image = _network(context, resolved);
+    } else {
+      image = _empty(context);
     }
 
     if (borderRadius != null) {
@@ -65,6 +71,21 @@ class ProductImage extends StatelessWidget {
       );
     }
     return image;
+  }
+
+  Widget _network(BuildContext context, String resolved) {
+    return CachedNetworkImage(
+      imageUrl: resolved,
+      fit: fit,
+      width: width,
+      height: height,
+      memCacheWidth: cacheWidth,
+      fadeInDuration: AppMotion.enabled(context)
+          ? AppMotion.micro
+          : Duration.zero,
+      placeholder: (context, _) => _skeleton(context),
+      errorWidget: (context, _, _) => _empty(context),
+    );
   }
 
   Widget _skeleton(BuildContext context) {

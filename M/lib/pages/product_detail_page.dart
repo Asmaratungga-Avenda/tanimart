@@ -132,6 +132,10 @@ class _ProductDetailView extends StatelessWidget {
                                 ),
                                 ProductImage(
                                   url: product.foto,
+                                  assetPath: productAsset(
+                                    product.nama,
+                                    category: product.kategori,
+                                  ),
                                   cacheWidth: 900,
                                   height: double.infinity,
                                   width: double.infinity,
