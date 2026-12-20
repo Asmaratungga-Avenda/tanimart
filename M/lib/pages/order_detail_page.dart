@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../core/navigation/app_route.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
-import '../core/utils/category_icon.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/order_status.dart';
 import '../core/utils/ui.dart';
@@ -20,8 +19,8 @@ import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/motion/staggered_entrance.dart';
+import '../helpers/product_asset_helper.dart';
 import '../widgets/payment/payment_history_tile.dart';
-import '../widgets/product_image.dart';
 import '../widgets/product_rating_sheet.dart';
 import '../widgets/state_views.dart';
 import '../widgets/status_badge.dart';
@@ -675,14 +674,11 @@ class _OrderItemRow extends StatelessWidget {
             SizedBox(
               width: 56,
               height: 56,
-              child: ProductImage(
-                url: item.product?.foto ?? item.fotoProduk,
-                assetPath: productAsset(
-                  item.namaProduk,
-                  category: item.product?.kategori,
-                ),
-                cacheWidth: 180,
-                borderRadius: BorderRadius.circular(10),
+              child: ProductAssetHelper.buildImage(
+                nama: item.namaProduk,
+                kategori: item.product?.kategori,
+                imagePath: item.product?.imagePath ?? item.product?.foto ?? item.fotoProduk,
+                cacheWidth: 400,
               ),
             ),
             const SizedBox(width: 12),

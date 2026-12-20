@@ -13,9 +13,7 @@ IconData categoryIcon(String name) {
     return Icons.spa_rounded;
   }
   if (n.contains('pupuk') || n.contains('kompos')) return Icons.grass_rounded;
-  if (n.contains('alat') ||
-      n.contains('mesin') ||
-      n.contains('perlengkapan')) {
+  if (n.contains('alat') || n.contains('mesin') || n.contains('perlengkapan')) {
     return Icons.agriculture_outlined;
   }
   if (n.contains('dapur')) return Icons.kitchen_outlined;
@@ -189,14 +187,15 @@ class AppImageAssets {
   }
 }
 
+/// Menyelaraskan huruf besar/kecil path dengan aset yang benar-benar dibundle.
+String? resolveImageAssetPath(String path) => AppImageAssets._resolve(path);
+
 /// Path aset gambar kategori berdasarkan nama kategori (dari API).
 /// Mengembalikan null jika tidak ada aset lokal yang cocok.
 String? categoryAsset(String name) {
   final folder = categoryAssetFolder(name);
   if (folder == null) return null;
-  return AppImageAssets._resolve(
-    '$_categoryAssetRoot/$folder/$folder.png',
-  );
+  return AppImageAssets._resolve('$_categoryAssetRoot/$folder/$folder.png');
 }
 
 /// Path aset gambar produk berdasarkan nama dan kategori produk.

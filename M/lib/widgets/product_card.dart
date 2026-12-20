@@ -10,7 +10,7 @@ import '../models/product.dart';
 import '../providers/cart_provider.dart';
 import 'motion/spring_press.dart';
 import 'motion/staggered_entrance.dart';
-import 'product_image.dart';
+import '../helpers/product_asset_helper.dart';
 
 /// Warna label kategori. Warna tetap terang agar lencana kecil tetap terbaca
 /// di atas foto produk, termasuk pada mode gelap.
@@ -142,10 +142,8 @@ class ProductCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final available = product.isAvailable;
     final scale = MediaQuery.textScalerOf(context).scale(1.0);
-    final screenWidth = MediaQuery.of(context).size.width;
 
     final lowStock = available && product.stok <= 5;
-    final imageCacheWidth = (screenWidth * 0.5).round().clamp(240, 800);
 
     return SpringPress(
       scale: 0.985,
@@ -183,13 +181,11 @@ class ProductCard extends StatelessWidget {
                           fit: StackFit.expand,
                           children: [
                             productImagePlaceholder(context, product.kategori),
-                            ProductImage(
-                              url: product.foto,
-                              assetPath: productAsset(
-                                product.nama,
-                                category: product.kategori,
-                              ),
-                              cacheWidth: imageCacheWidth,
+                            ProductAssetHelper.buildImage(
+                              nama: product.nama,
+                              kategori: product.kategori,
+                              imagePath: product.imagePath,
+                              cacheWidth: 400,
                               heroTag: heroTag,
                             ),
                           ],
@@ -387,13 +383,11 @@ class ProductRailCard extends StatelessWidget {
                               product.kategori,
                               size: 40,
                             ),
-                            ProductImage(
-                              url: product.foto,
-                              assetPath: productAsset(
-                                product.nama,
-                                category: product.kategori,
-                              ),
-                              cacheWidth: 360,
+                            ProductAssetHelper.buildImage(
+                              nama: product.nama,
+                              kategori: product.kategori,
+                              imagePath: product.imagePath,
+                              cacheWidth: 400,
                               heroTag: heroTag,
                             ),
                           ],
