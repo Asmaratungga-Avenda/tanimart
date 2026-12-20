@@ -1,0 +1,150 @@
+﻿### hostnamectl
+   Static hostname: server1.tanimart.com
+         Icon name: computer-vm
+           Chassis: vm
+        Machine ID: 94ec86214b6d4f709d03069668011c21
+           Boot ID: 05b95fa907bb402aa29109dc3d43d25e
+    Virtualization: kvm
+  Operating System: AlmaLinux 8.10 (Cerulean Leopard)
+       CPE OS Name: cpe:/o:almalinux:almalinux:8::baseos
+            Kernel: Linux 4.18.0-513.9.1.el8_9.x86_64
+      Architecture: x86-64
+### os-release
+NAME="AlmaLinux"
+VERSION="8.10 (Cerulean Leopard)"
+ID="almalinux"
+ID_LIKE="rhel centos fedora"
+VERSION_ID="8.10"
+PLATFORM_ID="platform:el8"
+PRETTY_NAME="AlmaLinux 8.10 (Cerulean Leopard)"
+ANSI_COLOR="0;34"
+LOGO="fedora-logo-icon"
+CPE_NAME="cpe:/o:almalinux:almalinux:8::baseos"
+HOME_URL="https://almalinux.org/"
+DOCUMENTATION_URL="https://wiki.almalinux.org/"
+BUG_REPORT_URL="https://bugs.almalinux.org/"
+
+ALMALINUX_MANTISBT_PROJECT="AlmaLinux-8"
+ALMALINUX_MANTISBT_PROJECT_VERSION="8.10"
+REDHAT_SUPPORT_PRODUCT="AlmaLinux"
+REDHAT_SUPPORT_PRODUCT_VERSION="8.10"
+SUPPORT_END=2029-06-01
+### date
+2026-12-20T10:49:01+07:00
+               Local time: Sun 2026-12-20 10:49:01 WIB
+           Universal time: Sun 2026-12-20 03:49:01 UTC
+                 RTC time: Sun 2026-12-20 03:49:02
+                Time zone: Asia/Jakarta (WIB, +0700)
+System clock synchronized: yes
+              NTP service: active
+          RTC in local TZ: no
+### uptime
+ 10:49:01 up 4 days, 34 min,  2 users,  load average: 0.00, 0.00, 0.00
+### free
+              total        used        free      shared  buff/cache   available
+Mem:          2.2Gi       165Mi       354Mi        89Mi       1.7Gi       1.8Gi
+Swap:         255Mi        12Mi       243Mi
+### df
+Filesystem     Type      Size  Used Avail Use% Mounted on
+devtmpfs       devtmpfs  1.1G     0  1.1G   0% /dev
+tmpfs          tmpfs     1.1G     0  1.1G   0% /dev/shm
+tmpfs          tmpfs     1.1G  101M 1017M   9% /run
+tmpfs          tmpfs     1.1G     0  1.1G   0% /sys/fs/cgroup
+/dev/vda1      ext4       40G  4.3G   34G  12% /
+tmpfs          tmpfs     224M     0  224M   0% /run/user/0
+### lsblk
+NAME   MAJ:MIN RM SIZE RO TYPE MOUNTPOINT
+vda    253:0    0  40G  0 disk 
+ÔööÔöÇvda1 253:1    0  40G  0 part /
+### ip-br-addr
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+eth0             UP             203.194.115.190/24 2001:df0:27b::78c0:9ec3/64 fe80::216:3eff:fe3b:a7a5/64 
+eth1             UP             10.0.171.185/19 fe80::216:3eff:fe0e:1483/64 
+### ip-br-link
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+eth0             UP             00:16:3e:3b:a7:a5 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+eth1             UP             00:16:3e:0e:14:83 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+### ip-route-all
+default via 203.194.115.1 dev eth0 proto static metric 100 
+10.0.160.0/19 dev eth1 proto kernel scope link src 10.0.171.185 metric 101 
+203.194.115.0/24 dev eth0 proto kernel scope link src 203.194.115.190 metric 100 
+broadcast 10.0.160.0 dev eth1 table local proto kernel scope link src 10.0.171.185 
+local 10.0.171.185 dev eth1 table local proto kernel scope host src 10.0.171.185 
+broadcast 10.0.191.255 dev eth1 table local proto kernel scope link src 10.0.171.185 
+broadcast 127.0.0.0 dev lo table local proto kernel scope link src 127.0.0.1 
+local 127.0.0.0/8 dev lo table local proto kernel scope host src 127.0.0.1 
+local 127.0.0.1 dev lo table local proto kernel scope host src 127.0.0.1 
+broadcast 127.255.255.255 dev lo table local proto kernel scope link src 127.0.0.1 
+broadcast 203.194.115.0 dev eth0 table local proto kernel scope link src 203.194.115.190 
+local 203.194.115.190 dev eth0 table local proto kernel scope host src 203.194.115.190 
+broadcast 203.194.115.255 dev eth0 table local proto kernel scope link src 203.194.115.190 
+::1 dev lo proto kernel metric 256 pref medium
+2001:df0:27b::/64 dev eth0 proto kernel metric 100 pref medium
+fe80::/64 dev eth1 proto kernel metric 256 pref medium
+fe80::/64 dev eth0 proto kernel metric 1024 pref medium
+default via 2001:df0:27b::1 dev eth0 proto static metric 100 pref medium
+local ::1 dev lo table local proto kernel metric 0 pref medium
+local 2001:df0:27b::78c0:9ec3 dev eth0 table local proto kernel metric 0 pref medium
+local fe80::216:3eff:fe0e:1483 dev eth1 table local proto kernel metric 0 pref medium
+local fe80::216:3eff:fe3b:a7a5 dev eth0 table local proto kernel metric 0 pref medium
+multicast ff00::/8 dev eth0 table local proto kernel metric 256 pref medium
+multicast ff00::/8 dev eth1 table local proto kernel metric 256 pref medium
+### ip-rule
+0:	from all lookup local
+32766:	from all lookup main
+32767:	from all lookup default
+### nmcli-device-status
+DEVICE  TYPE      STATE      CONNECTION  
+eth0    ethernet  connected  System eth0 
+eth1    ethernet  connected  System eth1 
+lo      loopback  unmanaged  --          
+### nmcli-connection-show
+NAME         UUID                                  TYPE      DEVICE  AUTOCONNECT 
+System eth0  5fb06bd0-0bb0-7ffb-45f1-d6edd65f3e03  ethernet  eth0    yes         
+System eth1  9c92fad9-6ecb-3e6c-eb4d-8a47c6f50c04  ethernet  eth1    yes         
+### nmcli-active-detail
+--- [System eth0] device=eth0
+--- [System eth1] device=eth1
+### sysconfig-network-scripts
+total 16
+drwxr-xr-x. 2 root root 4096 Aug 24 13:01 .
+drwxr-xr-x. 5 root root 4096 Dec 19 20:06 ..
+-rw-r--r--  1 root root  221 Dec 16 10:14 ifcfg-eth0
+-rw-r--r--  1 root root  298 Dec 19 23:32 ifcfg-eth1
+### nm-system-connections-files
+total 8
+drwxr-xr-x. 2 root root 4096 Aug 24 13:01 .
+drwxr-xr-x. 7 root root 4096 Aug 24 13:01 ..
+### hosts
+127.0.0.1 server1.tanimart.com
+::1         localhost localhost.localdomain localhost6 localhost6.localdomain6
+### resolv
+nameserver 103.253.213.134
+nameserver 203.175.8.227
+nameserver 2001:4860:4860::8888
+nameserver 2001:4860:4860::8844
+### ss-tulpn
+Netid State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess                            
+udp   UNCONN 0      0          127.0.0.1:323       0.0.0.0:*    users:(("chronyd",pid=61607,fd=5))
+udp   UNCONN 0      0              [::1]:323          [::]:*    users:(("chronyd",pid=61607,fd=6))
+tcp   LISTEN 0      128          0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=61515,fd=3))   
+tcp   LISTEN 0      128             [::]:22           [::]:*    users:(("sshd",pid=61515,fd=4))   
+### systemctl-failed
+  UNIT                 LOAD   ACTIVE SUB    DESCRIPTION                      
+ÔùÅ wg-quick@wg0.service loaded failed failed WireGuard via wg-quick(8) for wg0
+
+LOAD   = Reflects whether the unit definition was properly loaded.
+ACTIVE = The high-level unit activation state, i.e. generalization of SUB.
+SUB    = The low-level unit activation state, values depend on unit type.
+
+1 loaded units listed. Pass --all to see loaded but inactive units, too.
+To show all installed unit files use 'systemctl list-unit-files'.
+### selinux
+Disabled
+SELinux status:                 disabled
+### packages
+firewalld-0.9.11-13.el8_10.alma.1.noarch
+NetworkManager-1.40.16-21.el8_10.x86_64
+openssh-server-8.0p1-35.el8_10.x86_64
+### kernel
+4.18.0-513.9.1.el8_9.x86_64

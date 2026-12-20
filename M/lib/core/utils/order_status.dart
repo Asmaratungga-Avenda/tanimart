@@ -103,6 +103,8 @@ class OrderStatus {
     return status == shipping || status == arrived;
   }
 
+  static bool canRate(String raw) => normalize(raw) == completed;
+
   /// Empat tahap seperti pada desain: Dibuat, Diproses, Dikirim, Selesai.
   /// Tidak ada cap waktu karena API tidak menyediakannya.
   static List<TimelineStep> stepper(String raw) {

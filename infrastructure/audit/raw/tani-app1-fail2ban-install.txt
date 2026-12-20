@@ -1,0 +1,27 @@
+﻿
+Upgraded:
+  epel-release-8-22.el8.noarch                                                  
+
+  python3-policycoreutils-2.9-26.el8_10.noarch                                  
+  python3-setools-4.3.0-5.el8.x86_64                                            
+  python3-setuptools-39.2.0-7.el8.noarch                                        
+  python36-3.6.8-39.module_el8.10.0+3769+3838165b.x86_64                        
+
+Complete!
+fail2ban-1.0.2-3.el8.noarch
+fail2ban-server-1.0.2-3.el8.noarch
+fail2ban-firewalld-1.0.2-3.el8.noarch
+--- jail.d:
+total 12
+drwxr-xr-x 2 root root 4096 Dec 20 11:12 .
+drwxr-xr-x 6 root root 4096 Dec 20 11:12 ..
+-rw-r--r-- 1 root root  319 Apr  1  2023 00-firewalld.conf
+--- 00-firewalld:
+# This file is part of the fail2ban-firewalld package to configure the use of
+# the firewalld actions as the default actions.  You can remove this package
+# (along with the empty fail2ban meta-package) if you do not use firewalld
+[DEFAULT]
+banaction = firewallcmd-rich-rules
+banaction_allports = firewallcmd-rich-rules
+--- action exists:
+-rw-r--r-- 1 root root 1753 Apr  1  2023 /etc/fail2ban/action.d/firewallcmd-rich-rules.conf

@@ -1,0 +1,84 @@
+﻿########## server4.tanimart.com
+--- boots (journal)
+ 0 bf4881cd2dad45de95d2a4a7e7c590ae Sat 2026-12-19 18:36:46 WIBÔÇöSun 2026-12-20 11:02:05 WIB
+--- reboots
+reboot   system boot  4.18.0-513.9.1.e Sat Dec 19 18:36   still running
+
+wtmp begins Tue Dec  5 20:03:42 2023
+--- template evidence
+/var/log/secure-20261219:Jun 11 09:11:48 New-Template-alma-8 polkitd[552]: Loading rules from directory /etc/polkit-1/rules.d
+/var/log/secure-20261219:Jun 11 09:11:48 New-Template-alma-8 polkitd[552]: Loading rules from directory /usr/share/polkit-1/rules.d
+/var/log/secure-20261219:Jun 11 09:11:48 New-Template-alma-8 polkitd[552]: Loading rules from directory /etc/polkit-1/rules.d
+/var/log/secure-20261219:Jun 11 09:11:48 New-Template-alma-8 polkitd[552]: Loading rules from directory /usr/share/polkit-1/rules.d
+--- secure files
+-rw-------  1 root root 690354 2026-12-20 11:02 /var/log/secure
+-rw-------. 1 root root  32747 2026-12-19 19:28 /var/log/secure-20261219
+-rw-------  1 root root 210828 2026-12-20 03:42 /var/log/secure-20261220
+--- accepted not from 125.166.13.31 (date+src)
+      1 Dec 13 04:36:08 password root from 103.156.236.12
+      1 Dec 13 04:45:39 password root from 103.156.236.12
+      1 Dec 13 04:53:32 password root from 42.111.98.20
+      1 Dec 13 05:06:18 password root from 42.111.98.20
+      1 Dec 13 05:20:53 password root from 103.156.236.88
+      1 Dec 13 05:30:24 password root from 103.156.236.88
+      1 Dec 14 04:33:28 password root from 103.156.236.88
+      1 Dec 16 03:59:46 password root from 103.156.236.116
+      1 Dec 16 11:33:35 password root from 103.156.236.57
+      1 Dec 16 12:14:24 password root from 103.156.236.57
+      1 Dec 17 03:35:52 password root from 103.156.236.57
+      1 Dec  5 07:45:34 password root from 10.0.0.1
+      1 Dec  5 07:51:01 password root from 10.0.0.1
+      1 Jun 11 03:42:19 password root from 103.157.70.19
+--- accepted from 125.166.13.31 (date+method+host)
+Dec 19 22:18:48 host=server4 password root from 125.166.13.31
+Dec 19 22:27:00 host=server4 password root from 125.166.13.31
+Dec 19 22:35:09 host=server4 password root from 125.166.13.31
+Dec 19 22:46:25 host=server4 publickey root from 125.166.13.31
+Dec 19 22:48:05 host=server4 publickey root from 125.166.13.31
+Dec 19 22:48:42 host=server4 publickey root from 125.166.13.31
+Dec 19 22:49:07 host=server4 publickey root from 125.166.13.31
+Dec 19 22:49:28 host=server4 publickey root from 125.166.13.31
+Dec 19 22:50:51 host=server4 publickey root from 125.166.13.31
+Dec 19 22:50:54 host=server4 publickey root from 125.166.13.31
+Dec 19 22:50:58 host=server4 publickey root from 125.166.13.31
+Dec 19 22:51:00 host=server4 publickey root from 125.166.13.31
+Dec 19 22:51:03 host=server4 publickey root from 125.166.13.31
+Dec 19 22:51:33 host=server4 publickey root from 125.166.13.31
+Dec 19 22:58:58 host=server4 publickey root from 125.166.13.31
+Dec 19 22:59:58 host=server4 publickey root from 125.166.13.31
+Dec 19 23:00:07 host=server4 publickey root from 125.166.13.31
+Dec 19 23:00:08 host=server4 publickey root from 125.166.13.31
+Dec 19 23:00:14 host=server4 publickey root from 125.166.13.31
+Dec 19 23:00:31 host=server4 publickey root from 125.166.13.31
+Dec 19 23:00:32 host=server4 publickey root from 125.166.13.31
+Dec 19 23:00:45 host=server4 publickey root from 125.166.13.31
+Dec 19 23:01:13 host=server4 publickey root from 125.166.13.31
+Dec 19 23:01:42 host=server4 publickey root from 125.166.13.31
+Dec 19 23:02:03 host=server4 publickey root from 125.166.13.31
+Dec 19 23:02:05 host=server4 publickey root from 125.166.13.31
+Dec 19 10:09:58 host=server4 password root from 125.166.13.31
+--- root bash_history lines
+21 /root/.bash_history
+--- root bash_history tail 25 (read-only context)
+ip -br addr show
+cat /etc/os-release && dnf install -y firewalld
+ystemctl enable --now firewalld
+systemctl enable --now firewalld
+firewall-cmd --permanent --zone=internal --add-interface=eth1
+firewall-cmd --reload
+firewall-cmd --get-active-zones
+systemctl enable --now firewalld
+firewall-cmd --permanent --zone=internal --add-interface=eth1
+firewall-cmd --permanent --zone=internal --add-service=ssh
+firewall-cmd --reload
+firewall-cmd --get-active-zones
+timeout 3 bash -c '</dev/tcp/10.0.174.205/22' && echo "Server 4 OK" || echo "Server 4 GAGAL"
+systemctl is-active firewalld
+firewall-cmd --zone=internal --list-all
+timeout 3 bash -c '</dev/tcp/10.0.171.185/22' && echo "Server 1 OK" || echo "Server 1 GAGAL"
+systemctl status firewalld --no-pager -l
+firewall-cmd --get-active-zones
+firewall-cmd --zone=internal --list-all
+Get-ChildItem "$env:USERPROFILE\.ssh"
+exit
+/tmp/tanimart-logdetail.sh: line 11: $'\r': command not found
