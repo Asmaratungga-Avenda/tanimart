@@ -1,0 +1,15 @@
+﻿user tanimart created
+/etc/sudoers.d/90-tanimart-admin: parsed OK
+--- id
+uid=1000(tanimart) gid=1000(tanimart) groups=1000(tanimart),10(wheel)
+--- authorized_keys fingerprints
+256 SHA256:0Rt6qv40o/otVbsfvKvTsRTDKgMfQirSs86pFBlbT7w no comment (ED25519)
+--- sudoers file
+tanimart ALL=(ALL) NOPASSWD:ALL
+--- passwd status
+tanimart LK 2026-12-20 0 99999 7 -1 (Password locked.)
+--- sudoers.d listing
+total 12
+drwxr-x---.  2 root root 4096 Dec 20 11:05 .
+drwxr-xr-x. 83 root root 4096 Dec 20 11:05 ..
+-r--r-----   1 root root   32 Dec 20 11:05 90-tanimart-admin

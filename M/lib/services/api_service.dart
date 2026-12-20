@@ -15,6 +15,7 @@ import '../models/order.dart';
 import '../models/payment_method.dart';
 import '../models/payment_transaction.dart';
 import '../models/product.dart';
+import '../models/product_rating.dart';
 import '../models/shipping_destination.dart';
 import '../models/shipping_quote.dart';
 
@@ -472,6 +473,39 @@ class ApiService {
       final body = _decodeResponse(response);
       final data = _extractData(body);
       return Product.fromJson(_requireMap(data, 'produk'));
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  /// Ringkasan rating, ulasan pelanggan, dan rating milik pengguna saat ini.
+  static Future<ProductRatingSummary> getProductRatings(int productId) async {
+    try {
+      final response = await httpClient
+          .get(_uri('/produk/$productId/rating'), headers: await _headers())
+          .timeout(ApiConfig.timeout);
+      final body = _decodeResponse(response);
+      final data = _requireMap(_extractData(body), 'rating produk');
+      return ProductRatingSummary.fromJson(data);
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  /// Mengirim atau memperbarui rating pelanggan untuk satu produk.
+  static Future<ProductRatingSummary> submitProductRating(
+    int productId,
+    int rating, {
+    String? ulasan,
+  }) async {
+    try {
+      final trimmed = ulasan?.trim() ?? '';
+      final response = await _send('POST', '/produk/$productId/rating', {
+        'rating': rating,
+        if (trimmed.isNotEmpty) 'ulasan': trimmed,
+      });
+      final data = _requireMap(_extractData(response), 'rating produk');
+      return ProductRatingSummary.fromJson(data);
     } catch (e) {
       throw _handleNetworkError(e);
     }

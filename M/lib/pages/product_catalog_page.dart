@@ -228,6 +228,7 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
                   return FilterPill(
                     label: category.nama,
                     icon: categoryIcon(category.nama),
+                    imageAsset: categoryAsset(category.nama),
                     background: tone.background,
                     foreground: tone.foreground,
                     selected:

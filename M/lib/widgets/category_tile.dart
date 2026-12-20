@@ -15,12 +15,17 @@ class CategoryTile extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onTap,
+    this.imageAsset,
     this.selected = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onTap;
+
+  /// Path aset gambar kategori lokal; bila null atau gagal dimuat,
+  /// ikon Material dipakai sebagai pengganti.
+  final String? imageAsset;
   final bool selected;
 
   @override
@@ -61,7 +66,20 @@ class CategoryTile extends StatelessWidget {
                     ),
                   ),
                   alignment: Alignment.center,
-                  child: Icon(icon, color: foreground, size: 30),
+                  child: imageAsset != null
+                      ? Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Image.asset(
+                            imageAsset!,
+                            fit: BoxFit.contain,
+                            cacheWidth: 128,
+                            filterQuality: FilterQuality.medium,
+                            gaplessPlayback: true,
+                            errorBuilder: (_, _, _) =>
+                                Icon(icon, color: foreground, size: 30),
+                          ),
+                        )
+                      : Icon(icon, color: foreground, size: 30),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(

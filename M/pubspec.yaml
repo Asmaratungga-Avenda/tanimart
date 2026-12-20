@@ -27,26 +27,23 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
 
-dependency_overrides:
-  objective_c:
-    path: .flutter_stubs/objective_c_stub
 
 flutter:
   uses-material-design: true
   assets:
     - assets/images/tanimart_logo.png
-    - assets/images/categories/sayuran_segar.png
-    - assets/images/categories/sayuran_segar.svg
-    - assets/images/categories/buah_segar.png
-    - assets/images/categories/buah_segar.svg
-    - assets/images/categories/umbi.png
-    - assets/images/categories/umbi.svg
-    - assets/images/categories/bumbu_dapur.png
-    - assets/images/categories/bumbu_dapur.svg
-    - assets/images/categories/biji_bijian.png
-    - assets/images/categories/biji_bijian.svg
-    - assets/images/categories/hasil_tani_lainnya.png
-    - assets/images/categories/hasil_tani_lainnya.svg
+    - assets/images/categories/biji_bijian/
+    - assets/images/categories/biji_bijian/Produk/
+    - assets/images/categories/buah_segar/
+    - assets/images/categories/buah_segar/produk/
+    - assets/images/categories/bumbu_dapur/
+    - assets/images/categories/bumbu_dapur/produk/
+    - assets/images/categories/kebutuhan-kebun/
+    - assets/images/categories/kebutuhan-kebun/produk/
+    - assets/images/categories/sayuran_segar/
+    - assets/images/categories/sayuran_segar/produk/
+    - assets/images/categories/umbi/
+    - assets/images/categories/umbi/produk/
   fonts:
     - family: Poppins
       fonts:

@@ -377,6 +377,7 @@ class _HomePageState extends State<HomePage> {
                           child: CategoryTile(
                             label: category.nama,
                             icon: categoryIcon(category.nama),
+                            imageAsset: categoryAsset(category.nama),
                             selected:
                                 selectedCategory?.toLowerCase() ==
                                 category.nama.toLowerCase(),
@@ -493,7 +494,7 @@ class _HomeHeader extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const AppLogo(size: 34),
+                  const Flexible(child: AppLogo(size: 34)),
                   const Spacer(),
                   _HeaderIconButton(
                     icon: Icons.shopping_bag_outlined,
@@ -730,6 +731,10 @@ class _BudgetList extends StatelessWidget {
                             color: p.sunken,
                             child: ProductImage(
                               url: products[i].foto,
+                              assetPath: productAsset(
+                                products[i].nama,
+                                category: products[i].kategori,
+                              ),
                               cacheWidth: 180,
                               heroTag: 'home-budget-${products[i].id}',
                             ),
@@ -966,24 +971,26 @@ class _CounterItem extends StatelessWidget {
               child: Icon(icon, size: 18, color: color),
             ),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  value,
-                  style: text.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: p.textPrimary,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    value,
+                    style: text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: p.textPrimary,
+                    ),
                   ),
-                ),
-                Text(
-                  label,
-                  style: text.bodySmall?.copyWith(color: p.textSecondary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+                  Text(
+                    label,
+                    style: text.bodySmall?.copyWith(color: p.textSecondary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
