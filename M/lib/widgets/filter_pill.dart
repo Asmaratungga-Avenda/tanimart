@@ -13,6 +13,7 @@ class FilterPill extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.icon,
+    this.imageAsset,
     this.background,
     this.foreground,
   });
@@ -21,6 +22,7 @@ class FilterPill extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final IconData? icon;
+  final String? imageAsset;
   final Color? background;
   final Color? foreground;
 
@@ -60,7 +62,26 @@ class FilterPill extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (icon != null) ...[
+                    if (imageAsset != null) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: Image.asset(
+                          imageAsset!,
+                          width: 18,
+                          height: 18,
+                          fit: BoxFit.contain,
+                          cacheWidth: 72,
+                          filterQuality: FilterQuality.medium,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, _, _) => Icon(
+                            icon ?? Icons.category_rounded,
+                            size: 16,
+                            color: fg,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ] else if (icon != null) ...[
                       Icon(icon, size: 16, color: fg),
                       const SizedBox(width: 6),
                     ],
