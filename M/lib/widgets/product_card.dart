@@ -185,6 +185,10 @@ class ProductCard extends StatelessWidget {
                             productImagePlaceholder(context, product.kategori),
                             ProductImage(
                               url: product.foto,
+                              assetPath: productAsset(
+                                product.nama,
+                                category: product.kategori,
+                              ),
                               cacheWidth: imageCacheWidth,
                               heroTag: heroTag,
                             ),
@@ -385,6 +389,10 @@ class ProductRailCard extends StatelessWidget {
                             ),
                             ProductImage(
                               url: product.foto,
+                              assetPath: productAsset(
+                                product.nama,
+                                category: product.kategori,
+                              ),
                               cacheWidth: 360,
                               heroTag: heroTag,
                             ),
