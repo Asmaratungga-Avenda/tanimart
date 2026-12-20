@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use App\Models\Category;
@@ -21,6 +22,8 @@ class Product extends Model
     protected $appends = [
         'gambar_url',
         'image_url',
+        'image_path',
+        'resolved_image_path',
         'rating_rata_rata',
         'jumlah_rating',
     ];
@@ -31,7 +34,23 @@ class Product extends Model
     ];
 
     // Melindungi kolom id agar tidak bisa diisi sembarang, sisanya mass-assignable
-    protected $guarded = ['id'];
+    protected $fillable = [
+        'nama',
+        'harga',
+        'harga_diskon',
+        'promo_mulai',
+        'promo_selesai',
+        'kategori',
+        'category_id',
+        'image_path',
+        'stok',
+        'tersedia',
+        'deskripsi',
+        'satuan_jual',
+        'berat_gram',
+        'mudah_rusak',
+        'gambar',
+    ];
 
     protected function casts(): array
     {
@@ -75,6 +94,10 @@ class Product extends Model
      */
     public function getRatingRataRataAttribute(): float
     {
+        if (! Schema::hasTable('product_ratings')) {
+            return 0.0;
+        }
+
         if (array_key_exists('ratings_avg_rating', $this->attributes)) {
             return round((float) ($this->attributes['ratings_avg_rating'] ?? 0), 1);
         }
@@ -88,6 +111,10 @@ class Product extends Model
 
     public function getJumlahRatingAttribute(): int
     {
+        if (! Schema::hasTable('product_ratings')) {
+            return 0;
+        }
+
         if (array_key_exists('ratings_count', $this->attributes)) {
             return (int) $this->attributes['ratings_count'];
         }
@@ -115,6 +142,23 @@ class Product extends Model
     public function getImageUrlAttribute(): ?string
     {
         return $this->getGambarUrlAttribute();
+    }
+
+    public function getImagePathAttribute($value): ?string
+    {
+        $path = is_string($value) ? trim($value) : '';
+
+        if ($path === '') {
+            $legacy = $this->attributes['gambar'] ?? null;
+            $path = is_string($legacy) ? trim($legacy) : '';
+        }
+
+        return $path === '' ? null : str_replace('\\', '/', $path);
+    }
+
+    public function getResolvedImagePathAttribute(): ?string
+    {
+        return $this->image_path;
     }
 
     public function category(): BelongsTo

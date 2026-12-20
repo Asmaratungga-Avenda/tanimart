@@ -9,7 +9,6 @@ import '../core/navigation/app_route.dart';
 import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
-import '../core/utils/category_icon.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/order_status.dart';
 import '../core/utils/ui.dart';
@@ -33,7 +32,7 @@ import '../widgets/bottom_action_bar.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/motion/morph_action_button.dart';
 import '../widgets/option_tile.dart';
-import '../widgets/product_image.dart';
+import '../helpers/product_asset_helper.dart';
 import '../widgets/state_views.dart';
 import 'location_picker_page.dart';
 import 'bank_selection_page.dart';
@@ -1339,10 +1338,11 @@ class _CheckoutViewState extends State<_CheckoutView> {
                                     fit: StackFit.expand,
                                     children: [
                                       ColoredBox(color: p.sunken),
-                                      ProductImage(
-                                        url: item.foto,
-                                        assetPath: productAsset(item.nama),
-                                        cacheWidth: 160,
+                                      ProductAssetHelper.buildImage(
+                                        nama: item.nama,
+                                        kategori: null,
+                                        imagePath: item.foto,
+                                        cacheWidth: 400,
                                       ),
                                     ],
                                   ),

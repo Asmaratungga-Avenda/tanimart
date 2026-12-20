@@ -22,7 +22,7 @@ import '../widgets/category_tile.dart';
 import '../widgets/motion/spring_press.dart';
 import '../widgets/motion/staggered_entrance.dart';
 import '../widgets/product_card.dart';
-import '../widgets/product_image.dart';
+import '../helpers/product_asset_helper.dart';
 import '../widgets/section_header.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/state_views.dart';
@@ -729,14 +729,11 @@ class _BudgetList extends StatelessWidget {
                           height: 58,
                           child: ColoredBox(
                             color: p.sunken,
-                            child: ProductImage(
-                              url: products[i].foto,
-                              assetPath: productAsset(
-                                products[i].nama,
-                                category: products[i].kategori,
-                              ),
-                              cacheWidth: 180,
-                              heroTag: 'home-budget-${products[i].id}',
+                            child: ProductAssetHelper.buildImage(
+                              nama: products[i].nama,
+                              kategori: products[i].kategori,
+                              imagePath: products[i].imagePath,
+                              cacheWidth: 400,
                             ),
                           ),
                         ),
