@@ -1,7 +1,8 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Alamat terakhir yang diisi pelanggan saat checkout, disimpan di perangkat
-/// agar tidak perlu mengetik ulang. API belum memiliki buku alamat.
+import '../services/api_service.dart';
+
+/// Alamat pelanggan yang disimpan di perangkat dan dibackend untuk mempertahankan sesi.
 class SavedAddress {
   const SavedAddress({
     required this.name,
@@ -95,8 +96,26 @@ class AddressStore {
       await _saveOptional(prefs, _key(userId, 'city'), value.city);
       await _saveOptional(prefs, _key(userId, 'province'), value.province);
       await _saveOptional(prefs, _key(userId, 'postal_code'), value.postalCode);
+
+      await _syncToBackend(userId, value);
     } catch (_) {
       // Gagal menyimpan alamat tidak boleh menghalangi pesanan.
+    }
+  }
+
+  static Future<void> _syncToBackend(int? userId, SavedAddress value) async {
+    final token = await ApiService.readAuthToken();
+    if (userId == null || token == null || token.isEmpty) return;
+    if (value.latitude == null || value.longitude == null) return;
+    try {
+      await ApiService.createAddress(
+        label: value.name,
+        alamat: value.address,
+        latitude: value.latitude!,
+        longitude: value.longitude!,
+      );
+    } catch (_) {
+      // Gagal sinkronisasi ke backend tidak menghalangi penggunaan lokal.
     }
   }
 }
