@@ -8,27 +8,40 @@ import '../core/utils/formatters.dart';
 import '../core/utils/order_status.dart';
 import '../core/utils/ui.dart';
 import '../models/order.dart';
+import '../models/order_documentation.dart';
 import '../models/payment_transaction.dart';
+import '../models/photo_upload.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/order_provider.dart';
 import '../providers/payment_provider.dart';
+import '../services/photo_service.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/inline_banner.dart';
 import '../widgets/motion/staggered_entrance.dart';
+import '../widgets/order_documentation_image.dart';
 import '../widgets/payment/payment_history_tile.dart';
+import '../widgets/photo_feedback.dart';
 import '../widgets/product_image.dart';
 import '../widgets/state_views.dart';
 import '../widgets/status_badge.dart';
 import 'bank_selection_page.dart';
 import 'payment_instruction_page.dart';
 
-/// Rincian pesanan: status, pengiriman, produk, pembayaran, dan aksi pelanggan.
+/// Rincian pesanan: status, pengiriman, produk, dokumentasi, pembayaran, dan aksi pelanggan.
 class OrderDetailPage extends StatefulWidget {
-  const OrderDetailPage({super.key, required this.orderId, this.initialOrder});
+  const OrderDetailPage({
+    super.key,
+    required this.orderId,
+    this.initialOrder,
+    this.photoSelector,
+    this.documentationLoader,
+  });
 
   final int orderId;
   final OrderModel? initialOrder;
+  final PhotoSelector? photoSelector;
+  final DocumentationFileLoader? documentationLoader;
 
   @override
   State<OrderDetailPage> createState() => _OrderDetailPageState();
@@ -47,7 +60,94 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   }
 
   Future<void> _load() async {
-    await context.read<OrderProvider>().loadDetail(widget.orderId);
+    final orders = context.read<OrderProvider>();
+    await Future.wait([
+      orders.loadDetail(widget.orderId),
+      orders.loadDocumentations(widget.orderId),
+    ]);
+  }
+
+  Future<void> _addDocumentation(OrderModel order) async {
+    final provider = context.read<OrderProvider>();
+    if (provider.isUploadingDocumentations(order.id) ||
+        provider.isLoadingDocumentations(order.id)) {
+      return;
+    }
+    final existing = provider.documentations(order.id);
+    final remaining = OrderDocumentation.maxPerOrder - existing.length;
+    if (remaining <= 0) {
+      showAppSnack(
+        context,
+        'Batas maksimal ${OrderDocumentation.maxPerOrder} foto dokumentasi telah tercapai.',
+      );
+      return;
+    }
+    final selector = widget.photoSelector ?? context.read<PhotoSelector>();
+    final source = await showPhotoSourceSheet(
+      context,
+      title: remaining == 1
+          ? 'Tambah Foto Dokumentasi'
+          : 'Tambah Foto Dokumentasi (maks. $remaining)',
+    );
+    if (!mounted || source == null) return;
+
+    List<PhotoUpload> photos;
+    try {
+      photos = await selector.pickAndPrepare(source, limit: remaining);
+    } on PhotoException catch (error) {
+      if (mounted) await showPhotoException(context, error);
+      return;
+    } catch (_) {
+      if (mounted) {
+        await showPhotoException(
+          context,
+          const PhotoException(
+            PhotoErrorKind.unknown,
+            'Foto dokumentasi belum dapat dipilih. Silakan coba lagi.',
+          ),
+        );
+      }
+      return;
+    }
+    if (!mounted || photos.isEmpty) return;
+
+    final selected = photos.length > remaining
+        ? photos.sublist(0, remaining)
+        : photos;
+    final confirmed = await showPhotoPreviewDialog(
+      context,
+      photos: selected,
+      title: selected.length == 1
+          ? 'Pratinjau Dokumentasi'
+          : 'Pratinjau ${selected.length} Foto',
+      confirmLabel: selected.length == 1
+          ? 'Unggah Foto'
+          : 'Unggah ${selected.length} Foto',
+    );
+    if (!mounted || !confirmed) return;
+
+    final error = await provider.uploadDocumentations(order.id, selected);
+    if (!mounted) return;
+    if (error != null) {
+      showAppSnack(context, error, error: true);
+    } else {
+      showAppSnack(
+        context,
+        '${selected.length} foto dokumentasi berhasil diunggah.',
+      );
+    }
+  }
+
+  void _openDocumentationViewer(OrderDocumentation documentation) {
+    Navigator.of(context).push(
+      AppRoute<void>(
+        builder: (_) => OrderDocumentationViewerPage(
+          orderId: widget.orderId,
+          documentation: documentation,
+          loader: widget.documentationLoader,
+        ),
+      ),
+    );
   }
 
   bool _isMidtransOrder(OrderModel order) {
@@ -191,6 +291,13 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     final currentPayment = paymentProvider.payment?.orderId == order.id
         ? paymentProvider.payment
         : null;
+    final documentations = provider.documentations(order.id);
+    final docsLoading = provider.isLoadingDocumentations(order.id);
+    final docsUploading = provider.isUploadingDocumentations(order.id);
+    final docsError = provider.documentationError(order.id);
+    final canUploadDocs = OrderStatus.canUploadDocumentation(order.status);
+    final remainingDocs =
+        OrderDocumentation.maxPerOrder - documentations.length;
 
     return Scaffold(
       appBar: AppBar(title: Text('Pesanan #${order.id}')),
@@ -301,6 +408,98 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                       ],
                     ),
                   ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md + 2),
+            _Block(
+              title: 'Dokumentasi Pesanan',
+              icon: Icons.photo_camera_back_outlined,
+              children: [
+                if (docsLoading && documentations.isEmpty)
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: p.brand,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        'Memuat dokumentasi...',
+                        style: text.bodySmall?.copyWith(color: p.textSecondary),
+                      ),
+                    ],
+                  )
+                else ...[
+                  if (docsError != null) ...[
+                    InlineBanner(
+                      title: 'Dokumentasi gagal dimuat',
+                      message: docsError,
+                      actionLabel: 'Coba Lagi',
+                      onAction: () {
+                        context.read<OrderProvider>().loadDocumentations(
+                          order.id,
+                        );
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  if (documentations.isNotEmpty) ...[
+                    _DocumentationGrid(
+                      orderId: order.id,
+                      documentations: documentations,
+                      loader: widget.documentationLoader,
+                      onOpen: _openDocumentationViewer,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ] else if (docsError == null) ...[
+                    Text(
+                      'Belum ada foto dokumentasi untuk pesanan ini.',
+                      style: text.bodySmall?.copyWith(color: p.textSecondary),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  if (!canUploadDocs)
+                    InlineBanner(
+                      tone: StatusTone.info,
+                      icon: Icons.info_outline_rounded,
+                      message:
+                          'Dokumentasi dapat diunggah setelah pembayaran dikonfirmasi dan selama pesanan belum dibatalkan.',
+                    )
+                  else if (docsError != null)
+                    Text(
+                      'Muat ulang daftar dokumentasi sebelum mengunggah foto baru.',
+                      style: text.bodySmall?.copyWith(color: p.textSecondary),
+                    )
+                  else if (docsLoading)
+                    Text(
+                      'Memperbarui daftar dokumentasi...',
+                      style: text.bodySmall?.copyWith(color: p.textSecondary),
+                    )
+                  else if (remainingDocs <= 0)
+                    Text(
+                      'Batas maksimal ${OrderDocumentation.maxPerOrder} foto dokumentasi telah tercapai.',
+                      style: text.bodySmall?.copyWith(color: p.textSecondary),
+                    )
+                  else ...[
+                    Text(
+                      '${documentations.length}/${OrderDocumentation.maxPerOrder} foto · JPG, PNG, atau WebP, maks. 5 MB per foto.',
+                      style: text.bodySmall?.copyWith(color: p.textSecondary),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    PrimaryButton(
+                      label: 'Tambah Foto Dokumentasi',
+                      icon: Icons.add_a_photo_outlined,
+                      loading: docsUploading,
+                      onPressed: docsUploading
+                          ? null
+                          : () => _addDocumentation(order),
+                    ),
+                  ],
+                ],
               ],
             ),
             const SizedBox(height: AppSpacing.md + 2),
@@ -595,6 +794,66 @@ class _Block extends StatelessWidget {
           ...children,
         ],
       ),
+    );
+  }
+}
+
+class _DocumentationGrid extends StatelessWidget {
+  const _DocumentationGrid({
+    required this.orderId,
+    required this.documentations,
+    required this.onOpen,
+    this.loader,
+  });
+
+  final int orderId;
+  final List<OrderDocumentation> documentations;
+  final ValueChanged<OrderDocumentation> onOpen;
+  final DocumentationFileLoader? loader;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    const spacing = AppSpacing.sm;
+    const columns = 3;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final tileSize =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final documentation in documentations)
+              Semantics(
+                key: ValueKey('documentation-thumb-${documentation.id}'),
+                button: true,
+                label:
+                    'Foto dokumentasi ${documentation.originalFilename}, ${formatFileSize(documentation.fileSize)}. Ketuk untuk memperbesar.',
+                child: Tooltip(
+                  message: documentation.originalFilename,
+                  child: SizedBox(
+                    width: tileSize,
+                    height: tileSize,
+                    child: Material(
+                      color: p.sunken,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => onOpen(documentation),
+                        child: OrderDocumentationImage(
+                          orderId: orderId,
+                          documentationId: documentation.id,
+                          loader: loader,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/photo_upload.dart';
 import '../services/api_service.dart';
 
 /// Status sesi pelanggan.
@@ -18,6 +19,8 @@ class AuthProvider extends ChangeNotifier {
   Map<String, dynamic>? _user;
   bool _isInitializing = true;
   bool _isSubmitting = false;
+  bool _isUpdatingAvatar = false;
+  bool _isDeletingAvatar = false;
   String? _errorMessage;
   Map<String, String> _fieldErrors = const {};
   String? _sessionError;
@@ -25,6 +28,9 @@ class AuthProvider extends ChangeNotifier {
   Map<String, dynamic>? get user => _user;
   bool get isInitializing => _isInitializing;
   bool get isSubmitting => _isSubmitting;
+  bool get isUpdatingAvatar => _isUpdatingAvatar;
+  bool get isDeletingAvatar => _isDeletingAvatar;
+  bool get isAvatarBusy => _isUpdatingAvatar || _isDeletingAvatar;
   String? get errorMessage => _errorMessage;
   Map<String, String> get fieldErrors => _fieldErrors;
   String? get sessionError => _sessionError;
@@ -38,6 +44,10 @@ class AuthProvider extends ChangeNotifier {
 
   String get firstName => displayName.split(' ').first;
   String get email => _user?['email']?.toString() ?? '';
+  String? get avatarUrl {
+    final raw = _user?['avatar_url']?.toString().trim() ?? '';
+    return raw.isEmpty ? null : raw;
+  }
 
   void clearError() {
     if (_errorMessage == null && _fieldErrors.isEmpty) return;
@@ -120,6 +130,44 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> retrySession() => initialize();
+
+  /// POST /api/profile/avatar. Mengembalikan null bila berhasil.
+  Future<String?> updateAvatar(PhotoUpload photo) async {
+    if (isAvatarBusy) return 'Foto profil masih diproses.';
+    _isUpdatingAvatar = true;
+    notifyListeners();
+    try {
+      final user = await ApiService.updateAvatar(photo);
+      if (_user != null) _user = user;
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Foto profil belum dapat diperbarui. Silakan coba lagi.';
+    } finally {
+      _isUpdatingAvatar = false;
+      notifyListeners();
+    }
+  }
+
+  /// DELETE /api/profile/avatar. Mengembalikan null bila berhasil.
+  Future<String?> deleteAvatar() async {
+    if (isAvatarBusy) return 'Foto profil masih diproses.';
+    _isDeletingAvatar = true;
+    notifyListeners();
+    try {
+      final user = await ApiService.deleteAvatar();
+      if (_user != null) _user = user;
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Foto profil belum dapat dihapus. Silakan coba lagi.';
+    } finally {
+      _isDeletingAvatar = false;
+      notifyListeners();
+    }
+  }
 
   /// Server menjawab 401 saat sesi aktif: token sudah tidak berlaku.
   void _handleUnauthorized() {

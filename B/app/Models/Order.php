@@ -80,6 +80,12 @@ class Order extends Model
 
     protected static function booted(): void
     {
+        static::deleting(function (Order $order) {
+            if ($order->isForceDeleting()) {
+                $order->documentations()->get()->each->delete();
+            }
+        });
+
         static::updating(function (Order $order) {
             if ($order->isDirty('status')) {
                 $oldStatus = $order->getOriginal('status');
@@ -129,6 +135,11 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function documentations(): HasMany
+    {
+        return $this->hasMany(OrderDocumentation::class);
     }
 
     public function payments(): HasMany
