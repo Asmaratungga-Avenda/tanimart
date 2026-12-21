@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:tokotani/core/theme/app_theme.dart';
 import 'package:tokotani/services/api_service.dart';
-import 'package:tokotani/widgets/banner_carousel.dart';
+import 'package:tokotani/widgets/banners/banner_carousel.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
