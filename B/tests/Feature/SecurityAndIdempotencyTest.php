@@ -121,15 +121,15 @@ class SecurityAndIdempotencyTest extends TestCase
         $this->assertSame(8, $product->fresh()->stok);
 
         $this->postJson("/api/pesanan/{$order->id}/ajukan-batal", [
-            'reason' => 'Berubah pikiran',
+            'reason_code' => 'salah_pilih_produk',
         ])
             ->assertOk()
-            ->assertJsonPath('data.status', 'pending_cancellation');
+            ->assertJsonPath('data.status', 'cancellation_requested');
 
         $other = $this->createPelanggan();
         $this->authenticateAs($other);
-        $this->postJson("/api/pesanan/{$order->id}/tolak-batal", [
-            'reason' => 'Bukan miliknya',
+        $this->postJson("/api/pesanan/{$order->id}/ajukan-batal", [
+            'reason_code' => 'tidak_jadi_beli',
         ])->assertForbidden();
 
         $admin = User::factory()->create(['role' => 'admin']);
@@ -156,10 +156,12 @@ class SecurityAndIdempotencyTest extends TestCase
         $this->assertSame(8, $product->fresh()->stok);
 
         $this->postJson("/api/pesanan/{$second->id}/ajukan-batal", [
-            'reason' => 'Tetap dibatalkan',
+            'reason_code' => 'pesanan_lama',
         ])->assertOk();
-        $this->assertSame('pending_cancellation', $second->fresh()->status);
+        $this->assertSame('cancellation_requested', $second->fresh()->status);
 
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->authenticateAs($admin);
         $this->postJson("/api/pesanan/{$second->id}/tolak-batal", [
             'reason' => 'Pesanan sudah diproses',
         ])

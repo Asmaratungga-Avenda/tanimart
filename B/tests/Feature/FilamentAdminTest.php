@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Jobs\DeliverOrderSimulation;
 use App\Models\Courier;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -10,7 +9,6 @@ use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Queue;
 use Tests\Support\AuthenticatedApiRequests;
 use Tests\TestCase;
 
@@ -174,10 +172,8 @@ class FilamentAdminTest extends TestCase
         $response->assertStatus(409);
     }
 
-    public function test_shipping_order_workflow_with_delivery_simulation(): void
+    public function test_shipping_order_workflow_updates_status_without_fake_arrival(): void
     {
-        Queue::fake();
-
         $courier = Courier::create(['nama' => 'JNE Express', 'tarif' => 10000]);
         $payment = PaymentMethod::create(['nama' => 'QRIS']);
 
@@ -201,7 +197,6 @@ class FilamentAdminTest extends TestCase
         $this->assertEquals('dikirim', $order->fresh()->status);
         $this->assertNotNull($order->fresh()->dikirim_at);
 
-        Queue::assertPushed(DeliverOrderSimulation::class);
     }
 
     public function test_customer_can_complete_order_when_status_is_tiba(): void

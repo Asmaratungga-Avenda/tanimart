@@ -19,6 +19,7 @@ import '../widgets/product_image.dart';
 import '../widgets/state_views.dart';
 import '../widgets/status_badge.dart';
 import 'order_detail_page.dart';
+import 'order_tracking_page.dart';
 
 enum _OrderFilter { all, waiting, processing, shipping, done }
 
@@ -156,7 +157,15 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
                   key: ValueKey<int>(order.id),
                   index: index,
                   playKey: 'order-${filter.name}-${order.id}',
-                  child: _OrderCard(order: order, onTap: () => _open(order)),
+                  child: _OrderCard(
+                    order: order,
+                    onTap: () => _open(order),
+                    onTrack: () => Navigator.of(context).push(
+                      AppRoute<void>(
+                        builder: (_) => OrderTrackingPage(orderId: order.id),
+                      ),
+                    ),
+                  ),
                 );
               },
             ),
@@ -223,10 +232,15 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
 }
 
 class _OrderCard extends StatelessWidget {
-  const _OrderCard({required this.order, required this.onTap});
+  const _OrderCard({
+    required this.order,
+    required this.onTap,
+    required this.onTrack,
+  });
 
   final OrderModel order;
   final VoidCallback onTap;
+  final VoidCallback onTrack;
 
   @override
   Widget build(BuildContext context) {
@@ -322,22 +336,44 @@ class _OrderCard extends StatelessWidget {
                 ],
               ),
               const Spacer(),
-              TextButton(
-                onPressed: onTap,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: onTrack,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.local_shipping_outlined, size: 16),
+                        SizedBox(width: 4),
+                        Text('Lacak Pesanan'),
+                      ],
+                    ),
                   ),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('Lihat Detail'),
-                    SizedBox(width: 2),
-                    Icon(Icons.arrow_forward_rounded, size: 16),
-                  ],
-                ),
+                  TextButton(
+                    onPressed: onTap,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Lihat Detail'),
+                        SizedBox(width: 2),
+                        Icon(Icons.arrow_forward_rounded, size: 16),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

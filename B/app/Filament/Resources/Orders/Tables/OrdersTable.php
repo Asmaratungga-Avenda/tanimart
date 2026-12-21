@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\Orders\Tables;
 
-use App\Jobs\DeliverOrderSimulation;
 use App\Models\AppNotification;
 use App\Models\Order;
 use Filament\Actions\Action;
@@ -85,6 +84,11 @@ class OrdersTable
                 TextColumn::make('tracking_number')
                     ->label('No. Resi')
                     ->placeholder('-')
+                    ->searchable(),
+                TextColumn::make('cancellation_reason')
+                    ->label('Alasan Pembatalan')
+                    ->placeholder('-')
+                    ->limit(50)
                     ->searchable(),
                 TextColumn::make('dikirim_at')
                     ->label('Waktu Kirim')
@@ -271,14 +275,8 @@ class OrdersTable
                             'dikirim_at' => now(),
                         ]);
 
-                        $seconds = (int) config('delivery.seconds', 5);
-                        if (config('delivery.enabled', true)) {
-                            DeliverOrderSimulation::dispatch($record->id)->delay(now()->addSeconds($seconds));
-                        }
-
                         Notification::make()
                             ->title('Pesanan Dikirim')
-                            ->body("Status akan berubah menjadi 'tiba' dalam {$seconds} detik.")
                             ->success()
                             ->send();
                     }),

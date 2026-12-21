@@ -3,8 +3,6 @@
 namespace App\Filament\Resources\Orders\Pages;
 
 use App\Filament\Resources\Orders\OrderResource;
-use App\Jobs\DeliverOrderSimulation;
-use App\Models\Order;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
@@ -53,18 +51,11 @@ class ViewOrder extends ViewRecord
                         'dikirim_at' => now(),
                     ]);
 
-                    $seconds = (int) config('delivery.seconds', 5);
-                    if (config('delivery.enabled', true)) {
-                        DeliverOrderSimulation::dispatch($this->record->id)->delay(now()->addSeconds($seconds));
-                    }
-
                     Notification::make()
                         ->title('Pesanan Dikirim')
-                        ->body("Status akan berubah menjadi 'tiba' dalam {$seconds} detik.")
                         ->success()
                         ->send();
                 }),
         ];
     }
 }
-

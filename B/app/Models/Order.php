@@ -14,12 +14,13 @@ class Order extends Model
     use SoftDeletes;
 
     public const CANCELLATION_REASONS = [
-        'berubah_pikiran' => 'Berubah pikiran',
         'salah_pilih_produk' => 'Salah memilih produk',
-        'salah_alamat' => 'Salah alamat pengiriman',
-        'salah_metode_pembayaran' => 'Salah metode pembayaran',
-        'ingin_ubah_pesanan' => 'Ingin mengubah pesanan',
-        'waktu_pengiriman' => 'Waktu pengiriman tidak sesuai',
+        'ubah_jumlah' => 'Saya ingin mengubah jumlah pesanan',
+        'ubah_alamat' => 'Saya ingin mengubah alamat pengiriman',
+        'ubah_metode_pembayaran' => 'Saya ingin mengubah metode pembayaran',
+        'pesanan_lama' => 'Pesanan terlalu lama diproses',
+        'harga_lebih_murah' => 'Saya menemukan harga yang lebih murah',
+        'tidak_jadi_beli' => 'Saya tidak jadi membeli',
         'lainnya' => 'Alasan lainnya',
     ];
 
@@ -356,6 +357,7 @@ class Order extends Model
                 $key = $definition['key'];
                 if ($key === 'created') {
                     $timeline[] = $this->timelineEntry($definition, 'done', $occurredAt[$key]);
+
                     continue;
                 }
                 $happened = $historyKeys[$key] ?? false;
@@ -385,7 +387,7 @@ class Order extends Model
             'menunggu_pembayaran', 'menunggu_konfirmasi' => 'created',
             'dibayar' => 'paid',
             'diproses' => 'processed',
-            'dikirim' => 'in_transit',
+            'dikirim' => 'shipped',
             'tiba' => 'arrived',
             'selesai' => 'completed',
             default => 'created',
@@ -394,10 +396,21 @@ class Order extends Model
 
         foreach (self::TRACKING_STEPS as $index => $definition) {
             $key = $definition['key'];
-            if ($index < $currentIndex) {
-                $timeline[] = $this->timelineEntry($definition, 'done', $occurredAt[$key] ?? null);
-            } elseif ($index === $currentIndex) {
+            $happened = match ($key) {
+                'created' => $this->created_at !== null,
+                'paid' => $historyKeys['paid'] ?? false,
+                'processed' => $historyKeys['processed'] ?? false,
+                'packed' => $historyKeys['packed'] ?? false,
+                'shipped' => $historyKeys['shipped'] ?? false,
+                'in_transit' => in_array($this->status, ['tiba', 'selesai'], true),
+                'arrived' => $historyKeys['arrived'] ?? false,
+                'completed' => $historyKeys['completed'] ?? false,
+            };
+
+            if ($index === $currentIndex) {
                 $timeline[] = $this->timelineEntry($definition, 'active', $occurredAt[$key] ?? null);
+            } elseif ($happened) {
+                $timeline[] = $this->timelineEntry($definition, 'done', $occurredAt[$key] ?? null);
             } else {
                 $timeline[] = $this->timelineEntry($definition, 'upcoming', null);
             }

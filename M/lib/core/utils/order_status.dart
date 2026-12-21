@@ -53,6 +53,7 @@ class OrderStatus {
       case cancelled:
         return 'Dibatalkan';
       case pendingCancellation:
+      case 'cancellation_requested':
         return 'Menunggu Pembatalan';
       default:
         return raw.trim().isEmpty ? 'Status tidak diketahui' : raw;
@@ -67,6 +68,7 @@ class OrderStatus {
       case waitingPayment:
       case waitingConfirmation:
       case pendingCancellation:
+      case 'cancellation_requested':
         return StatusTone.warning;
       case processing:
       case shipping:
@@ -111,7 +113,15 @@ class OrderStatus {
 
   static bool canCancel(String raw) {
     final s = normalize(raw);
-    return s != completed && s != cancelled && s != pendingCancellation;
+    return s != completed &&
+        s != cancelled &&
+        s != pendingCancellation &&
+        s != 'cancellation_requested';
+  }
+
+  static bool isPendingCancellation(String raw) {
+    final s = normalize(raw);
+    return s == pendingCancellation || s == 'cancellation_requested';
   }
 
   static bool canDeleteHistory(String raw) {
@@ -123,7 +133,6 @@ class OrderStatus {
   /// Tidak ada cap waktu karena API tidak menyediakannya.
   static List<TimelineStep> stepper(String raw) {
     final status = normalize(raw);
-    final r = rank(status);
 
     if (status == cancelled) {
       return const [
@@ -131,21 +140,48 @@ class OrderStatus {
         TimelineStep(title: 'Dibatalkan', hint: '', failed: true),
       ];
     }
-    final safe = r < 0 ? 0 : r;
 
-    TimelineStep step(String title, int doneFrom, int currentFrom) =>
-        TimelineStep(
-          title: title,
-          hint: '',
-          done: safe >= doneFrom,
-          current: safe < doneFrom && safe >= currentFrom,
-        );
+    if (status == waitingPayment || status == waitingConfirmation) {
+      return const [
+        TimelineStep(title: 'Pesanan Dibuat', hint: '', current: true),
+        TimelineStep(title: 'Diproses', hint: ''),
+        TimelineStep(title: 'Dikirim', hint: ''),
+        TimelineStep(title: 'Selesai', hint: ''),
+      ];
+    }
 
-    return [
-      const TimelineStep(title: 'Pesanan Dibuat', hint: '', done: true),
-      step('Diproses', 4, 0),
-      step('Dikirim', 5, 4),
-      step('Selesai', 6, 5),
+    if (status == paid || status == processing) {
+      return const [
+        TimelineStep(title: 'Pesanan Dibuat', hint: '', done: true),
+        TimelineStep(title: 'Diproses', hint: '', current: true),
+        TimelineStep(title: 'Dikirim', hint: ''),
+        TimelineStep(title: 'Selesai', hint: ''),
+      ];
+    }
+
+    if (status == shipping || status == arrived) {
+      return const [
+        TimelineStep(title: 'Pesanan Dibuat', hint: '', done: true),
+        TimelineStep(title: 'Diproses', hint: '', done: true),
+        TimelineStep(title: 'Dikirim', hint: '', current: true),
+        TimelineStep(title: 'Selesai', hint: ''),
+      ];
+    }
+
+    if (status == completed) {
+      return const [
+        TimelineStep(title: 'Pesanan Dibuat', hint: '', done: true),
+        TimelineStep(title: 'Diproses', hint: '', done: true),
+        TimelineStep(title: 'Dikirim', hint: '', done: true),
+        TimelineStep(title: 'Selesai', hint: '', done: true),
+      ];
+    }
+
+    return const [
+      TimelineStep(title: 'Pesanan Dibuat', hint: ''),
+      TimelineStep(title: 'Diproses', hint: ''),
+      TimelineStep(title: 'Dikirim', hint: ''),
+      TimelineStep(title: 'Selesai', hint: ''),
     ];
   }
 

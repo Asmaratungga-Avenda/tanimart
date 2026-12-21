@@ -3,12 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\RajaOngkirException;
-use App\Jobs\DeliverOrderSimulation;
 use App\Models\AppNotification;
 use App\Models\Cart;
 use App\Models\Courier;
 use App\Models\Order;
 use App\Models\PaymentMethod;
+use App\Models\PaymentTransaction;
 use App\Models\Product;
 use App\Services\PaymentService;
 use App\Services\ShippingService;
@@ -280,7 +280,7 @@ class CheckoutController extends Controller
             );
         }
 
-        if (\App\Models\PaymentTransaction::where('order_id', $order->id)->exists()) {
+        if (PaymentTransaction::where('order_id', $order->id)->exists()) {
             return $this->jsonResponse(
                 'gagal',
                 409,
@@ -339,22 +339,15 @@ class CheckoutController extends Controller
             return $this->jsonResponse('gagal', 409, 'Transisi status pesanan tidak diizinkan.');
         }
 
-        $seconds = Config::get('delivery.seconds', 5);
-        $enabled = Config::get('delivery.enabled', true);
-
         $order->update([
             'status' => 'dikirim',
             'dikirim_at' => now(),
         ]);
 
-        if ($enabled) {
-            DeliverOrderSimulation::dispatch($order->id)->delay(now()->addSeconds($seconds));
-        }
-
         return $this->jsonResponse(
             'sukses',
             200,
-            'Pesanan berhasil dikirim. Pengiriman akan tiba dalam simulasi.',
+            'Pesanan berhasil ditandai dikirim.',
             $order->load(['items.product', 'courier', 'paymentMethod'])
         );
     }
@@ -747,7 +740,7 @@ class CheckoutController extends Controller
                     abort($this->jsonResponse('gagal', 422, 'Pesanan yang sudah dibayar atau diproses tidak dapat diubah'));
                 }
 
-                if (\App\Models\PaymentTransaction::where('order_id', $order->id)->exists()) {
+                if (PaymentTransaction::where('order_id', $order->id)->exists()) {
                     abort($this->jsonResponse('gagal', 422, 'Pesanan dengan transaksi pembayaran tidak dapat diubah'));
                 }
 
@@ -1339,11 +1332,6 @@ class CheckoutController extends Controller
 
                 if ($updates !== []) {
                     $order->update($updates);
-                }
-
-                if ($nextStatus === 'dikirim' && config('delivery.enabled', true)) {
-                    DeliverOrderSimulation::dispatch($order->id)
-                        ->delay(now()->addSeconds((int) config('delivery.seconds', 5)));
                 }
 
                 return $order->fresh(['items.product', 'courier', 'paymentMethod', 'latestPayment', 'statusHistories']);

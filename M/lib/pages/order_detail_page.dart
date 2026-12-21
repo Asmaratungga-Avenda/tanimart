@@ -27,6 +27,9 @@ import '../widgets/state_views.dart';
 import '../widgets/status_badge.dart';
 import 'bank_selection_page.dart';
 import 'payment_instruction_page.dart';
+import 'order_tracking_page.dart';
+
+typedef _CancellationSelection = ({String code, String? other});
 
 /// Rincian pesanan: status, pengiriman, produk, pembayaran, dan aksi pelanggan.
 class OrderDetailPage extends StatefulWidget {
@@ -167,16 +170,116 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     return result;
   }
 
-  Future<void> _requestCancellation(OrderModel order) async {
-    final reason = await _askReasonDialog(
-      title: 'Ajukan Pembatalan',
-      hint: 'Tuliskan alasan pembatalan pesanan...',
-      confirmLabel: 'Kirim Permintaan',
+  Future<_CancellationSelection?> _askCancellationReasonDialog() async {
+    const options = <({String code, String label})>[
+      (code: 'salah_pilih_produk', label: 'Saya salah memilih produk'),
+      (code: 'ubah_jumlah', label: 'Saya ingin mengubah jumlah pesanan'),
+      (code: 'ubah_alamat', label: 'Saya ingin mengubah alamat pengiriman'),
+      (
+        code: 'ubah_metode_pembayaran',
+        label: 'Saya ingin mengubah metode pembayaran',
+      ),
+      (code: 'pesanan_lama', label: 'Pesanan terlalu lama diproses'),
+      (
+        code: 'harga_lebih_murah',
+        label: 'Saya menemukan harga yang lebih murah',
+      ),
+      (code: 'tidak_jadi_beli', label: 'Saya tidak jadi membeli'),
+      (code: 'lainnya', label: 'Alasan lainnya'),
+    ];
+    String? selected;
+    final otherController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final result = await showDialog<_CancellationSelection>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Pilih Alasan Pembatalan'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final option in options)
+                      RadioListTile<String>(
+                        contentPadding: EdgeInsets.zero,
+                        value: option.code,
+                        groupValue: selected,
+                        onChanged: (value) =>
+                            setDialogState(() => selected = value),
+                        title: Text(option.label),
+                      ),
+                    if (selected == 'lainnya') ...[
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: otherController,
+                        maxLines: 3,
+                        maxLength: 500,
+                        decoration: const InputDecoration(
+                          labelText: 'Jelaskan alasan',
+                          hintText: 'Tuliskan alasan pembatalan...',
+                        ),
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                            ? 'Deskripsi alasan wajib diisi.'
+                            : null,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: selected == null
+                  ? null
+                  : () {
+                      if (selected == 'lainnya' &&
+                          !(formKey.currentState?.validate() ?? false)) {
+                        return;
+                      }
+                      Navigator.of(dialogContext).pop((
+                        code: selected!,
+                        other: selected == 'lainnya'
+                            ? otherController.text.trim()
+                            : null,
+                      ));
+                    },
+              child: const Text('Lanjutkan'),
+            ),
+          ],
+        ),
+      ),
     );
+    otherController.dispose();
+    return result;
+  }
+
+  Future<void> _requestCancellation(OrderModel order) async {
+    final reason = await _askCancellationReasonDialog();
     if (reason == null || !mounted) return;
+    final ok = await confirmDialog(
+      context,
+      title: 'Ajukan Pembatalan?',
+      message:
+          'Permintaan pembatalan akan dikirim kepada admin. Anda masih dapat menunggu persetujuan.',
+      confirmLabel: 'Kirim Permintaan',
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
     final error = await context.read<OrderProvider>().requestCancellation(
       order.id,
-      reason,
+      reason.code,
+      reason.other,
     );
     if (!mounted) return;
     showAppSnack(
@@ -510,16 +613,24 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               ),
             ],
             if (OrderStatus.canCancel(order.status) ||
-                OrderStatus.normalize(order.status) ==
-                    OrderStatus.pendingCancellation ||
+                OrderStatus.isPendingCancellation(order.status) ||
                 OrderStatus.canDeleteHistory(order.status)) ...[
               const SizedBox(height: 12),
               _Block(
                 title: 'Kelola Pesanan',
                 icon: Icons.manage_accounts_outlined,
                 children: [
-                  if (OrderStatus.normalize(order.status) ==
-                      OrderStatus.pendingCancellation) ...[
+                  SecondaryButton(
+                    label: 'Lacak Pesanan',
+                    icon: Icons.local_shipping_outlined,
+                    onPressed: () => Navigator.of(context).push(
+                      AppRoute<void>(
+                        builder: (_) => OrderTrackingPage(orderId: order.id),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (OrderStatus.isPendingCancellation(order.status)) ...[
                     InlineBanner(
                       message: order.cancellationAdminApprovedAt != null
                           ? 'Admin menyetujui pembatalan Anda. Silakan lakukan konfirmasi akhir.'
@@ -539,7 +650,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                       SecondaryButton(
                         label: 'Tolak Pembatalan',
                         icon: Icons.close_rounded,
-                        onPressed: busy ? null : () => _rejectCancellation(order),
+                        onPressed: busy
+                            ? null
+                            : () => _rejectCancellation(order),
                       ),
                     ],
                   ] else if (OrderStatus.canCancel(order.status)) ...[
@@ -556,7 +669,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     SecondaryButton(
                       label: 'Ajukan Pembatalan',
                       icon: Icons.cancel_outlined,
-                      onPressed: busy ? null : () => _requestCancellation(order),
+                      onPressed: busy
+                          ? null
+                          : () => _requestCancellation(order),
                     ),
                   ],
                   if (OrderStatus.canDeleteHistory(order.status)) ...[
@@ -643,6 +758,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       case OrderStatus.waitingConfirmation:
         return 'Pembayaran Anda sedang diverifikasi oleh toko.';
       case OrderStatus.pendingCancellation:
+      case 'cancellation_requested':
         return 'Permintaan pembatalan sedang diproses bersama admin.';
       case OrderStatus.paid:
       case OrderStatus.processing:

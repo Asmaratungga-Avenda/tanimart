@@ -13,7 +13,7 @@ return [
     | secara nyata oleh admin / kurir.
     */
 
-    'enabled' => env('DELIVERY_SIMULATION_ENABLED', true),
+    'enabled' => env('DELIVERY_SIMULATION_ENABLED', false),
 
     'seconds' => (int) env('DELIVERY_SIMULATION_SECONDS', 5),
 

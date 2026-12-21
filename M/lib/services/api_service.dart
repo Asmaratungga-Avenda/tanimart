@@ -904,10 +904,16 @@ class ApiService {
   }
 
   /// Pelanggan mengajukan pembatalan pesanan dengan alasan wajib.
-  static Future<OrderModel> requestCancellation(int id, String reason) async {
+  static Future<OrderModel> requestCancellation(
+    int id,
+    String reasonCode,
+    String? reasonOther,
+  ) async {
     try {
       final response = await _send('POST', '/pesanan/$id/ajukan-batal', {
-        'reason': reason,
+        'reason_code': reasonCode,
+        if (reasonCode == 'lainnya' && reasonOther != null)
+          'reason_other': reasonOther,
       });
       final data = _extractData(response);
       return OrderModel.fromJson(_requireMap(data, 'pesanan'));
@@ -944,6 +950,16 @@ class ApiService {
   static Future<void> deleteOrder(int id) async {
     try {
       await _send('DELETE', '/pesanan/$id');
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  static Future<Map<String, dynamic>> getOrderTracking(int id) async {
+    try {
+      final response = await _send('GET', '/pesanan/$id/lacak');
+      final data = _requireMap(_extractData(response), 'pelacakan pesanan');
+      return data;
     } catch (e) {
       throw _handleNetworkError(e);
     }
@@ -1160,6 +1176,11 @@ class ApiService {
       final body = payload != null ? jsonEncode(payload) : null;
 
       switch (method) {
+        case 'GET':
+          response = await httpClient
+              .get(uri, headers: reqHeaders)
+              .timeout(limit);
+          break;
         case 'POST':
           response = await httpClient
               .post(uri, headers: reqHeaders, body: body)
@@ -1192,10 +1213,7 @@ class ApiService {
           path != '/auth/login' &&
           path != '/auth/register' &&
           path != '/auth/logout';
-      return _decodeResponse(
-        response,
-        notifyUnauthorized: notifyUnauthorized,
-      );
+      return _decodeResponse(response, notifyUnauthorized: notifyUnauthorized);
     } catch (e) {
       throw _handleNetworkError(e);
     }

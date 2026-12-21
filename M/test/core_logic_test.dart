@@ -163,6 +163,13 @@ void main() {
       expect(steps.where((s) => s.current).single.title, 'Dikirim');
       expect(OrderStatus.stepper('dibatalkan').last.failed, isTrue);
     });
+
+    test('pesanan menunggu pembayaran tidak dianggap selesai atau dikirim', () {
+      final steps = OrderStatus.stepper('menunggu_pembayaran');
+      expect(steps.where((s) => s.done).isEmpty, isTrue);
+      expect(steps.where((s) => s.current).single.title, 'Pesanan Dibuat');
+      expect(steps.any((s) => s.done && s.title != 'Pesanan Dibuat'), isFalse);
+    });
   });
 
   group('ApiConfig.resolveMediaUrl', () {

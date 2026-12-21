@@ -194,6 +194,11 @@
       ]
     },
     {
+      "name": "meta",
+      "version": "1.18.0",
+      "dependencies": []
+    },
+    {
       "name": "collection",
       "version": "1.19.1",
       "dependencies": []
@@ -208,6 +213,11 @@
         "matcher",
         "meta"
       ]
+    },
+    {
+      "name": "vector_math",
+      "version": "2.2.0",
+      "dependencies": []
     },
     {
       "name": "stack_trace",
@@ -236,7 +246,7 @@
     },
     {
       "name": "matcher",
-      "version": "0.12.20",
+      "version": "0.12.19",
       "dependencies": [
         "async",
         "meta",
@@ -247,7 +257,7 @@
     },
     {
       "name": "test_api",
-      "version": "0.7.12",
+      "version": "0.7.11",
       "dependencies": [
         "async",
         "boolean_selector",
@@ -261,11 +271,11 @@
       ]
     },
     {
-      "name": "geocoding_platform_interface",
-      "version": "5.1.0",
+      "name": "geocoding_darwin",
+      "version": "1.1.1",
       "dependencies": [
         "flutter",
-        "meta",
+        "geocoding_platform_interface",
         "plugin_platform_interface"
       ]
     },
@@ -279,11 +289,11 @@
       ]
     },
     {
-      "name": "geocoding_darwin",
-      "version": "1.1.1",
+      "name": "geocoding_platform_interface",
+      "version": "5.1.0",
       "dependencies": [
         "flutter",
-        "geocoding_platform_interface",
+        "meta",
         "plugin_platform_interface"
       ]
     },
@@ -355,11 +365,20 @@
       ]
     },
     {
-      "name": "dart_polylabel2",
-      "version": "1.0.0",
+      "name": "uuid",
+      "version": "4.7.0",
       "dependencies": [
-        "collection",
-        "meta"
+        "crypto",
+        "fixnum"
+      ]
+    },
+    {
+      "name": "proj4dart",
+      "version": "3.0.1",
+      "dependencies": [
+        "meta",
+        "mgrs_dart",
+        "wkt_parser"
       ]
     },
     {
@@ -375,18 +394,17 @@
       ]
     },
     {
+      "name": "dart_polylabel2",
+      "version": "1.0.0",
+      "dependencies": [
+        "collection",
+        "meta"
+      ]
+    },
+    {
       "name": "dart_earcut",
       "version": "1.2.0",
       "dependencies": []
-    },
-    {
-      "name": "proj4dart",
-      "version": "3.0.1",
-      "dependencies": [
-        "meta",
-        "mgrs_dart",
-        "wkt_parser"
-      ]
     },
     {
       "name": "async",
@@ -394,14 +412,6 @@
       "dependencies": [
         "collection",
         "meta"
-      ]
-    },
-    {
-      "name": "uuid",
-      "version": "4.7.0",
-      "dependencies": [
-        "crypto",
-        "fixnum"
       ]
     },
     {
@@ -705,6 +715,28 @@
       ]
     },
     {
+      "name": "fixnum",
+      "version": "1.1.1",
+      "dependencies": []
+    },
+    {
+      "name": "crypto",
+      "version": "3.0.8",
+      "dependencies": []
+    },
+    {
+      "name": "wkt_parser",
+      "version": "2.0.0",
+      "dependencies": []
+    },
+    {
+      "name": "mgrs_dart",
+      "version": "3.0.0",
+      "dependencies": [
+        "unicode"
+      ]
+    },
+    {
       "name": "path_provider_windows",
       "version": "2.3.0",
       "dependencies": [
@@ -753,28 +785,6 @@
         "jni_flutter",
         "path_provider_platform_interface"
       ]
-    },
-    {
-      "name": "wkt_parser",
-      "version": "2.0.0",
-      "dependencies": []
-    },
-    {
-      "name": "mgrs_dart",
-      "version": "3.0.0",
-      "dependencies": [
-        "unicode"
-      ]
-    },
-    {
-      "name": "fixnum",
-      "version": "1.1.1",
-      "dependencies": []
-    },
-    {
-      "name": "crypto",
-      "version": "3.0.8",
-      "dependencies": []
     },
     {
       "name": "win32",
@@ -878,6 +888,14 @@
       "dependencies": []
     },
     {
+      "name": "unicode",
+      "version": "1.1.9",
+      "dependencies": [
+        "archive",
+        "simple_sparse_list"
+      ]
+    },
+    {
       "name": "platform",
       "version": "3.2.0",
       "dependencies": [
@@ -906,14 +924,6 @@
       ]
     },
     {
-      "name": "unicode",
-      "version": "1.1.9",
-      "dependencies": [
-        "archive",
-        "simple_sparse_list"
-      ]
-    },
-    {
       "name": "package_config",
       "version": "3.0.0",
       "dependencies": [
@@ -929,6 +939,15 @@
       ]
     },
     {
+      "name": "sqflite_common",
+      "version": "2.5.19",
+      "dependencies": [
+        "meta",
+        "path",
+        "synchronized"
+      ]
+    },
+    {
       "name": "sqflite_platform_interface",
       "version": "2.4.4+1",
       "dependencies": [
@@ -937,16 +956,6 @@
         "platform",
         "plugin_platform_interface",
         "sqflite_common"
-      ]
-    },
-    {
-      "name": "sqflite_android",
-      "version": "2.4.8",
-      "dependencies": [
-        "flutter",
-        "path",
-        "sqflite_common",
-        "sqflite_platform_interface"
       ]
     },
     {
@@ -961,12 +970,13 @@
       ]
     },
     {
-      "name": "sqflite_common",
-      "version": "2.5.19",
+      "name": "sqflite_android",
+      "version": "2.4.8",
       "dependencies": [
-        "meta",
+        "flutter",
         "path",
-        "synchronized"
+        "sqflite_common",
+        "sqflite_platform_interface"
       ]
     },
     {
@@ -975,6 +985,19 @@
       "dependencies": [
         "collection",
         "meta"
+      ]
+    },
+    {
+      "name": "simple_sparse_list",
+      "version": "0.1.4",
+      "dependencies": []
+    },
+    {
+      "name": "archive",
+      "version": "4.7.1",
+      "dependencies": [
+        "path",
+        "posix"
       ]
     },
     {
@@ -1011,19 +1034,6 @@
       ]
     },
     {
-      "name": "simple_sparse_list",
-      "version": "0.1.4",
-      "dependencies": []
-    },
-    {
-      "name": "archive",
-      "version": "4.7.1",
-      "dependencies": [
-        "path",
-        "posix"
-      ]
-    },
-    {
       "name": "cli_util",
       "version": "0.6.2",
       "dependencies": [
@@ -1036,6 +1046,15 @@
       "name": "synchronized",
       "version": "3.6.1+3",
       "dependencies": []
+    },
+    {
+      "name": "posix",
+      "version": "6.5.4",
+      "dependencies": [
+        "ffi",
+        "meta",
+        "path"
+      ]
     },
     {
       "name": "yaml",
@@ -1054,25 +1073,6 @@
         "meta",
         "pub_semver"
       ]
-    },
-    {
-      "name": "posix",
-      "version": "6.5.4",
-      "dependencies": [
-        "ffi",
-        "meta",
-        "path"
-      ]
-    },
-    {
-      "name": "meta",
-      "version": "1.19.0",
-      "dependencies": []
-    },
-    {
-      "name": "vector_math",
-      "version": "2.4.4",
-      "dependencies": []
     }
   ],
   "configVersion": 1

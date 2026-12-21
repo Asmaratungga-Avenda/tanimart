@@ -149,9 +149,13 @@ class OrderProvider extends ChangeNotifier {
     'Pembayaran belum dapat dikonfirmasi. Silakan coba lagi.',
   );
 
-  Future<String?> requestCancellation(int id, String reason) => _mutate(
+  Future<String?> requestCancellation(
+    int id,
+    String reasonCode,
+    String? reasonOther,
+  ) => _mutate(
     id,
-    () => ApiService.requestCancellation(id, reason),
+    () => ApiService.requestCancellation(id, reasonCode, reasonOther),
     'Permintaan pembatalan gagal dikirim. Silakan coba lagi.',
   );
 

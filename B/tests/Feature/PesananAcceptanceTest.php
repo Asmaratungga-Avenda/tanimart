@@ -99,6 +99,27 @@ class PesananAcceptanceTest extends TestCase
             ->assertJsonPath('code', '404');
     }
 
+    public function test_tracking_does_not_complete_future_delivery_stages(): void
+    {
+        $orderId = $this->createOrder('acceptance-tracking-dikirim');
+
+        foreach (['menunggu_konfirmasi', 'dibayar', 'diproses', 'dikirim'] as $status) {
+            $this->patchJson("/api/pesanan/{$orderId}/status", ['status' => $status])
+                ->assertOk();
+        }
+
+        $tracking = $this->getJson("/api/pesanan/{$orderId}/lacak")
+            ->assertOk()
+            ->json('data.steps');
+
+        $byKey = collect($tracking)->keyBy('key');
+        $this->assertSame('upcoming', $byKey['packed']['status'] ?? null);
+        $this->assertSame('active', $byKey['shipped']['status'] ?? null);
+        $this->assertSame('upcoming', $byKey['in_transit']['status'] ?? null);
+        $this->assertSame('upcoming', $byKey['arrived']['status'] ?? null);
+        $this->assertSame('upcoming', $byKey['completed']['status'] ?? null);
+    }
+
     public function test_status_simulation_follows_defined_sequence(): void
     {
         $orderId = $this->createOrder('acceptance-status-sequence');

@@ -36,8 +36,7 @@ import '../widgets/option_tile.dart';
 import '../widgets/product_image.dart';
 import '../widgets/state_views.dart';
 import 'location_picker_page.dart';
-import 'bank_selection_page.dart';
-import 'order_detail_page.dart';
+import 'order_history_page.dart';
 
 typedef _CartGate = ({
   bool hasLoaded,
@@ -96,10 +95,7 @@ typedef _CourierShippingState = ({
   ShippingQuote? quote,
 });
 
-typedef _ServiceCheckoutState = ({
-  Courier? courier,
-  String? shippingError,
-});
+typedef _ServiceCheckoutState = ({Courier? courier, String? shippingError});
 
 typedef _ServiceShippingState = ({
   bool isConfigured,
@@ -142,6 +138,8 @@ typedef _BottomBarCheckoutState = ({
   bool isLoadingOptions,
   Courier? courier,
   bool hasPayment,
+  String? paymentName,
+  bool addressReady,
 });
 
 typedef _BottomBarShippingState = ({
@@ -198,7 +196,6 @@ class _CheckoutViewState extends State<_CheckoutView> {
   /// Pesanan yang sudah diterima server, disimpan sampai animasi sukses
   /// selesai lalu halaman berpindah.
   OrderModel? _createdOrder;
-  bool _createdUseMidtrans = false;
 
   @override
   void initState() {
@@ -492,12 +489,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
       return false;
     }
 
-    final methodName = payment.nama.toLowerCase();
     _createdOrder = order;
-    _createdUseMidtrans =
-        methodName.contains('transfer') ||
-        methodName.contains('bank') ||
-        methodName.contains('midtrans');
     return true;
   }
 
@@ -505,11 +497,14 @@ class _CheckoutViewState extends State<_CheckoutView> {
   Future<void> _afterOrderCreated() async {
     final order = _createdOrder;
     if (!mounted || order == null) return;
+    showAppSnack(context, 'Pesanan berhasil dibuat.');
+    context.read<OrderProvider>().upsert(order);
+    await context.read<OrderProvider>().loadOrders();
+    if (!mounted) return;
+    context.read<NavigationProvider>().select(AppTab.orders);
     await Navigator.of(context).pushReplacement(
       AppRoute<void>(
-        builder: (_) => _createdUseMidtrans
-            ? BankSelectionPage(order: order)
-            : OrderDetailPage(orderId: order.id, initialOrder: order),
+        builder: (_) => const OrderHistoryPage(showBackButton: false),
       ),
     );
   }
@@ -861,9 +856,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
                       : _selectDeliveryLocation,
                   icon: const Icon(Icons.map_outlined),
                   label: Text(
-                    location == null
-                        ? 'Pilih Lokasi di Peta'
-                        : 'Ubah Lokasi',
+                    location == null ? 'Pilih Lokasi di Peta' : 'Ubah Lokasi',
                   ),
                 ),
               ),
@@ -1395,9 +1388,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
                       const SizedBox(height: 10),
                       _SummaryRow(
                         'Perkiraan total',
-                        formatRupiah(
-                          cartState.selectedSubtotal + shippingCost,
-                        ),
+                        formatRupiah(cartState.selectedSubtotal + shippingCost),
                         bold: true,
                       ),
                       const SizedBox(height: 6),
@@ -1435,6 +1426,8 @@ class _CheckoutViewState extends State<_CheckoutView> {
             isLoadingOptions: checkout.isLoadingOptions,
             courier: checkout.courier,
             hasPayment: checkout.payment != null,
+            paymentName: checkout.payment?.nama,
+            addressReady: _addressReady(checkout),
           ),
           builder: (context, checkoutState, _) {
             return Selector<ShippingProvider, _BottomBarShippingState>(
@@ -1463,8 +1456,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
                     : selectedCourier?.tarif ?? 0;
                 final quoteReady =
                     !needsQuote ||
-                    (shippingState.destination != null &&
-                        quoteMatchesCourier);
+                    (shippingState.destination != null && quoteMatchesCourier);
                 final canSubmit =
                     cartState.hasLoaded &&
                     !cartState.isEmpty &&
@@ -1472,14 +1464,23 @@ class _CheckoutViewState extends State<_CheckoutView> {
                     !checkoutState.isLoadingOptions &&
                     !shippingState.isLoadingStatus &&
                     !shippingState.isLoadingQuotes &&
+                    checkoutState.addressReady &&
                     selectedCourier != null &&
                     checkoutState.hasPayment &&
                     quoteReady;
                 if (!canSubmit) return const SizedBox.shrink();
+                final paymentName = (checkoutState.paymentName ?? '')
+                    .toLowerCase();
+                final isImmediatePayment =
+                    paymentName.contains('transfer') ||
+                    paymentName.contains('bank') ||
+                    paymentName.contains('midtrans');
                 return BottomActionBar(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                   child: MorphActionButton(
-                    label: 'Bayar Sekarang',
+                    label: isImmediatePayment
+                        ? 'Bayar Sekarang'
+                        : 'Buat Pesanan',
                     trailing: formatRupiah(
                       cartState.selectedSubtotal + shippingCost,
                     ),
@@ -1518,7 +1519,13 @@ class _CheckoutProgress extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
-    final done = [addressDone, courierDone, paymentDone, true];
+    // Ringkasan bukan bagian yang selesai sebelum pesanan benar-benar dibuat.
+    // Ini mencegah langkah terakhir tampak hijau aktif saat pengguna baru
+    // memasukkan alamat atau memilih metode pembayaran.
+    final completedAddress = addressDone;
+    final completedCourier = completedAddress && courierDone;
+    final completedPayment = completedCourier && paymentDone;
+    final done = [completedAddress, completedCourier, completedPayment, false];
     var active = done.indexOf(false);
     if (active < 0) active = _labels.length - 1;
 
@@ -1784,4 +1791,3 @@ class _SummaryRow extends StatelessWidget {
     );
   }
 }
-
