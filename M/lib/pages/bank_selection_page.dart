@@ -11,15 +11,15 @@ import '../core/utils/ui.dart';
 import '../models/order.dart';
 import '../models/payment_transaction.dart';
 import '../providers/payment_provider.dart';
-import '../widgets/app_button.dart';
-import '../widgets/app_card.dart';
-import '../widgets/inline_banner.dart';
+import '../widgets/app/app_button.dart';
+import '../widgets/app/app_card.dart';
+import '../widgets/status/inline_banner.dart';
 import '../widgets/motion/staggered_entrance.dart';
 import '../widgets/payment/bank_wordmark.dart';
 import '../widgets/payment/payment_components.dart';
 import '../widgets/payment/payment_history_tile.dart';
-import '../widgets/state_views.dart';
-import '../widgets/status_badge.dart';
+import '../widgets/status/state_views.dart';
+import '../widgets/status/status_badge.dart';
 import 'payment_instruction_page.dart';
 
 class BankSelectionPage extends StatefulWidget {

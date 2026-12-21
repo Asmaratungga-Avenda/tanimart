@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
-import '../widgets/app_logo.dart';
+import '../widgets/app/app_logo.dart';
 
 /// Layar pembuka saat sesi diperiksa.
 class SplashPage extends StatelessWidget {

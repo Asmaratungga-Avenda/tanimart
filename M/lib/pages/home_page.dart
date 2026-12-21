@@ -15,17 +15,17 @@ import '../providers/cart_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/product_provider.dart';
-import '../widgets/app_logo.dart';
-import '../widgets/app_search_field.dart';
-import '../widgets/banner_carousel.dart';
-import '../widgets/category_tile.dart';
+import '../widgets/app/app_logo.dart';
+import '../widgets/app/app_search_field.dart';
+import '../widgets/banners/banner_carousel.dart';
+import '../widgets/product/category_tile.dart';
 import '../widgets/motion/spring_press.dart';
 import '../widgets/motion/staggered_entrance.dart';
-import '../widgets/product_card.dart';
-import '../widgets/product_image.dart';
-import '../widgets/section_header.dart';
-import '../widgets/skeleton.dart';
-import '../widgets/state_views.dart';
+import '../widgets/product/product_card.dart';
+import '../helpers/product_asset_helper.dart';
+import '../widgets/app/section_header.dart';
+import '../widgets/status/skeleton.dart';
+import '../widgets/status/state_views.dart';
 import 'product_detail_page.dart';
 import 'notification_page.dart';
 
@@ -729,14 +729,11 @@ class _BudgetList extends StatelessWidget {
                           height: 58,
                           child: ColoredBox(
                             color: p.sunken,
-                            child: ProductImage(
-                              url: products[i].foto,
-                              assetPath: productAsset(
-                                products[i].nama,
-                                category: products[i].kategori,
-                              ),
-                              cacheWidth: 180,
-                              heroTag: 'home-budget-${products[i].id}',
+                            child: ProductAssetHelper.buildImage(
+                              nama: products[i].nama,
+                              kategori: products[i].kategori,
+                              imagePath: products[i].imagePath,
+                              cacheWidth: 400,
                             ),
                           ),
                         ),

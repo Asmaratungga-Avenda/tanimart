@@ -9,6 +9,7 @@ class Product {
   final String satuanJual;
   final bool mudahRusak;
   final String? foto;
+  final String? imagePath;
   final double ratingRataRata;
   final int jumlahRating;
 
@@ -23,6 +24,7 @@ class Product {
     required this.satuanJual,
     required this.mudahRusak,
     this.foto,
+    this.imagePath,
     this.ratingRataRata = 0,
     this.jumlahRating = 0,
   });
@@ -52,6 +54,17 @@ class Product {
                 json['photo'])
             ?.toString();
 
+    final rawImagePath =
+        (json['image_path'] ??
+                json['imagePath'] ??
+                json['resolved_image_path'] ??
+                foto)
+            ?.toString()
+            .trim();
+    final imagePath = (rawImagePath == null || rawImagePath.isEmpty)
+        ? null
+        : rawImagePath;
+
     final nama = '${json['nama'] ?? ''}'.trim();
     final rawKategori = '${json['kategori'] ?? ''}'.trim();
 
@@ -71,12 +84,17 @@ class Product {
       satuanJual: '${json['satuan_jual'] ?? 'kg'}',
       mudahRusak: isMudahRusak,
       foto: foto,
+      imagePath: imagePath,
       ratingRataRata: ratingRata.clamp(0, 5).toDouble(),
       jumlahRating: jumlahRating < 0 ? 0 : jumlahRating,
     );
   }
 
-  Product copyWith({double? ratingRataRata, int? jumlahRating}) => Product(
+  Product copyWith({
+    double? ratingRataRata,
+    int? jumlahRating,
+    String? imagePath,
+  }) => Product(
     id: id,
     nama: nama,
     harga: harga,
@@ -87,6 +105,7 @@ class Product {
     satuanJual: satuanJual,
     mudahRusak: mudahRusak,
     foto: foto,
+    imagePath: imagePath ?? this.imagePath,
     ratingRataRata: ratingRataRata ?? this.ratingRataRata,
     jumlahRating: jumlahRating ?? this.jumlahRating,
   );
@@ -105,6 +124,7 @@ class Product {
     'satuan_jual': satuanJual,
     'mudah_rusak': mudahRusak ? 1 : 0,
     'foto': foto,
+    'image_path': imagePath,
     'gambar': foto,
     'gambar_url': foto,
     'image_url': foto,
