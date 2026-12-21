@@ -26,7 +26,6 @@ import '../providers/checkout_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/order_provider.dart';
 import '../providers/shipping_provider.dart';
-import '../services/address_store.dart';
 import '../services/api_service.dart';
 import '../widgets/app/app_card.dart';
 import '../widgets/app/bottom_action_bar.dart';
@@ -52,12 +51,6 @@ typedef _OptionsGate = ({
   String? optionsError,
   bool couriersEmpty,
   bool paymentsEmpty,
-});
-
-typedef _ProgressState = ({
-  DeliveryLocation? deliveryLocation,
-  bool courierDone,
-  bool paymentDone,
 });
 
 typedef _AddressCheckoutState = ({
@@ -96,10 +89,7 @@ typedef _CourierShippingState = ({
   ShippingQuote? quote,
 });
 
-typedef _ServiceCheckoutState = ({
-  Courier? courier,
-  String? shippingError,
-});
+typedef _ServiceCheckoutState = ({Courier? courier, String? shippingError});
 
 typedef _ServiceShippingState = ({
   bool isConfigured,
@@ -238,11 +228,6 @@ class _CheckoutViewState extends State<_CheckoutView> {
     });
   }
 
-  bool _addressReady(CheckoutProvider checkout) =>
-      checkout.deliveryLocation != null &&
-      _name.text.trim().isNotEmpty &&
-      _address.text.trim().length >= 10;
-
   String _signatureOf(CartProvider cart) {
     final entries = [
       for (final item in cart.selectedItems) '${item.produkId}:${item.jumlah}',
@@ -263,31 +248,25 @@ class _CheckoutViewState extends State<_CheckoutView> {
     final auth = context.read<AuthProvider>();
     final checkout = context.read<CheckoutProvider>();
     final accountName = auth.user?['name']?.toString() ?? '';
-    final saved = await AddressStore.load(auth.userId);
+    final addresses = await ApiService.getAddresses();
     if (!mounted) return;
     if (_name.text.isEmpty) {
-      _name.text = (saved?.name.isNotEmpty ?? false)
-          ? saved!.name
-          : accountName;
+      _name.text = accountName;
     }
-    if (_address.text.isEmpty && saved != null) {
-      _address.text = saved.address;
-      final latitude = saved.latitude;
-      final longitude = saved.longitude;
-      if (latitude != null && longitude != null) {
+    if (_address.text.isEmpty && addresses.isNotEmpty) {
+      final first = addresses.first;
+      final addr = first['alamat']?.toString().trim() ?? '';
+      final lat = double.tryParse('${first['latitude']}');
+      final lng = double.tryParse('${first['longitude']}');
+      if (lat != null && lng != null && addr.isNotEmpty) {
         final location = DeliveryLocation(
-          address: saved.address,
-          latitude: latitude,
-          longitude: longitude,
-          accuracy: saved.accuracy,
-          village: saved.village,
-          district: saved.district,
-          city: saved.city,
-          province: saved.province,
-          postalCode: saved.postalCode,
+          address: addr,
+          latitude: lat,
+          longitude: lng,
         );
         if (location.isValid) checkout.setDeliveryLocation(location);
       }
+      _address.text = addr;
     }
   }
 
@@ -297,7 +276,9 @@ class _CheckoutViewState extends State<_CheckoutView> {
       if (!mounted) return;
       if (list.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Belum ada alamat tersimpan di Profil.')),
+          const SnackBar(
+            content: Text('Belum ada alamat tersimpan di Profil.'),
+          ),
         );
         return;
       }
@@ -332,18 +313,57 @@ class _CheckoutViewState extends State<_CheckoutView> {
         ),
       );
       if (!mounted || chosen == null) return;
-      final lat = (chosen['latitude'] as num?)?.toDouble();
-      final lng = (chosen['longitude'] as num?)?.toDouble();
-      final addr = chosen['alamat']?.toString() ?? '';
-      if (lat == null || lng == null || addr.isEmpty) return;
+      final lat = double.tryParse('${chosen['latitude']}');
+      final lng = double.tryParse('${chosen['longitude']}');
+      final addr = chosen['alamat']?.toString().trim() ?? '';
+
+      if (addr.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Alamat tersimpan tidak memiliki teks')),
+        );
+        return;
+      }
+
+      if (lat == null || lng == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Data koordinat alamat tersimpan tidak valid'),
+          ),
+        );
+        return;
+      }
+
+      final location = DeliveryLocation(
+        latitude: lat,
+        longitude: lng,
+        address: addr,
+      );
+      if (!location.isValid) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Koordinat alamat tersimpan di luar jangkauan valid'),
+          ),
+        );
+        return;
+      }
 
       final checkout = context.read<CheckoutProvider>();
-      checkout.setDeliveryLocation(
-        DeliveryLocation(latitude: lat, longitude: lng, address: addr),
-      );
+      final shipping = context.read<ShippingProvider>();
+      checkout.setDeliveryLocation(location);
       _address.text = addr;
-      setState(() {});
-    } catch (_) {}
+      shipping.clearDestination();
+      _destinationSearch.text = '';
+      setState(() {
+        _destinationAutoMatched = false;
+        _destinationMatchNote =
+            'Alamat tersimpan dipilih. Cari tujuan pengiriman jika menggunakan kurir.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memuat alamat tersimpan: $e')),
+      );
+    }
   }
 
   Future<void> _selectDeliveryLocation() async {
@@ -787,21 +807,6 @@ class _CheckoutViewState extends State<_CheckoutView> {
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
-          Selector<CheckoutProvider, _ProgressState>(
-            selector: (_, checkout) => (
-              deliveryLocation: checkout.deliveryLocation,
-              courierDone: checkout.courier != null,
-              paymentDone: checkout.payment != null,
-            ),
-            builder: (context, progress, _) => AnimatedBuilder(
-              animation: Listenable.merge([_name, _address]),
-              builder: (context, _) => _CheckoutProgress(
-                addressDone: _addressReady(context.read<CheckoutProvider>()),
-                courierDone: progress.courierDone,
-                paymentDone: progress.paymentDone,
-              ),
-            ),
-          ),
           const SizedBox(height: AppSpacing.lg),
           Selector<CheckoutProvider, String?>(
             selector: (_, checkout) => checkout.conflictMessage,
@@ -919,9 +924,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
                         : _selectDeliveryLocation,
                     icon: const Icon(Icons.map_outlined),
                     label: Text(
-                      location == null
-                          ? 'Pilih Lokasi di Peta'
-                          : 'Ubah Lokasi',
+                      location == null ? 'Pilih Lokasi di Peta' : 'Ubah Lokasi',
                     ),
                   ),
                   TextButton.icon(
@@ -1460,9 +1463,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
                       const SizedBox(height: 10),
                       _SummaryRow(
                         'Perkiraan total',
-                        formatRupiah(
-                          cartState.selectedSubtotal + shippingCost,
-                        ),
+                        formatRupiah(cartState.selectedSubtotal + shippingCost),
                         bold: true,
                       ),
                       const SizedBox(height: 6),
@@ -1526,10 +1527,11 @@ class _CheckoutViewState extends State<_CheckoutView> {
                     : needsQuote
                     ? 0
                     : selectedCourier?.tarif ?? 0;
-                final quoteReady =
-                    !needsQuote ||
-                    (shippingState.destination != null &&
-                        quoteMatchesCourier);
+                final checkoutProvider = context.read<CheckoutProvider>();
+                final addressComplete =
+                    checkoutProvider.deliveryLocation != null &&
+                    _name.text.trim().isNotEmpty &&
+                    _address.text.trim().length >= 10;
                 final canSubmit =
                     cartState.hasLoaded &&
                     !cartState.isEmpty &&
@@ -1539,7 +1541,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
                     !shippingState.isLoadingQuotes &&
                     selectedCourier != null &&
                     checkoutState.hasPayment &&
-                    quoteReady;
+                    addressComplete;
                 if (!canSubmit) return const SizedBox.shrink();
                 return BottomActionBar(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
@@ -1560,139 +1562,6 @@ class _CheckoutViewState extends State<_CheckoutView> {
           },
         );
       },
-    );
-  }
-}
-
-/// Empat langkah checkout: alamat, kurir, pembayaran, ringkasan. Status
-/// mengikuti pilihan nyata pengguna, bukan urutan statis.
-class _CheckoutProgress extends StatelessWidget {
-  const _CheckoutProgress({
-    required this.addressDone,
-    required this.courierDone,
-    required this.paymentDone,
-  });
-
-  final bool addressDone;
-  final bool courierDone;
-  final bool paymentDone;
-
-  static const _labels = ['Alamat', 'Kurir', 'Pembayaran', 'Ringkasan'];
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final text = Theme.of(context).textTheme;
-    final done = [addressDone, courierDone, paymentDone, true];
-    var active = done.indexOf(false);
-    if (active < 0) active = _labels.length - 1;
-
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < _labels.length; i++)
-            Expanded(
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 26,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: i == 0
-                              ? const SizedBox.shrink()
-                              : Container(
-                                  height: 2,
-                                  color: done[i - 1] ? p.brand : p.border,
-                                ),
-                        ),
-                        _StepBubble(
-                          index: i,
-                          completed: done[i] && i < active,
-                          active: i == active,
-                        ),
-                        Expanded(
-                          child: i == _labels.length - 1
-                              ? const SizedBox.shrink()
-                              : Container(
-                                  height: 2,
-                                  color: done[i] ? p.brand : p.border,
-                                ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _labels[i],
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: text.labelSmall?.copyWith(
-                      fontSize: 10.5,
-                      height: 1.2,
-                      color: i == active
-                          ? p.textPrimary
-                          : done[i] && i < active
-                          ? p.brandText
-                          : p.textMuted,
-                      fontWeight: i == active
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StepBubble extends StatelessWidget {
-  const _StepBubble({
-    required this.index,
-    required this.completed,
-    required this.active,
-  });
-
-  final int index;
-  final bool completed;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final background = completed
-        ? p.brand
-        : active
-        ? p.accent
-        : p.sunken;
-    final foreground = completed
-        ? p.onBrand
-        : active
-        ? p.onAccent
-        : p.textMuted;
-    return AnimatedContainer(
-      duration: AppMotion.interaction,
-      curve: AppMotion.springCurve,
-      width: 26,
-      height: 26,
-      decoration: BoxDecoration(color: background, shape: BoxShape.circle),
-      alignment: Alignment.center,
-      child: completed
-          ? Icon(Icons.check_rounded, size: 16, color: foreground)
-          : Text(
-              '${index + 1}',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: foreground,
-                fontWeight: FontWeight.w700,
-                fontSize: 11,
-              ),
-            ),
     );
   }
 }
@@ -1849,4 +1718,3 @@ class _SummaryRow extends StatelessWidget {
     );
   }
 }
-
