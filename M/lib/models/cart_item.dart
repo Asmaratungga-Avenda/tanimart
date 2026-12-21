@@ -68,16 +68,22 @@ class CartItem {
         '$rawMudahRusak' == '1' ||
         '$rawMudahRusak'.toLowerCase() == 'true';
 
-    final foto =
-        (produk['foto'] ??
-                produk['gambar_url'] ??
-                produk['image_url'] ??
-                produk['gambar'] ??
-                json['foto'] ??
-                json['gambar_url'] ??
-                json['image_url'] ??
-                json['gambar'])
-            ?.toString();
+    final rawFoto =
+        (json['image_path'] ??
+                json['imagePath'] ??
+                json['resolved_image_path'] ??
+                produk['resolved_image_path'] ??
+                (produk['foto'] ??
+                    produk['gambar_url'] ??
+                    produk['image_url'] ??
+                    produk['gambar'] ??
+                    json['foto'] ??
+                    json['gambar_url'] ??
+                    json['image_url'] ??
+                    json['gambar']))
+            ?.toString()
+            .trim();
+    final foto = (rawFoto == null || rawFoto.isEmpty) ? null : rawFoto;
 
     final nama = '${produk['nama'] ?? json['nama'] ?? 'Produk Pertanian'}'
         .trim();

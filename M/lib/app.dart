@@ -14,8 +14,8 @@ import 'providers/order_provider.dart';
 import 'providers/payment_provider.dart';
 import 'providers/product_provider.dart';
 import 'providers/theme_provider.dart';
-import 'widgets/app_button.dart';
-import 'widgets/state_views.dart';
+import 'widgets/app/app_button.dart';
+import 'widgets/status/state_views.dart';
 
 /// Akar aplikasi: seluruh provider dan MaterialApp berada di sini.
 class TaniMartApp extends StatelessWidget {

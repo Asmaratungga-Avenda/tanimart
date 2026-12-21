@@ -78,9 +78,11 @@ class ProductController extends Controller
             );
         }
 
-        $query = Product::query()
-            ->withCount('ratings')
-            ->withAvg('ratings', 'rating');
+        $query = Product::query();
+
+        if (Schema::hasTable('product_ratings')) {
+            $query->withCount('ratings')->withAvg('ratings', 'rating');
+        }
 
         if ($request->filled('kategori')) {
             $query->where('kategori', $request->input('kategori'));
@@ -112,9 +114,13 @@ class ProductController extends Controller
 
     public function show($id)
     {
-        $product = Product::withCount('ratings')
-            ->withAvg('ratings', 'rating')
-            ->find($id);
+        $query = Product::query();
+
+        if (Schema::hasTable('product_ratings')) {
+            $query->withCount('ratings')->withAvg('ratings', 'rating');
+        }
+
+        $product = $query->find($id);
 
         if (!$product) {
             return $this->jsonResponse(
@@ -142,6 +148,7 @@ class ProductController extends Controller
             'stok'        => 'required|integer|min:0',
             'tersedia'    => 'required|boolean',
             'deskripsi'   => 'nullable|string',
+            'image_path'  => 'nullable|string|max:255',
             'satuan_jual' => 'required|string',
             'berat_gram' => 'nullable|integer|min:1|max:100000',
             'mudah_rusak' => 'required|boolean',
@@ -209,6 +216,7 @@ class ProductController extends Controller
             'stok'        => 'sometimes|required|integer|min:0',
             'tersedia'    => 'sometimes|required|boolean',
             'deskripsi'   => 'sometimes|nullable|string',
+            'image_path'  => 'sometimes|nullable|string|max:255',
             'satuan_jual' => 'sometimes|required|string',
             'berat_gram' => 'sometimes|nullable|integer|min:1|max:100000',
             'mudah_rusak' => 'sometimes|required|boolean',

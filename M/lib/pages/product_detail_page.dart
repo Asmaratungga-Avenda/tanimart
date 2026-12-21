@@ -13,13 +13,13 @@ import '../providers/cart_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/product_detail_provider.dart';
 import '../providers/product_provider.dart';
-import '../widgets/inline_banner.dart';
-import '../widgets/motion/morph_action_button.dart';
+import '../widgets/status/inline_banner.dart';
+import '../widgets/app/morph_action_button.dart';
 import '../widgets/motion/spring_press.dart';
-import '../widgets/product_card.dart';
-import '../widgets/product_image.dart';
-import '../widgets/quantity_selector.dart';
-import '../widgets/state_views.dart';
+import '../widgets/product/product_card.dart';
+import '../helpers/product_asset_helper.dart';
+import '../widgets/product/quantity_selector.dart';
+import '../widgets/status/state_views.dart';
 import 'checkout_page.dart';
 
 /// Detail produk. Data awal dipakai langsung, lalu disegarkan dari API agar stok akurat.
@@ -130,13 +130,11 @@ class _ProductDetailView extends StatelessWidget {
                                   product.kategori,
                                   size: 96,
                                 ),
-                                ProductImage(
-                                  url: product.foto,
-                                  assetPath: productAsset(
-                                    product.nama,
-                                    category: product.kategori,
-                                  ),
-                                  cacheWidth: 900,
+                                ProductAssetHelper.buildImage(
+                                  nama: product.nama,
+                                  kategori: product.kategori,
+                                  imagePath: product.imagePath,
+                                  cacheWidth: 400,
                                   height: double.infinity,
                                   width: double.infinity,
                                   heroTag: heroTag,

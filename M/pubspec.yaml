@@ -32,6 +32,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/tanimart_logo.png
+    - assets/images/categories/
     - assets/images/categories/biji_bijian/
     - assets/images/categories/biji_bijian/Produk/
     - assets/images/categories/buah_segar/

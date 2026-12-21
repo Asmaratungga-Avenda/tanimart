@@ -8,8 +8,8 @@ import '../core/utils/ui.dart';
 import '../models/notification.dart';
 import '../providers/notification_provider.dart';
 import '../widgets/motion/staggered_entrance.dart';
-import '../widgets/state_views.dart';
-import '../widgets/status_badge.dart';
+import '../widgets/status/state_views.dart';
+import '../widgets/status/status_badge.dart';
 
 /// Halaman daftar notifikasi in-app sesuai PRD Second Section 4.4.
 ///
