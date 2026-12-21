@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -8,25 +9,21 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (! Schema::hasColumn('categories', 'gambar')) {
+        if (
+            Schema::hasTable('categories') &&
+            ! Schema::hasColumn('categories', 'gambar')
+        ) {
             Schema::table('categories', function (Blueprint $table) {
-                $table->string('gambar')->nullable()->after('nama_kategori');
+                $table->string('gambar')->nullable();
             });
         }
 
-        if (Schema::hasColumn('products', 'image_path')) {
-            Schema::table('products', function (Blueprint $table) {
-                $table->dropColumn('image_path');
-            });
-        }
+        // products.image_path sengaja dipertahankan.
+        // Kolom ini digunakan oleh Model, Filament, dan ProductController.
     }
 
     public function down(): void
     {
-        if (! Schema::hasColumn('products', 'image_path')) {
-            Schema::table('products', function (Blueprint $table) {
-                $table->string('image_path')->nullable()->after('kategori');
-            });
-        }
+        // Tidak menghapus kolom karena mungkin sudah digunakan aplikasi.
     }
 };
