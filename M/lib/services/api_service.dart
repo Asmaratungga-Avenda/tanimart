@@ -1114,6 +1114,11 @@ class ApiService {
       final body = payload != null ? jsonEncode(payload) : null;
 
       switch (method) {
+        case 'GET':
+          response = await httpClient
+              .get(uri, headers: reqHeaders)
+              .timeout(limit);
+          break;
         case 'POST':
           response = await httpClient
               .post(uri, headers: reqHeaders, body: body)
