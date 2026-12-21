@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_motion.dart';
-import '../core/theme/app_palette.dart';
-import 'motion/spring_press.dart';
+import '../../core/theme/app_motion.dart';
+import '../../core/theme/app_palette.dart';
+import '../motion/spring_press.dart';
 
 /// Navigasi bawah lima item. Keranjang berada di tengah sebagai tombol bulat
 /// hijau tua yang sedikit terangkat; item lain hanya berubah warna dan bobot

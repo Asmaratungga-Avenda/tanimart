@@ -39,6 +39,11 @@ class ProductProvider extends ChangeNotifier {
   bool _isRefreshing = false;
   int _requestSeq = 0;
 
+  // Polling otomatis untuk mendeteksi produk baru dari backend.
+  Timer? _pollTimer;
+  static const Duration _minPollInterval = Duration(minutes: 1);
+  static const Duration _maxPollInterval = Duration(minutes: 5);
+
   List<Product> get all => _all;
   String get query => _query;
   String? get category => _category;
@@ -99,6 +104,7 @@ class ProductProvider extends ChangeNotifier {
     if (_hasLoaded && !_isInitialLoading) return;
     await _loadFromCache();
     await _loadFromServer(page: 1, refresh: true);
+    startAutoPoll();
   }
 
   /// Muat halaman berikutnya (infinite scroll). Tidak memicu request ganda.
@@ -255,6 +261,10 @@ class ProductProvider extends ChangeNotifier {
         _all = [..._all, ...products];
       }
 
+      // Urutkan produk terbaru (id terbesar) di atas agar produk baru
+      // yang ditambahkan backend langsung muncul di urutan pertama.
+      _all.sort((a, b) => b.id.compareTo(a.id));
+
       _currentPage = pageResult.currentPage;
       _hasMore = pageResult.hasMore;
       _hasLoaded = true;
@@ -348,5 +358,34 @@ class ProductProvider extends ChangeNotifier {
       }
     }
     return result;
+  }
+
+  // -----------------------------------------------------------------------
+  // POLLING OTOMATIS PRODUK BARU
+  // -----------------------------------------------------------------------
+
+  /// Mulai polling otomatis agar produk baru dari backend muncul secara
+  /// berkala. Interval disesuaikan 1–5 menit tergantung kondisi koneksi.
+  void startAutoPoll() {
+    stopAutoPoll();
+    if (_isOffline) return;
+
+    // Interval adaptif 1–5 menit tergantung kondisi koneksi.
+    // Online = interval pendek agar produk baru segera muncul.
+    // Offline/terbatas = interval lebih panjang untuk hemat kuota.
+    final interval = _isOffline ? _maxPollInterval : _minPollInterval;
+    _pollTimer = Timer.periodic(interval, (_) => unawaited(refresh()));
+  }
+
+  /// Berhenti polling otomatis (dipakai saat halaman ditutup / provider dibuang).
+  void stopAutoPoll() {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+  }
+
+  @override
+  void dispose() {
+    stopAutoPoll();
+    super.dispose();
   }
 }

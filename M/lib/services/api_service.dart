@@ -1154,4 +1154,33 @@ class ApiService {
       throw _handleNetworkError(e);
     }
   }
+
+  static Future<List<Map<String, dynamic>>> getAddresses() async {
+    final decoded = await _send('GET', '/addresses');
+    final raw = decoded['data'] as List<dynamic>? ?? [];
+    return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  static Future<Map<String, dynamic>> createAddress({
+    required String label,
+    required String alamat,
+    required double latitude,
+    required double longitude,
+  }) async {
+    final decoded = await _send(
+      'POST',
+      '/addresses',
+      {
+        'label': label,
+        'alamat': alamat,
+        'latitude': latitude,
+        'longitude': longitude,
+      },
+    );
+    return Map<String, dynamic>.from(decoded['data'] as Map);
+  }
+
+  static Future<void> deleteAddress(int id) async {
+    await _send('DELETE', '/addresses/$id');
+  }
 }

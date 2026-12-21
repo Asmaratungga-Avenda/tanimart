@@ -4,12 +4,12 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../core/config/api_config.dart';
-import '../core/theme/app_motion.dart';
-import '../core/theme/app_palette.dart';
-import '../core/theme/app_tokens.dart';
-import '../providers/banner_provider.dart';
-import 'motion/spring_press.dart';
+import '../../core/config/api_config.dart';
+import '../../core/theme/app_motion.dart';
+import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../providers/banner_provider.dart';
+import '../motion/spring_press.dart';
 
 /// Banner promo beranda. Gambar dari server (bila ada) tampil di balik teks
 /// ajakan yang tetap; tanpa banner, bingkai hijau tua memakai ilustrasi daun.

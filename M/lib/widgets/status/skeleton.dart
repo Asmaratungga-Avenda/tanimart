@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_palette.dart';
-import '../core/theme/app_tokens.dart';
+import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_tokens.dart';
 
 /// Blok skeleton dengan denyut opacity ringan. Dipakai hanya saat data
 /// benar-benar sedang dimuat, bukan sebagai dekorasi.

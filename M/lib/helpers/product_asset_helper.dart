@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../core/config/api_config.dart';
 import '../core/utils/category_icon.dart';
 
 class ProductAssetHelper {
@@ -96,6 +97,15 @@ class ProductAssetHelper {
       if (existing != null) return existing;
     }
 
+    // Jika imagePath dari database tersedia, coba resolusi sebagai network URL
+    // sebelum jatuh ke gambar kategori. Setiap produk harus menggunakan gambar
+    // sendiri dari database, bukan gambar kategori sebagai fallback utama.
+    if (cleanPath.isNotEmpty) {
+      final networkUrl = ApiConfig.resolveMedia(cleanPath);
+      if (networkUrl != null) return networkUrl;
+    }
+
+    // Fallback terakhir ke gambar kategori hanya bila tidak ada imagePath sama sekali.
     final folder = categoryFolder(kategori);
     return _findExisting('$_base/$folder/$folder.png') ?? _logo;
   }
@@ -158,15 +168,35 @@ class ProductAssetHelper {
       kategori: kategori,
       imagePath: imagePath,
     );
-    Widget image = Image.asset(
-      path,
-      width: width,
-      height: height,
-      fit: fit,
-      cacheWidth: cacheWidth,
-      errorBuilder: (_, _, _) =>
-          Image.asset(_logo, width: width, height: height, fit: BoxFit.contain),
-    );
+    final isNetwork = path.startsWith('http://') || path.startsWith('https://');
+    Widget image;
+    if (isNetwork) {
+      image = Image.network(
+        path,
+        width: width,
+        height: height,
+        fit: fit,
+        errorBuilder: (_, _, _) =>
+            Image.asset(_logo, width: width, height: height, fit: BoxFit.contain),
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return ColoredBox(
+            color: const Color(0xFFEEEEEE),
+            child: Center(child: child),
+          );
+        },
+      );
+    } else {
+      image = Image.asset(
+        path,
+        width: width,
+        height: height,
+        fit: fit,
+        cacheWidth: cacheWidth,
+        errorBuilder: (_, _, _) =>
+            Image.asset(_logo, width: width, height: height, fit: BoxFit.contain),
+      );
+    }
     if (heroTag != null) {
       image = Hero(tag: heroTag, child: image);
     }

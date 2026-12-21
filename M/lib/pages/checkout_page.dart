@@ -27,13 +27,14 @@ import '../providers/navigation_provider.dart';
 import '../providers/order_provider.dart';
 import '../providers/shipping_provider.dart';
 import '../services/address_store.dart';
-import '../widgets/app_card.dart';
-import '../widgets/bottom_action_bar.dart';
-import '../widgets/inline_banner.dart';
-import '../widgets/motion/morph_action_button.dart';
-import '../widgets/option_tile.dart';
+import '../services/api_service.dart';
+import '../widgets/app/app_card.dart';
+import '../widgets/app/bottom_action_bar.dart';
+import '../widgets/status/inline_banner.dart';
+import '../widgets/app/morph_action_button.dart';
+import '../widgets/product/option_tile.dart';
 import '../helpers/product_asset_helper.dart';
-import '../widgets/state_views.dart';
+import '../widgets/status/state_views.dart';
 import 'location_picker_page.dart';
 import 'bank_selection_page.dart';
 import 'order_detail_page.dart';
@@ -288,6 +289,61 @@ class _CheckoutViewState extends State<_CheckoutView> {
         if (location.isValid) checkout.setDeliveryLocation(location);
       }
     }
+  }
+
+  Future<void> _selectSavedAddress() async {
+    try {
+      final list = await ApiService.getAddresses();
+      if (!mounted) return;
+      if (list.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Belum ada alamat tersimpan di Profil.')),
+        );
+        return;
+      }
+      final chosen = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Pilih Alamat Tersimpan'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: list.length,
+              separatorBuilder: (_, _) => const Divider(height: 8),
+              itemBuilder: (_, i) {
+                final item = list[i];
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.location_on_outlined),
+                  title: Text(item['label']?.toString() ?? ''),
+                  subtitle: Text(item['alamat']?.toString() ?? ''),
+                  onTap: () => Navigator.pop(ctx, item),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Batal'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || chosen == null) return;
+      final lat = (chosen['latitude'] as num?)?.toDouble();
+      final lng = (chosen['longitude'] as num?)?.toDouble();
+      final addr = chosen['alamat']?.toString() ?? '';
+      if (lat == null || lng == null || addr.isEmpty) return;
+
+      final checkout = context.read<CheckoutProvider>();
+      checkout.setDeliveryLocation(
+        DeliveryLocation(latitude: lat, longitude: lng, address: addr),
+      );
+      _address.text = addr;
+      setState(() {});
+    } catch (_) {}
   }
 
   Future<void> _selectDeliveryLocation() async {
@@ -852,19 +908,28 @@ class _CheckoutViewState extends State<_CheckoutView> {
                 },
               ),
               const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: state.isSubmitting
-                      ? null
-                      : _selectDeliveryLocation,
-                  icon: const Icon(Icons.map_outlined),
-                  label: Text(
-                    location == null
-                        ? 'Pilih Lokasi di Peta'
-                        : 'Ubah Lokasi',
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: state.isSubmitting
+                        ? null
+                        : _selectDeliveryLocation,
+                    icon: const Icon(Icons.map_outlined),
+                    label: Text(
+                      location == null
+                          ? 'Pilih Lokasi di Peta'
+                          : 'Ubah Lokasi',
+                    ),
                   ),
-                ),
+                  TextButton.icon(
+                    onPressed: state.isSubmitting ? null : _selectSavedAddress,
+                    icon: const Icon(Icons.bookmark_outline, size: 18),
+                    label: const Text('Pilih Alamat Tersimpan'),
+                  ),
+                ],
               ),
               if (location != null) ...[
                 const SizedBox(height: 4),

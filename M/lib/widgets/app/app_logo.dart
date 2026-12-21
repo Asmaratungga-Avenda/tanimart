@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_palette.dart';
+import '../../core/theme/app_palette.dart';
 
 /// Satu-satunya sumber logo resmi TaniMart.
 class LogoAssets {

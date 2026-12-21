@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_palette.dart';
-import 'app_button.dart';
+import '../../core/theme/app_palette.dart';
+import '../app/app_button.dart';
 
 /// Membungkus isi agar tetap bisa ditarik (pull-to-refresh) saat konten pendek.
 class _CenteredScroll extends StatelessWidget {

@@ -1,9 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
-import '../core/config/api_config.dart';
-import '../core/theme/app_motion.dart';
-import '../core/theme/app_palette.dart';
+import '../../core/config/api_config.dart';
+import '../../core/theme/app_motion.dart';
+import '../../core/theme/app_palette.dart';
 
 /// Foto produk: memakai aset lokal lebih dulu (cepat dan tetap tampil saat
 /// offline / mobile debugging), lalu jatuh ke gambar jaringan Laravel bila

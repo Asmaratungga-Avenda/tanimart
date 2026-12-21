@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_palette.dart';
-import '../core/utils/order_status.dart';
+import '../../core/theme/app_palette.dart';
+import '../../core/utils/order_status.dart';
 
 /// Lencana status berwarna. Warna selalu mengikuti tema aktif.
 class StatusBadge extends StatelessWidget {

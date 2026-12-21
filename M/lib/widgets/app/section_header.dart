@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_palette.dart';
-import '../core/theme/app_tokens.dart';
+import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_tokens.dart';
 
 /// Judul bagian: judul tebal dengan aksi teks hijau di kanan. Label kecil
 /// opsional memakai titik limau sebagai penanda khas TaniMart.
