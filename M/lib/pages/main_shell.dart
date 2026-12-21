@@ -4,12 +4,12 @@ import 'package:provider/provider.dart';
 import '../providers/cart_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/order_provider.dart';
-import '../widgets/app_bottom_nav.dart';
+import '../widgets/app/app_bottom_nav.dart';
 import 'cart_page.dart';
 import 'home_page.dart';
 import 'order_history_page.dart';
 import 'product_catalog_page.dart';
-import 'profile_page.dart';
+import '../widgets/profil/profil_page.dart';
 
 /// Kerangka aplikasi setelah login: lima tab, dibangun hanya saat pertama dibuka.
 class MainShell extends StatefulWidget {
@@ -63,7 +63,7 @@ class _MainShellState extends State<MainShell> {
       case AppTab.orders:
         return const OrderHistoryPage();
       default:
-        return const ProfilePage();
+        return const ProfilPage();
     }
   }
 

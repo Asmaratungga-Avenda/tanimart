@@ -369,9 +369,9 @@ class CheckoutTest extends TestCase
         $this->seed();
 
         $this->assertDatabaseCount('users', 2);
-        $this->assertDatabaseCount('categories', 6);
-        $this->assertDatabaseCount('products', 15);
-        $this->assertDatabaseCount('couriers', 3);
+        $this->assertDatabaseCount('categories', 10);
+        $this->assertDatabaseCount('products', 28);
+        $this->assertDatabaseCount('couriers', 8);
         $this->assertDatabaseCount('payment_methods', 2);
         $this->assertDatabaseCount('orders', 0);
         $this->assertDatabaseCount('order_items', 0);

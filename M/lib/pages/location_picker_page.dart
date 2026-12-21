@@ -369,11 +369,20 @@ class _LocationPickerViewState extends State<_LocationPickerView> {
               maxNativeZoom: 19,
               errorTileCallback: (_, _, _) => provider.markMapTileError(),
             ),
-            RichAttributionWidget(
-              alignment: AttributionAlignment.bottomLeft,
-              attributions: const [
-                TextSourceAttribution('© OpenStreetMap contributors'),
-              ],
+            Align(
+              alignment: Alignment.bottomLeft,
+              child: Container(
+                margin: const EdgeInsets.all(6),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.75),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: const Text(
+                  '© OpenStreetMap contributors',
+                  style: TextStyle(fontSize: 10, color: Colors.black87),
+                ),
+              ),
             ),
           ],
         ),

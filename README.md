@@ -61,6 +61,8 @@ php artisan migrate --seed
 php artisan serve
 ```
 
+Seeder utama menyiapkan sepuluh kategori, 28 produk katalog, kurir internal dan eksternal, serta metode pembayaran. Seeder tidak menyalin akun pelanggan atau transaksi dari database lain. Menjalankannya ulang tidak mengubah stok atau status ketersediaan produk yang sudah ada.
+
 API tersedia di `http://127.0.0.1:8000`. Gambar publik disimpan pada `storage/app/public/` dan disajikan melalui route Laravel `/storage`.
 
 Akun demo yang dibuat oleh seeder:
@@ -126,7 +128,7 @@ Jika key pernah tersimpan di riwayat Git, anggap bocor, rotasi key, dan bersihka
 
 #### Status data saat ini
 
-- Kurir internal toko (`Kurir Toko Area Dekat`, `Kurir Toko Area Jauh`, `Kurir Toko Area Sedang`) tidak memiliki `kode` RajaOngkir dan memakai tarif statis (10.000, 20.000, 15.000). Kurir eksternal `jne`, `pos`, `tiki`, `sicepat`, dan `jnt` dapat diisi lewat `php artisan db:seed --class=ExternalCouriersSeeder`; tarifnya 0 di database dan selalu dihitung RajaOngkir.
+- Kurir internal toko (`Kurir Toko Area Dekat`, `Kurir Toko Area Jauh`, `Kurir Toko Area Sedang`) tidak memiliki `kode` RajaOngkir dan memakai tarif statis (10.000, 20.000, 15.000). Seeder utama mengisi kurir eksternal `jne`, `pos`, `tiki`, `sicepat`, dan `jnt`; seeder khusus `php artisan db:seed --class=ExternalCouriersSeeder` tetap aman dijalankan ulang. Tarif kurir eksternal 0 di database dan selalu dihitung RajaOngkir.
 - Semua produk wajib memiliki `berat_gram` sebelum ongkir dihitung. Produk tanpa berat valid ditolak dengan HTTP `422`, bukan memakai berat default.
 
 Origin gudang `46776` (TANJUNGREJO, SUKUN, MALANG) sudah diverifikasi terhadap alamat gudang. Quote otomatis aktif selama konfigurasi valid dan minimal satu kurir eksternal aktif.

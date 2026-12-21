@@ -5,8 +5,8 @@ import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/utils/formatters.dart';
 import '../services/api_service.dart';
-import '../widgets/app_card.dart';
-import '../widgets/state_views.dart';
+import '../widgets/app/app_card.dart';
+import '../widgets/status/state_views.dart';
 
 class OrderTrackingPage extends StatefulWidget {
   const OrderTrackingPage({super.key, required this.orderId});

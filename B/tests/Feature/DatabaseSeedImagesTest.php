@@ -28,11 +28,64 @@ class DatabaseSeedImagesTest extends TestCase
         $this->assertDatabaseHas('categories', [
             'id' => 8,
             'nama_kategori' => 'Sayuran Segar',
-            'gambar' => 'categories/sayuranSegar/sayuran.jpg',
+            'gambar' => 'categories/sayuran_segar/sayuran_segar.png',
         ]);
         $this->assertDatabaseHas('products', [
             'nama' => 'Bayam Hijau',
             'category_id' => 8,
+        ]);
+    }
+
+    public function test_seeder_includes_the_synced_catalog_and_external_couriers(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertDatabaseCount('categories', 10);
+        $this->assertDatabaseCount('products', 28);
+        $this->assertDatabaseCount('couriers', 8);
+        $this->assertDatabaseHas('categories', ['nama_kategori' => 'Kebutuhan Dapur']);
+        $this->assertDatabaseHas('categories', ['nama_kategori' => 'Kebutuhan Tani']);
+        $this->assertDatabaseHas('categories', ['nama_kategori' => 'buah-buahan']);
+        $this->assertDatabaseHas('products', [
+            'nama' => 'Garam',
+            'kategori' => 'Kebutuhan Dapur',
+            'berat_gram' => 1000,
+        ]);
+        $this->assertDatabaseHas('products', [
+            'nama' => 'Pupuk',
+            'kategori' => 'Kebutuhan Tani',
+            'tersedia' => false,
+        ]);
+        $this->assertDatabaseHas('couriers', [
+            'kode' => 'jne',
+            'tipe' => 'external',
+        ]);
+    }
+
+    public function test_reseeding_preserves_existing_product_stock_and_availability(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        DB::table('products')->where('nama', 'Kangkung')->update([
+            'stok' => 7,
+            'tersedia' => true,
+        ]);
+        DB::table('products')->where('nama', 'Pupuk')->update([
+            'stok' => 2,
+            'tersedia' => false,
+        ]);
+
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertDatabaseHas('products', [
+            'nama' => 'Kangkung',
+            'stok' => 7,
+            'tersedia' => true,
+        ]);
+        $this->assertDatabaseHas('products', [
+            'nama' => 'Pupuk',
+            'stok' => 2,
+            'tersedia' => false,
         ]);
     }
 
@@ -42,16 +95,22 @@ class DatabaseSeedImagesTest extends TestCase
 
         $images = [
             'categories' => [
-                ['nama_kategori' => 'Sayuran Segar', 'gambar' => 'categories/sayuranSegar/sayuran.jpg'],
-                ['nama_kategori' => 'Buah Segar', 'gambar' => 'categories/kebutuhanDapur/buah.jpeg'],
-                ['nama_kategori' => 'Umbi', 'gambar' => 'categories/sayuranSegar/kentang.jpeg'],
-                ['nama_kategori' => 'Bumbu Dapur', 'gambar' => 'categories/kebutuhanDapur/cabai_rawit.jpg'],
-                ['nama_kategori' => 'Biji-Bijian', 'gambar' => 'categories/kebutuhanDapur/beras.jpeg'],
-                ['nama_kategori' => 'Hasil Tani Lainnya', 'gambar' => 'categories/kebutuhanTani/pupuk.jpeg'],
+                ['nama_kategori' => 'Sayuran Segar', 'gambar' => 'categories/sayuran_segar/sayuran_segar.png'],
+                ['nama_kategori' => 'Buah Segar', 'gambar' => 'categories/buah_segar/buah_segar.png'],
+                ['nama_kategori' => 'Umbi', 'gambar' => 'categories/umbi/umbi.png'],
+                ['nama_kategori' => 'Bumbu Dapur', 'gambar' => 'categories/bumbu_dapur/bumbu_dapur.png'],
+                ['nama_kategori' => 'Biji-Bijian', 'gambar' => 'categories/biji_bijian/biji_bijian.png'],
+                ['nama_kategori' => 'Hasil Tani Lainnya', 'gambar' => 'categories/kebutuhan-kebun/kebutuhan-kebun.png'],
+                ['nama_kategori' => 'Kebutuhan Kebun', 'gambar' => 'categories/kebutuhan-kebun/kebutuhan-kebun.png'],
+                ['nama_kategori' => 'Kebutuhan Dapur', 'gambar' => 'categories/bumbu_dapur/bumbu_dapur.png'],
+                ['nama_kategori' => 'Kebutuhan Tani', 'gambar' => 'categories/kebutuhan-kebun/kebutuhan-kebun.png'],
+                ['nama_kategori' => 'buah-buahan', 'gambar' => 'categories/buah_segar/buah_segar.png'],
             ],
             'products' => [
-                ['nama' => 'Wortel', 'gambar' => 'products/jQS0GGgcWELLwmkCU2wfLZVziB5TTclNK4uZVqhw.jpg'],
-                ['nama' => 'Cabai Rawit Merah', 'gambar' => 'products/LjqymlDRlhrzxAxKha3FoaEOYfvCABS3rKC345DI.jpg'],
+                ['nama' => 'Wortel', 'gambar' => 'categories/sayuran_segar/produk/wortel.png'],
+                ['nama' => 'Cabai Rawit Merah', 'gambar' => 'categories/bumbu_dapur/produk/cabai-rawit-merah.png'],
+                ['nama' => 'Garam', 'gambar' => 'categories/bumbu_dapur/bumbu_dapur.png'],
+                ['nama' => 'Pupuk', 'gambar' => 'categories/kebutuhan-kebun/produk/pupuk-kompos-organik.png'],
             ],
             'banners' => [
                 ['judul' => 'Belanja Hasil Pertanian', 'gambar' => 'banners/NpEye2Lzn1xZUkFiGYZ3vomb3syYaMDu6g6SSFmq.png'],

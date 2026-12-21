@@ -45,7 +45,9 @@ void main() {
 
     await tester.tap(find.text('Akun').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Gelap'));
+    await tester.tap(find.byTooltip('Pilih Tema'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tema Gelap'));
     await tester.pumpAndSettle();
 
     final context = tester.element(find.byType(Scaffold).first);

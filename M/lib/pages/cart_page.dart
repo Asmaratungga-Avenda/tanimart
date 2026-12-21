@@ -5,22 +5,21 @@ import '../core/navigation/app_route.dart';
 import '../core/theme/app_motion.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
-import '../core/utils/category_icon.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/ui.dart';
 import '../models/cart_item.dart';
 import '../providers/cart_provider.dart';
 import '../providers/navigation_provider.dart';
-import '../widgets/app_button.dart';
-import '../widgets/app_card.dart';
-import '../widgets/app_logo.dart';
-import '../widgets/bottom_action_bar.dart';
-import '../widgets/inline_banner.dart';
+import '../widgets/app/app_button.dart';
+import '../widgets/app/app_card.dart';
+import '../widgets/app/app_logo.dart';
+import '../widgets/app/bottom_action_bar.dart';
+import '../widgets/status/inline_banner.dart';
 import '../widgets/motion/staggered_entrance.dart';
-import '../widgets/product_image.dart';
-import '../widgets/quantity_selector.dart';
-import '../widgets/select_checkbox.dart';
-import '../widgets/state_views.dart';
+import '../helpers/product_asset_helper.dart';
+import '../widgets/product/quantity_selector.dart';
+import '../widgets/product/select_checkbox.dart';
+import '../widgets/status/state_views.dart';
 import 'checkout_page.dart';
 import 'product_detail_page.dart';
 
@@ -385,10 +384,11 @@ class _CartTile extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            ProductImage(
-                              url: item.foto,
-                              assetPath: productAsset(item.nama),
-                              cacheWidth: 240,
+                            ProductAssetHelper.buildImage(
+                              nama: item.nama,
+                              kategori: null,
+                              imagePath: item.foto,
+                              cacheWidth: 400,
                             ),
                             if (outOfStock)
                               ColoredBox(
