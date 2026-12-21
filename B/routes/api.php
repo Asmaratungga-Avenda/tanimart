@@ -1,12 +1,14 @@
 <?php
 
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
-use App\Http\Controllers\AuthController;
 use App\Http\Controllers\KurirController;
 use App\Http\Controllers\MidtransNotificationController;
+use App\Http\Controllers\OrderDocumentationController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ShippingController;
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +39,11 @@ Route::middleware('throttle:120,1')->group(function () {
     Route::get('/produk/{id}', [ProductController::class, 'show']);
 });
 
+Route::middleware('auth:sanctum')->prefix('profile')->group(function () {
+    Route::post('/avatar', [ProfileController::class, 'updateAvatar']);
+    Route::delete('/avatar', [ProfileController::class, 'destroyAvatar']);
+});
+
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/shipping/status', [ShippingController::class, 'status']);
     Route::get('/shipping/destinations', [ShippingController::class, 'destinations'])->middleware('throttle:30,1');
@@ -60,6 +67,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/checkout/{id}', [CheckoutController::class, 'show']);
     Route::get('/pesanan', [CheckoutController::class, 'index']);
     Route::get('/pesanan/{id}', [CheckoutController::class, 'show']);
+    Route::post('/pesanan/{id}/dokumentasi', [OrderDocumentationController::class, 'store'])->middleware('throttle:30,1');
+    Route::get('/pesanan/{id}/dokumentasi', [OrderDocumentationController::class, 'index']);
+    Route::get('/pesanan/{id}/dokumentasi/{documentation}/file', [OrderDocumentationController::class, 'file']);
     Route::put('/pesanan/{id}', [CheckoutController::class, 'updateOrder'])->middleware('throttle:30,1');
     Route::post('/pesanan/{id}/ajukan-batal', [CheckoutController::class, 'requestCancellation'])->middleware('throttle:20,1');
     Route::post('/pesanan/{id}/konfirmasi-batal', [CheckoutController::class, 'confirmCancellation'])->middleware('throttle:20,1');

@@ -17,6 +17,7 @@ class ApiConfig {
 
   static const Duration timeout = Duration(seconds: 15);
   static const Duration checkoutTimeout = Duration(seconds: 30);
+  static const Duration uploadTimeout = Duration(seconds: 30);
 
   static String get baseUrl {
     final defined = _definedBaseUrl.trim();
