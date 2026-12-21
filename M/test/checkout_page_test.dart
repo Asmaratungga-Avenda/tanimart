@@ -17,6 +17,12 @@ void main() {
       find.text('Server API tidak tersedia untuk pengujian.'),
       findsOneWidget,
     );
+    expect(
+      find.text(
+        'Gagal memuat alamat tersimpan: Server API tidak tersedia untuk pengujian.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Buat Pesanan'), findsNothing);
   });
 }

@@ -228,6 +228,11 @@ class _CheckoutViewState extends State<_CheckoutView> {
     });
   }
 
+  bool _addressReady(CheckoutProvider checkout) =>
+      checkout.deliveryLocation != null &&
+      _name.text.trim().isNotEmpty &&
+      _address.text.trim().length >= 10;
+
   String _signatureOf(CartProvider cart) {
     final entries = [
       for (final item in cart.selectedItems) '${item.produkId}:${item.jumlah}',
@@ -248,11 +253,23 @@ class _CheckoutViewState extends State<_CheckoutView> {
     final auth = context.read<AuthProvider>();
     final checkout = context.read<CheckoutProvider>();
     final accountName = auth.user?['name']?.toString() ?? '';
-    final addresses = await ApiService.getAddresses();
-    if (!mounted) return;
     if (_name.text.isEmpty) {
       _name.text = accountName;
     }
+
+    late final List<Map<String, dynamic>> addresses;
+    try {
+      addresses = await ApiService.getAddresses();
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memuat alamat tersimpan: ${error.message}'),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
     if (_address.text.isEmpty && addresses.isNotEmpty) {
       final first = addresses.first;
       final addr = first['alamat']?.toString().trim() ?? '';
@@ -1486,243 +1503,97 @@ class _CheckoutViewState extends State<_CheckoutView> {
   }
 
   Widget _buildBottomBar(BuildContext context) {
-    return Selector<CartProvider, _BottomBarCartState>(
-      selector: (_, cart) => (
-        hasLoaded: cart.hasLoaded,
-        isEmpty: cart.isEmpty,
-        hasSelection: cart.hasSelection,
-        selectedSubtotal: cart.selectedSubtotal,
-      ),
-      builder: (context, cartState, _) {
-        return Selector<CheckoutProvider, _BottomBarCheckoutState>(
-          selector: (_, checkout) => (
-            isLoadingOptions: checkout.isLoadingOptions,
-            courier: checkout.courier,
-            hasPayment: checkout.payment != null,
-            paymentName: checkout.payment?.nama,
-            addressReady: _addressReady(checkout),
-          ),
-          builder: (context, checkoutState, _) {
-            return Selector<ShippingProvider, _BottomBarShippingState>(
-              selector: (_, shipping) => (
-                isLoadingStatus: shipping.isLoadingStatus,
-                isLoadingQuotes: shipping.isLoadingQuotes,
-                isConfigured: shipping.isConfigured,
-                destination: shipping.destination,
-                quotesCourierCode: shipping.quotesCourierCode,
-                quote: shipping.quote,
-              ),
-              builder: (context, shippingState, _) {
-                final selectedCourier = checkoutState.courier;
-                final selectedQuote = shippingState.quote;
-                final needsQuote =
-                    shippingState.isConfigured &&
-                    (selectedCourier?.hasRajaOngkirCode ?? false);
-                final quoteMatchesCourier =
-                    selectedQuote != null &&
-                    selectedCourier?.kode == selectedQuote.courierCode &&
-                    shippingState.quotesCourierCode == selectedCourier?.kode;
-                final shippingCost = quoteMatchesCourier
-                    ? selectedQuote.cost
-                    : needsQuote
-                    ? 0
-                    : selectedCourier?.tarif ?? 0;
-<<<<<<< HEAD
-                final quoteReady =
-                    !needsQuote ||
-                    (shippingState.destination != null && quoteMatchesCourier);
-=======
-                final checkoutProvider = context.read<CheckoutProvider>();
-                final addressComplete =
-                    checkoutProvider.deliveryLocation != null &&
-                    _name.text.trim().isNotEmpty &&
-                    _address.text.trim().length >= 10;
->>>>>>> 8429cc3800a82b4a0e47df76ae32a6892010eab6
-                final canSubmit =
-                    cartState.hasLoaded &&
-                    !cartState.isEmpty &&
-                    cartState.hasSelection &&
-                    !checkoutState.isLoadingOptions &&
-                    !shippingState.isLoadingStatus &&
-                    !shippingState.isLoadingQuotes &&
-                    checkoutState.addressReady &&
-                    selectedCourier != null &&
-                    checkoutState.hasPayment &&
-                    addressComplete;
-                if (!canSubmit) return const SizedBox.shrink();
-                final paymentName = (checkoutState.paymentName ?? '')
-                    .toLowerCase();
-                final isImmediatePayment =
-                    paymentName.contains('transfer') ||
-                    paymentName.contains('bank') ||
-                    paymentName.contains('midtrans');
-                return BottomActionBar(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                  child: MorphActionButton(
-                    label: isImmediatePayment
-                        ? 'Bayar Sekarang'
-                        : 'Buat Pesanan',
-                    trailing: formatRupiah(
-                      cartState.selectedSubtotal + shippingCost,
-                    ),
-                    loadingLabel: 'Memproses pesanan',
-                    successLabel: 'Pesanan dibuat',
-                    successHold: AppMotion.shortHold,
-                    onPressed: _submit,
-                    onSuccess: _afterOrderCreated,
-                  ),
-                );
-              },
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-<<<<<<< HEAD
-/// Empat langkah checkout: alamat, kurir, pembayaran, ringkasan. Status
-/// mengikuti pilihan nyata pengguna, bukan urutan statis.
-class _CheckoutProgress extends StatelessWidget {
-  const _CheckoutProgress({
-    required this.addressDone,
-    required this.courierDone,
-    required this.paymentDone,
-  });
-
-  final bool addressDone;
-  final bool courierDone;
-  final bool paymentDone;
-
-  static const _labels = ['Alamat', 'Kurir', 'Pembayaran', 'Ringkasan'];
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final text = Theme.of(context).textTheme;
-    // Ringkasan bukan bagian yang selesai sebelum pesanan benar-benar dibuat.
-    // Ini mencegah langkah terakhir tampak hijau aktif saat pengguna baru
-    // memasukkan alamat atau memilih metode pembayaran.
-    final completedAddress = addressDone;
-    final completedCourier = completedAddress && courierDone;
-    final completedPayment = completedCourier && paymentDone;
-    final done = [completedAddress, completedCourier, completedPayment, false];
-    var active = done.indexOf(false);
-    if (active < 0) active = _labels.length - 1;
-
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < _labels.length; i++)
-            Expanded(
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 26,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: i == 0
-                              ? const SizedBox.shrink()
-                              : Container(
-                                  height: 2,
-                                  color: done[i - 1] ? p.brand : p.border,
-                                ),
-                        ),
-                        _StepBubble(
-                          index: i,
-                          completed: done[i] && i < active,
-                          active: i == active,
-                        ),
-                        Expanded(
-                          child: i == _labels.length - 1
-                              ? const SizedBox.shrink()
-                              : Container(
-                                  height: 2,
-                                  color: done[i] ? p.brand : p.border,
-                                ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _labels[i],
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: text.labelSmall?.copyWith(
-                      fontSize: 10.5,
-                      height: 1.2,
-                      color: i == active
-                          ? p.textPrimary
-                          : done[i] && i < active
-                          ? p.brandText
-                          : p.textMuted,
-                      fontWeight: i == active
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
+    return AnimatedBuilder(
+      animation: Listenable.merge([_name, _address]),
+      builder: (context, _) => Selector<CartProvider, _BottomBarCartState>(
+        selector: (_, cart) => (
+          hasLoaded: cart.hasLoaded,
+          isEmpty: cart.isEmpty,
+          hasSelection: cart.hasSelection,
+          selectedSubtotal: cart.selectedSubtotal,
+        ),
+        builder: (context, cartState, _) {
+          return Selector<CheckoutProvider, _BottomBarCheckoutState>(
+            selector: (_, checkout) => (
+              isLoadingOptions: checkout.isLoadingOptions,
+              courier: checkout.courier,
+              hasPayment: checkout.payment != null,
+              paymentName: checkout.payment?.nama,
+              addressReady: _addressReady(checkout),
             ),
-        ],
+            builder: (context, checkoutState, _) {
+              return Selector<ShippingProvider, _BottomBarShippingState>(
+                selector: (_, shipping) => (
+                  isLoadingStatus: shipping.isLoadingStatus,
+                  isLoadingQuotes: shipping.isLoadingQuotes,
+                  isConfigured: shipping.isConfigured,
+                  destination: shipping.destination,
+                  quotesCourierCode: shipping.quotesCourierCode,
+                  quote: shipping.quote,
+                ),
+                builder: (context, shippingState, _) {
+                  final selectedCourier = checkoutState.courier;
+                  final selectedQuote = shippingState.quote;
+                  final needsQuote =
+                      shippingState.isConfigured &&
+                      (selectedCourier?.hasRajaOngkirCode ?? false);
+                  final quoteMatchesCourier =
+                      selectedQuote != null &&
+                      selectedCourier?.kode == selectedQuote.courierCode &&
+                      shippingState.quotesCourierCode == selectedCourier?.kode;
+                  final shippingCost = quoteMatchesCourier
+                      ? selectedQuote.cost
+                      : needsQuote
+                      ? 0
+                      : selectedCourier?.tarif ?? 0;
+                  final quoteReady =
+                      !needsQuote ||
+                      (shippingState.destination != null &&
+                          quoteMatchesCourier);
+                  final canSubmit =
+                      cartState.hasLoaded &&
+                      !cartState.isEmpty &&
+                      cartState.hasSelection &&
+                      !checkoutState.isLoadingOptions &&
+                      !shippingState.isLoadingStatus &&
+                      !shippingState.isLoadingQuotes &&
+                      checkoutState.addressReady &&
+                      selectedCourier != null &&
+                      checkoutState.hasPayment &&
+                      quoteReady;
+                  if (!canSubmit) return const SizedBox.shrink();
+                  final paymentName = (checkoutState.paymentName ?? '')
+                      .toLowerCase();
+                  final isImmediatePayment =
+                      paymentName.contains('transfer') ||
+                      paymentName.contains('bank') ||
+                      paymentName.contains('midtrans');
+                  return BottomActionBar(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                    child: MorphActionButton(
+                      label: isImmediatePayment
+                          ? 'Bayar Sekarang'
+                          : 'Buat Pesanan',
+                      trailing: formatRupiah(
+                        cartState.selectedSubtotal + shippingCost,
+                      ),
+                      loadingLabel: 'Memproses pesanan',
+                      successLabel: 'Pesanan dibuat',
+                      successHold: AppMotion.shortHold,
+                      onPressed: _submit,
+                      onSuccess: _afterOrderCreated,
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
       ),
     );
   }
 }
 
-class _StepBubble extends StatelessWidget {
-  const _StepBubble({
-    required this.index,
-    required this.completed,
-    required this.active,
-  });
-
-  final int index;
-  final bool completed;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final background = completed
-        ? p.brand
-        : active
-        ? p.accent
-        : p.sunken;
-    final foreground = completed
-        ? p.onBrand
-        : active
-        ? p.onAccent
-        : p.textMuted;
-    return AnimatedContainer(
-      duration: AppMotion.interaction,
-      curve: AppMotion.springCurve,
-      width: 26,
-      height: 26,
-      decoration: BoxDecoration(color: background, shape: BoxShape.circle),
-      alignment: Alignment.center,
-      child: completed
-          ? Icon(Icons.check_rounded, size: 16, color: foreground)
-          : Text(
-              '${index + 1}',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: foreground,
-                fontWeight: FontWeight.w700,
-                fontSize: 11,
-              ),
-            ),
-    );
-  }
-}
-
-=======
->>>>>>> 8429cc3800a82b4a0e47df76ae32a6892010eab6
 class _LocationPreviewMap extends StatelessWidget {
   const _LocationPreviewMap({required this.location});
 
