@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AddressController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\AuthController;
@@ -40,6 +41,9 @@ Route::middleware('throttle:120,1')->group(function () {
 });
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/addresses', [AddressController::class, 'index']);
+    Route::post('/addresses', [AddressController::class, 'store']);
+    Route::delete('/addresses/{id}', [AddressController::class, 'destroy']);
     Route::get('/shipping/status', [ShippingController::class, 'status']);
     Route::get('/shipping/destinations', [ShippingController::class, 'destinations'])->middleware('throttle:30,1');
     Route::post('/shipping/resolve-destination', [ShippingController::class, 'resolveDestination'])->middleware('throttle:30,1');

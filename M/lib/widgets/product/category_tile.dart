@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_motion.dart';
-import '../core/theme/app_palette.dart';
-import '../core/theme/app_tokens.dart';
-import '../core/utils/category_icon.dart';
-import 'motion/spring_press.dart';
+import '../../core/theme/app_motion.dart';
+import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/utils/category_icon.dart';
+import '../motion/spring_press.dart';
 
 /// Ubin kategori di beranda: ikon Material di dalam kotak berwarna pastel
 /// dengan label di bawahnya. Tidak memakai foto/gambar produk sebagai ikon.

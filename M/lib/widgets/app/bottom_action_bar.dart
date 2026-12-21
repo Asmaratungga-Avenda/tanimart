@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_palette.dart';
-import '../core/theme/app_tokens.dart';
+import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_tokens.dart';
 
 /// Bilah aksi bawah yang menempel: permukaan putih dengan sudut atas
 /// membulat dan bayangan lembut. Dipakai keranjang, checkout, dan halaman

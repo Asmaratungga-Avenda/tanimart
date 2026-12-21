@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_motion.dart';
-import '../core/theme/app_palette.dart';
+import '../../core/theme/app_motion.dart';
+import '../../core/theme/app_palette.dart';
 
 /// Kotak centang bulat untuk pemilihan produk di keranjang. Ukurannya cukup
 /// besar untuk disentuh, tetapi tetap tenang agar foto produk dominan.

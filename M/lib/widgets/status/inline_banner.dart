@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_palette.dart';
-import '../core/utils/order_status.dart';
+import '../../core/theme/app_palette.dart';
+import '../../core/utils/order_status.dart';
 
 /// Pesan inline (galat / info) dengan aksi opsional.
 class InlineBanner extends StatelessWidget {

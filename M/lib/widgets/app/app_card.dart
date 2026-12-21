@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_palette.dart';
-import '../core/theme/app_tokens.dart';
+import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_tokens.dart';
 
 /// Kartu standar: permukaan putih, garis rambut, radius dari token.
 /// Kedalaman memakai bayangan netral yang sangat tipis, bukan bayangan tebal.
