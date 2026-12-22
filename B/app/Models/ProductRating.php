@@ -12,6 +12,9 @@ class ProductRating extends Model
         'user_id',
         'rating',
         'ulasan',
+        'balasan_admin',
+        'dibalas_at',
+        'dibalas_oleh',
     ];
 
     protected function casts(): array
@@ -20,7 +23,14 @@ class ProductRating extends Model
             'product_id' => 'integer',
             'user_id' => 'integer',
             'rating' => 'integer',
+            'dibalas_at' => 'datetime',
+            'dibalas_oleh' => 'integer',
         ];
+    }
+
+    public function dibalasOleh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'dibalas_oleh');
     }
 
     public function product(): BelongsTo

@@ -7,9 +7,11 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\KurirController;
 use App\Http\Controllers\MidtransNotificationController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OrderDocumentationController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductRatingController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ShippingController;
 use Illuminate\Support\Facades\Route;
 
@@ -41,6 +43,11 @@ Route::middleware('throttle:120,1')->group(function () {
     Route::get('/produk/{id}', [ProductController::class, 'show']);
 });
 
+Route::middleware('auth:sanctum')->prefix('profile')->group(function () {
+    Route::post('/avatar', [ProfileController::class, 'updateAvatar']);
+    Route::delete('/avatar', [ProfileController::class, 'destroyAvatar']);
+});
+
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/addresses', [AddressController::class, 'index']);
     Route::post('/addresses', [AddressController::class, 'store']);
@@ -67,6 +74,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/checkout/{id}', [CheckoutController::class, 'show']);
     Route::get('/pesanan', [CheckoutController::class, 'index']);
     Route::get('/pesanan/{id}', [CheckoutController::class, 'show']);
+    Route::post('/pesanan/{id}/dokumentasi', [OrderDocumentationController::class, 'store'])->middleware('throttle:30,1');
+    Route::get('/pesanan/{id}/dokumentasi', [OrderDocumentationController::class, 'index']);
+    Route::get('/pesanan/{id}/dokumentasi/{documentation}/file', [OrderDocumentationController::class, 'file']);
     Route::put('/pesanan/{id}', [CheckoutController::class, 'updateOrder'])->middleware('throttle:30,1');
     Route::post('/pesanan/{id}/ajukan-batal', [CheckoutController::class, 'requestCancellation'])->middleware('throttle:20,1');
     Route::post('/pesanan/{id}/konfirmasi-batal', [CheckoutController::class, 'confirmCancellation'])->middleware('throttle:20,1');
@@ -95,6 +105,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/pesanan/{id}/tolak-batal', [CheckoutController::class, 'rejectCancellation']);
         Route::patch('/pesanan/{id}/pengiriman', [CheckoutController::class, 'updateShipping']);
         Route::patch('/orders/{id}/status', [CheckoutController::class, 'updateStatus']);
+        Route::post('/produk/{id}/rating/{ratingId}/balasan', [ProductRatingController::class, 'reply']);
         Route::post('/produk', [ProductController::class, 'store']);
         Route::put('/produk/{id}', [ProductController::class, 'update']);
         Route::delete('/produk/{id}', [ProductController::class, 'destroy']);

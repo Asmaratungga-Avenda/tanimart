@@ -184,6 +184,12 @@ class Order extends Model
             }
         });
 
+        static::deleting(function (Order $order) {
+            if ($order->isForceDeleting()) {
+                $order->documentations()->get()->each->delete();
+            }
+        });
+
         static::updating(function (Order $order): void {
             if (! $order->isDirty('status')) {
                 return;
@@ -476,6 +482,11 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function documentations(): HasMany
+    {
+        return $this->hasMany(OrderDocumentation::class);
     }
 
     public function payments(): HasMany

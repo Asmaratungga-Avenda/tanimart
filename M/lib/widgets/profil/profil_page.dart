@@ -1,16 +1,25 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../../core/config/api_config.dart';
 import '../../core/navigation/app_route.dart';
+import '../../core/utils/ui.dart';
 import '../../models/location_selection.dart';
+import '../../models/photo_upload.dart';
 import '../../pages/location_picker_page.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/navigation_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/api_service.dart';
+import '../../services/photo_service.dart';
+import '../photo_feedback.dart';
+import '../product/product_image.dart';
 
 class ProfilPage extends StatefulWidget {
-  const ProfilPage({super.key});
+  const ProfilPage({super.key, this.photoSelector});
+
+  final PhotoSelector? photoSelector;
 
   @override
   State<ProfilPage> createState() => _ProfilPageState();
@@ -21,7 +30,7 @@ class _ProfilPageState extends State<ProfilPage> {
   final _nicknameController = TextEditingController();
   final _emailController = TextEditingController();
 
-  String? _avatarPath;
+  bool _pickingAvatar = false;
   DateTime? _lastLogin;
   bool _initialized = false;
 
@@ -88,37 +97,79 @@ class _ProfilPageState extends State<ProfilPage> {
   }
 
   Future<void> _pickAvatar() async {
-    final urlCtrl = TextEditingController(text: _avatarPath ?? '');
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Ubah Foto Profil'),
-        content: TextField(
-          controller: urlCtrl,
-          decoration: const InputDecoration(
-            labelText: 'URL Gambar Profil',
-            hintText: 'https://...',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
+    final auth = context.read<AuthProvider>();
+    if (_pickingAvatar || auth.isAvatarBusy) return;
+    final selector = widget.photoSelector ?? context.read<PhotoSelector>();
+    _pickingAvatar = true;
+    try {
+      final source = await showPhotoSourceSheet(
+        context,
+        title: 'Perbarui Foto Profil',
+      );
+      if (!mounted || source == null) return;
+
+      List<PhotoUpload> photos;
+      try {
+        photos = await selector.pickAndPrepare(source, limit: 1);
+      } on PhotoException catch (error) {
+        if (mounted) await showPhotoException(context, error);
+        return;
+      } catch (_) {
+        if (mounted) {
+          await showPhotoException(
+            context,
+            const PhotoException(
+              PhotoErrorKind.unknown,
+              'Foto profil belum dapat dipilih. Silakan coba lagi.',
+            ),
+          );
+        }
+        return;
+      }
+      if (!mounted || photos.isEmpty) return;
+
+      final confirmed = await showPhotoPreviewDialog(
+        context,
+        photos: photos,
+        title: 'Pratinjau Foto Profil',
+        confirmLabel: 'Simpan Foto',
+      );
+      if (!mounted || !confirmed) return;
+
+      final error = await auth.updateAvatar(photos.first);
+      if (!mounted) return;
+      if (error != null) {
+        showAppSnack(context, error, error: true);
+      } else {
+        showAppSnack(context, 'Foto profil berhasil diperbarui.');
+      }
+    } finally {
+      _pickingAvatar = false;
+    }
+  }
+
+  Future<void> _removeAvatar(AuthProvider auth) async {
+    if (_pickingAvatar || auth.isAvatarBusy) return;
+    final ok = await confirmDialog(
+      context,
+      title: 'Hapus foto profil?',
+      message: 'Foto profil akan dihapus dan diganti dengan inisial nama Anda.',
+      confirmLabel: 'Hapus',
+      destructive: true,
     );
-    if (saved == true && mounted) {
-      final val = urlCtrl.text.trim();
-      setState(() => _avatarPath = val.isEmpty ? null : val);
+    if (!ok || !mounted) return;
+    final error = await auth.deleteAvatar();
+    if (!mounted) return;
+    if (error != null) {
+      showAppSnack(context, error, error: true);
+    } else {
+      showAppSnack(context, 'Foto profil berhasil dihapus.');
     }
   }
 
   void _showAvatarCrudSheet() {
+    final auth = context.read<AuthProvider>();
+    if (auth.isAvatarBusy) return;
     showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -133,7 +184,7 @@ class _ProfilPageState extends State<ProfilPage> {
                 _pickAvatar();
               },
             ),
-            if (_avatarPath != null)
+            if (auth.avatarUrl != null)
               ListTile(
                 leading: const Icon(Icons.delete_outline, color: Colors.red),
                 title: const Text(
@@ -142,7 +193,7 @@ class _ProfilPageState extends State<ProfilPage> {
                 ),
                 onTap: () {
                   Navigator.pop(ctx);
-                  setState(() => _avatarPath = null);
+                  _removeAvatar(auth);
                 },
               ),
           ],
@@ -192,16 +243,21 @@ class _ProfilPageState extends State<ProfilPage> {
                                     await ApiService.deleteAddress(id);
                                   } catch (e) {
                                     if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text('Gagal menghapus alamat: $e'),
-                                        ),
-                                      );
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'Gagal menghapus alamat: $e',
+                                              ),
+                                            ),
+                                          );
                                     }
                                     return;
                                   }
                                 }
-                                setDialogState(() => _savedAddresses.removeAt(i));
+                                setDialogState(
+                                  () => _savedAddresses.removeAt(i),
+                                );
                                 setState(() {});
                               },
                             ),
@@ -218,11 +274,12 @@ class _ProfilPageState extends State<ProfilPage> {
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('Tambah'),
                   onPressed: () async {
-                    final picked = await Navigator.of(ctx).push<LocationSelection>(
-                      AppRoute<LocationSelection>(
-                        builder: (_) => const LocationPickerPage(),
-                      ),
-                    );
+                    final picked = await Navigator.of(ctx)
+                        .push<LocationSelection>(
+                          AppRoute<LocationSelection>(
+                            builder: (_) => const LocationPickerPage(),
+                          ),
+                        );
                     if (picked == null || !ctx.mounted) return;
                     final labelCtrl = TextEditingController(text: 'Rumah');
                     final detailCtrl = TextEditingController(
@@ -280,12 +337,16 @@ class _ProfilPageState extends State<ProfilPage> {
                           destinationId: picked.destination?.id,
                           destinationLabel: picked.destination?.label,
                         );
-                        setDialogState(() => _savedAddresses.insert(0, created));
+                        setDialogState(
+                          () => _savedAddresses.insert(0, created),
+                        );
                         setState(() {});
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Alamat berhasil disimpan ke database.'),
+                              content: Text(
+                                'Alamat berhasil disimpan ke database.',
+                              ),
                             ),
                           );
                         }
@@ -322,8 +383,10 @@ class _ProfilPageState extends State<ProfilPage> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final themeProvider = context.watch<ThemeProvider>();
+    final auth = context.watch<AuthProvider>();
     final nav = context.read<NavigationProvider>();
-    final auth = context.read<AuthProvider>();
+    final avatarUrl = ApiConfig.resolveMedia(auth.avatarUrl);
+    final avatarBusy = auth.isAvatarBusy;
 
     final displayName = _nameController.text.trim().isEmpty
         ? 'Pelanggan TaniMart'
@@ -404,25 +467,49 @@ class _ProfilPageState extends State<ProfilPage> {
               Center(
                 child: Stack(
                   children: [
-                    CircleAvatar(
-                      radius: 44,
-                      backgroundColor: cs.primaryContainer,
-                      backgroundImage: _avatarPath != null
-                          ? NetworkImage(_avatarPath!)
-                          : null,
-                      child: _avatarPath == null
-                          ? Icon(
-                              Icons.person,
-                              size: 46,
-                              color: cs.onPrimaryContainer,
-                            )
-                          : null,
+                    Semantics(
+                      button: true,
+                      enabled: !avatarBusy,
+                      label: avatarUrl != null
+                          ? 'Ganti foto profil'
+                          : 'Tambah foto profil',
+                      child: CircleAvatar(
+                        radius: 44,
+                        backgroundColor: cs.primaryContainer,
+                        child: avatarUrl != null
+                            ? ClipOval(
+                                child: ProductImage(
+                                  url: avatarUrl,
+                                  cacheWidth: 220,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              )
+                            : Icon(
+                                Icons.person,
+                                size: 46,
+                                color: cs.onPrimaryContainer,
+                              ),
+                      ),
                     ),
+                    if (avatarBusy)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: CircleAvatar(
+                            radius: 44,
+                            backgroundColor: cs.surface.withValues(alpha: 0.65),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: cs.primary,
+                            ),
+                          ),
+                        ),
+                      ),
                     Positioned(
                       right: 0,
                       bottom: 0,
                       child: InkWell(
-                        onTap: _showAvatarCrudSheet,
+                        key: const Key('active-profile-avatar-edit'),
+                        onTap: avatarBusy ? null : _showAvatarCrudSheet,
                         borderRadius: BorderRadius.circular(20),
                         child: CircleAvatar(
                           radius: 15,
@@ -526,7 +613,10 @@ class _ProfilPageState extends State<ProfilPage> {
                 child: Column(
                   children: [
                     ListTile(
-                      leading: Icon(Icons.receipt_long_outlined, color: cs.primary),
+                      leading: Icon(
+                        Icons.receipt_long_outlined,
+                        color: cs.primary,
+                      ),
                       title: const Text('Pesanan Saya'),
                       subtitle: const Text('Riwayat dan status pengiriman'),
                       trailing: const Icon(Icons.chevron_right),
@@ -534,7 +624,10 @@ class _ProfilPageState extends State<ProfilPage> {
                     ),
                     const Divider(height: 1),
                     ListTile(
-                      leading: Icon(Icons.shopping_bag_outlined, color: cs.primary),
+                      leading: Icon(
+                        Icons.shopping_bag_outlined,
+                        color: cs.primary,
+                      ),
                       title: const Text('Keranjang'),
                       subtitle: const Text('Lanjutkan belanja yang tersimpan'),
                       trailing: const Icon(Icons.chevron_right),
@@ -542,9 +635,14 @@ class _ProfilPageState extends State<ProfilPage> {
                     ),
                     const Divider(height: 1),
                     ListTile(
-                      leading: Icon(Icons.location_on_outlined, color: cs.primary),
+                      leading: Icon(
+                        Icons.location_on_outlined,
+                        color: cs.primary,
+                      ),
                       title: const Text('Alamat Tersimpan'),
-                      subtitle: Text('${_savedAddresses.length} alamat tersimpan'),
+                      subtitle: Text(
+                        '${_savedAddresses.length} alamat tersimpan',
+                      ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: _showAddressCrudDialog,
                     ),

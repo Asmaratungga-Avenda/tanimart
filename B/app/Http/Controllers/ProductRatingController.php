@@ -52,6 +52,8 @@ class ProductRatingController extends Controller
                 'nama' => $rating->user?->name ?? 'Pelanggan',
                 'rating' => $rating->rating,
                 'ulasan' => $rating->ulasan,
+                'balasan_admin' => $rating->balasan_admin,
+                'dibalas_at' => $rating->dibalas_at?->toIso8601String(),
                 'created_at' => $rating->created_at?->toIso8601String(),
                 'updated_at' => $rating->updated_at?->toIso8601String(),
             ];
@@ -77,6 +79,57 @@ class ProductRatingController extends Controller
             200,
             'Rating produk berhasil diambil',
             $this->summary($product, $request->user('sanctum'))
+        );
+    }
+
+    public function reply(Request $request, $id, $ratingId)
+    {
+        $product = Product::find($id);
+        if (! $product) {
+            return $this->jsonResponse('gagal', 404, 'Produk tidak ditemukan');
+        }
+
+        $rating = $product->ratings()->find($ratingId);
+        if (! $rating) {
+            return $this->jsonResponse('gagal', 404, 'Ulasan tidak ditemukan');
+        }
+
+        $validator = Validator::make($request->all(), [
+            'balasan_admin' => 'required|string|max:1000',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->jsonResponse(
+                'gagal',
+                422,
+                'Validasi gagal',
+                null,
+                $validator->errors()
+            );
+        }
+
+        $reply = trim((string) $validator->validated()['balasan_admin']);
+        if ($reply === '') {
+            return $this->jsonResponse(
+                'gagal',
+                422,
+                'Validasi gagal',
+                null,
+                ['balasan_admin' => ['Balasan admin wajib diisi.']]
+            );
+        }
+
+        $rating->forceFill([
+            'balasan_admin' => $reply,
+            'dibalas_at' => now(),
+            'dibalas_oleh' => $request->user()?->id,
+        ])->save();
+
+        return $this->jsonResponse(
+            'sukses',
+            200,
+            'Balasan ulasan berhasil disimpan',
+            $this->summary($product, null)
         );
     }
 

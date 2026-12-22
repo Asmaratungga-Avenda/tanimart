@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\Products\Pages\CreateProduct;
+use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Models\Courier;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -9,6 +11,8 @@ use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
 use Tests\Support\AuthenticatedApiRequests;
 use Tests\TestCase;
 
@@ -46,6 +50,43 @@ class FilamentAdminTest extends TestCase
         $this->actingAs($user)->get('/admin/users')->assertSuccessful();
         $this->actingAs($user)->get('/admin/couriers/create')->assertSuccessful();
         $this->actingAs($user)->get('/admin/products/create')->assertSuccessful();
+    }
+
+    public function test_admin_can_create_and_edit_product_without_virtual_image_path_column(): void
+    {
+        DB::table('categories')->insert([
+            'nama_kategori' => 'Sayuran',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin);
+
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'nama' => 'Produk Filament Baru',
+                'kategori' => 'Sayuran',
+                'harga' => 15000,
+                'stok' => 8,
+                'satuan_jual' => 'ikat',
+                'berat_gram' => 250,
+                'tersedia' => true,
+                'mudah_rusak' => true,
+                'deskripsi' => 'Produk dari pengujian Filament.',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $product = Product::where('nama', 'Produk Filament Baru')->firstOrFail();
+        $this->assertNull($product->image_path);
+
+        Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->fillForm(['nama' => 'Produk Filament Diperbarui'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('Produk Filament Diperbarui', $product->fresh()->nama);
     }
 
     public function test_order_view_page_renders_with_items_relation(): void

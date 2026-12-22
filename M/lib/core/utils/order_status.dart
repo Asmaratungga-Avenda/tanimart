@@ -109,6 +109,20 @@ class OrderStatus {
     return status == shipping || status == arrived;
   }
 
+  /// Dokumentasi hanya untuk pesanan yang sudah dibayar dan belum dibatalkan.
+  static bool canUploadDocumentation(String raw) {
+    switch (normalize(raw)) {
+      case paid:
+      case processing:
+      case shipping:
+      case arrived:
+      case completed:
+        return true;
+      default:
+        return false;
+    }
+  }
+
   static bool canRate(String raw) => normalize(raw) == completed;
 
   static bool canCancel(String raw) {

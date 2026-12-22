@@ -259,17 +259,19 @@ class _CheckoutViewState extends State<_CheckoutView> {
       _name.text = accountName;
     }
 
-    late final List<Map<String, dynamic>> addresses;
+    List<Map<String, dynamic>> addresses;
     try {
       addresses = await ApiService.getAddresses();
     } on ApiException catch (error) {
       if (!mounted) return;
+      addresses = const <Map<String, dynamic>>[];
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Gagal memuat alamat tersimpan: ${error.message}'),
         ),
       );
-      return;
+    } catch (_) {
+      addresses = const <Map<String, dynamic>>[];
     }
     if (!mounted) return;
     if (_address.text.isEmpty && addresses.isNotEmpty) {

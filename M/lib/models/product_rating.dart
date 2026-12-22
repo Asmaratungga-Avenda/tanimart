@@ -5,6 +5,8 @@ class ProductRating {
   final String nama;
   final int rating;
   final String? ulasan;
+  final String? balasanAdmin;
+  final String? dibalasAt;
   final String? createdAt;
   final String? updatedAt;
 
@@ -15,6 +17,8 @@ class ProductRating {
     required this.nama,
     required this.rating,
     this.ulasan,
+    this.balasanAdmin,
+    this.dibalasAt,
     this.createdAt,
     this.updatedAt,
   });
@@ -26,6 +30,7 @@ class ProductRating {
             .trim();
     final rawRating = int.tryParse('${json['rating'] ?? 0}') ?? 0;
     final rawUlasan = json['ulasan']?.toString().trim();
+    final rawBalasan = json['balasan_admin']?.toString().trim();
     return ProductRating(
       id: int.tryParse('${json['id'] ?? 0}') ?? 0,
       productId: int.tryParse('${json['product_id'] ?? 0}') ?? 0,
@@ -33,6 +38,10 @@ class ProductRating {
       nama: nama.isEmpty ? 'Pelanggan' : nama,
       rating: rawRating.clamp(1, 5),
       ulasan: rawUlasan == null || rawUlasan.isEmpty ? null : rawUlasan,
+      balasanAdmin: rawBalasan == null || rawBalasan.isEmpty
+          ? null
+          : rawBalasan,
+      dibalasAt: json['dibalas_at']?.toString(),
       createdAt: json['created_at']?.toString(),
       updatedAt: json['updated_at']?.toString(),
     );

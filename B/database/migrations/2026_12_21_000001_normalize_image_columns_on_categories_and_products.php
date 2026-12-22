@@ -24,6 +24,10 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Tidak menghapus kolom karena mungkin sudah digunakan aplikasi.
+        if (! Schema::hasColumn('products', 'image_path')) {
+            Schema::table('products', function (Blueprint $table) {
+                $table->string('image_path')->nullable()->after('kategori');
+            });
+        }
     }
 };

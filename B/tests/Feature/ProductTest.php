@@ -171,6 +171,29 @@ class ProductTest extends TestCase
         $this->assertDatabaseHas('products', ['id' => $product->id]);
     }
 
+    public function test_product_creation_ignores_virtual_image_path_payload(): void
+    {
+        $response = $this->postJson('/api/produk', [
+            'nama' => 'Produk Image Path Virtual',
+            'harga' => 12000,
+            'kategori' => 'Sayuran',
+            'stok' => 4,
+            'tersedia' => true,
+            'deskripsi' => 'Menguji field virtual image_path.',
+            'image_path' => 'assets/images/categories/sayuran_segar/produk/bayam-hijau.png',
+            'satuan_jual' => 'ikat',
+            'mudah_rusak' => true,
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('status', 'sukses')
+            ->assertJsonPath('data.nama', 'Produk Image Path Virtual')
+            ->assertJsonPath('data.image_path', null);
+
+        $product = Product::where('nama', 'Produk Image Path Virtual')->firstOrFail();
+        $this->assertNull($product->image_path);
+    }
+
     public function test_can_fetch_categories(): void
     {
         DB::table('categories')->insert([
