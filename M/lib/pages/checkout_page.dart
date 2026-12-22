@@ -248,7 +248,12 @@ class _CheckoutViewState extends State<_CheckoutView> {
     final auth = context.read<AuthProvider>();
     final checkout = context.read<CheckoutProvider>();
     final accountName = auth.user?['name']?.toString() ?? '';
-    final addresses = await ApiService.getAddresses();
+    var addresses = const <Map<String, dynamic>>[];
+    try {
+      addresses = await ApiService.getAddresses();
+    } catch (_) {
+      addresses = const <Map<String, dynamic>>[];
+    }
     if (!mounted) return;
     if (_name.text.isEmpty) {
       _name.text = accountName;

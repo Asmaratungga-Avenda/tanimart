@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/config/api_config.dart';
 import '../../core/navigation/app_route.dart';
 import '../../core/utils/ui.dart';
@@ -13,6 +14,7 @@ import '../../providers/theme_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/photo_service.dart';
 import '../photo_feedback.dart';
+import '../product/product_image.dart';
 
 class ProfilPage extends StatefulWidget {
   const ProfilPage({super.key, this.photoSelector});
@@ -241,15 +243,14 @@ class _ProfilPageState extends State<ProfilPage> {
                                     await ApiService.deleteAddress(id);
                                   } catch (e) {
                                     if (mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            'Gagal menghapus alamat: $e',
-                                          ),
-                                        ),
-                                      );
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'Gagal menghapus alamat: $e',
+                                              ),
+                                            ),
+                                          );
                                     }
                                     return;
                                   }
@@ -468,16 +469,19 @@ class _ProfilPageState extends State<ProfilPage> {
                       child: CircleAvatar(
                         radius: 44,
                         backgroundColor: cs.primaryContainer,
-                        backgroundImage: avatarUrl != null
-                            ? NetworkImage(avatarUrl)
-                            : null,
-                        child: avatarUrl == null
-                            ? Icon(
+                        child: avatarUrl != null
+                            ? ClipOval(
+                                child: ProductImage(
+                                  url: avatarUrl,
+                                  cacheWidth: 220,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              )
+                            : Icon(
                                 Icons.person,
                                 size: 46,
                                 color: cs.onPrimaryContainer,
-                              )
-                            : null,
+                              ),
                       ),
                     ),
                     if (avatarBusy)

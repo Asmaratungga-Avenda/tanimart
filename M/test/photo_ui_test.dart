@@ -23,6 +23,7 @@ import 'package:tokotani/providers/theme_provider.dart';
 import 'package:tokotani/services/api_service.dart';
 import 'package:tokotani/services/photo_service.dart';
 import 'package:tokotani/widgets/order_documentation_image.dart';
+import 'package:tokotani/widgets/profil/profil_page.dart';
 
 class FakePhotoSelector implements PhotoSelector {
   FakePhotoSelector({this.photos = const [], this.error});
@@ -182,6 +183,33 @@ void main() {
         child: MaterialApp(
           theme: AppTheme.light,
           home: ProfilePage(photoSelector: selector),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return auth;
+  }
+
+  Future<AuthProvider> pumpActiveProfile(
+    WidgetTester tester, {
+    required MockClient client,
+    required PhotoSelector selector,
+  }) async {
+    ApiService.httpClient = client;
+    final auth = AuthProvider();
+    await auth.initialize();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>(create: (_) => auth),
+          ChangeNotifierProvider<ThemeProvider>(create: (_) => ThemeProvider()),
+          ChangeNotifierProvider<NavigationProvider>(
+            create: (_) => NavigationProvider(),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: ProfilPage(photoSelector: selector),
         ),
       ),
     );
@@ -456,6 +484,58 @@ void main() {
     });
   });
 
+  group('ProfilPage aktif', () {
+    testWidgets('mengunggah avatar dari galeri di halaman profil utama', (
+      tester,
+    ) async {
+      var avatarUploads = 0;
+      String? currentAvatar;
+      ApiService.httpClient = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == '/api/auth/me') {
+          return jsonResponse({
+            'status': 'sukses',
+            'data': {'user': userJson(avatarUrl: currentAvatar)},
+          });
+        }
+        if (request.method == 'GET' && request.url.path == '/api/addresses') {
+          return jsonResponse({'status': 'sukses', 'data': const []});
+        }
+        if (request.method == 'POST' &&
+            request.url.path == '/api/profile/avatar') {
+          avatarUploads++;
+          currentAvatar = '/storage/avatars/7/baru.png';
+          return jsonResponse({
+            'status': 'sukses',
+            'data': {'user': userJson(avatarUrl: currentAvatar)},
+          });
+        }
+        fail('Unexpected request ${request.method} ${request.url.path}');
+      });
+      final selector = FakePhotoSelector(photos: [photo('avatar.png')]);
+
+      final auth = await pumpActiveProfile(
+        tester,
+        client: ApiService.httpClient as MockClient,
+        selector: selector,
+      );
+
+      await tester.tap(find.byKey(const Key('active-profile-avatar-edit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilih / Ubah Foto Profil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('photo-source-gallery')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('photo-preview-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(selector.lastOrigin, PhotoOrigin.gallery);
+      expect(selector.lastLimit, 1);
+      expect(avatarUploads, 1);
+      expect(auth.avatarUrl, '/storage/avatars/7/baru.png');
+      expect(find.text('Foto profil berhasil diperbarui.'), findsOneWidget);
+    });
+  });
+
   group('OrderDetailPage dokumentasi', () {
     testWidgets(
       'menampilkan dokumentasi privat dan membuka viewer terautentikasi',
@@ -521,9 +601,7 @@ void main() {
           find.byKey(const ValueKey('documentation-thumb-31')),
           findsOneWidget,
         );
-        final thumbnail = find.byKey(
-          const ValueKey('documentation-thumb-31'),
-        );
+        final thumbnail = find.byKey(const ValueKey('documentation-thumb-31'));
         final thumbnailSize = tester.getSize(thumbnail);
         final imageWidget = tester.widget<Image>(
           find.descendant(of: thumbnail, matching: find.byType(Image)).first,
