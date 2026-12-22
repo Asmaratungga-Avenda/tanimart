@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 
 import '../theme/app_palette.dart';
 
@@ -12,9 +13,7 @@ IconData categoryIcon(String name) {
     return Icons.spa_rounded;
   }
   if (n.contains('pupuk') || n.contains('kompos')) return Icons.grass_rounded;
-  if (n.contains('alat') ||
-      n.contains('mesin') ||
-      n.contains('perlengkapan')) {
+  if (n.contains('alat') || n.contains('mesin') || n.contains('perlengkapan')) {
     return Icons.agriculture_outlined;
   }
   if (n.contains('dapur')) return Icons.kitchen_outlined;
@@ -97,24 +96,127 @@ CategoryTone categoryTone(BuildContext context, String name) {
   return palette[index.abs() % palette.length];
 }
 
-/// Path aset SVG ikon kategori berdasarkan nama kategori (dari API).
-/// Mengembalikan null jika tidak ada aset lokal yang cocok.
-String? categoryAsset(String name) {
-  final n = name.toLowerCase();
-  if (n.contains('sayur')) return 'assets/images/categories/sayuran_segar.svg';
-  if (n.contains('buah')) return 'assets/images/categories/buah_segar.svg';
-  if (n.contains('umbi')) return 'assets/images/categories/umbi.svg';
-  if (n.contains('bumbu') || n.contains('rempah')) {
-    return 'assets/images/categories/bumbu_dapur.svg';
-  }
+const String _categoryAssetRoot = 'assets/images/categories';
+
+const List<String> categoryAssetFolders = [
+  'biji_bijian',
+  'buah_segar',
+  'bumbu_dapur',
+  'kebutuhan-kebun',
+  'sayuran_segar',
+  'umbi',
+];
+
+/// Folder aset untuk kategori dari API. Mengembalikan null bila kategori
+/// tidak memiliki folder aset lokal.
+String? categoryAssetFolder(String name) {
+  final n = name.trim().toLowerCase();
+  if (n.isEmpty) return null;
+  if (n.contains('sayur')) return 'sayuran_segar';
+  if (n.contains('buah')) return 'buah_segar';
+  if (n.contains('umbi')) return 'umbi';
   if (n.contains('biji') ||
       n.contains('beras') ||
       n.contains('pangan') ||
       n.contains('sembako')) {
-    return 'assets/images/categories/biji_bijian.svg';
+    return 'biji_bijian';
   }
-  if (n.contains('pupuk') || n.contains('tani') || n.contains('lainnya')) {
-    return 'assets/images/categories/hasil_tani_lainnya.svg';
+  if (n.contains('bumbu') || n.contains('rempah')) return 'bumbu_dapur';
+  if (n.contains('kebun') ||
+      n.contains('pupuk') ||
+      n.contains('kompos') ||
+      n.contains('alat') ||
+      n.contains('perlengkapan') ||
+      n.contains('tani') ||
+      n.contains('lainnya')) {
+    return 'kebutuhan-kebun';
+  }
+  if (n.contains('dapur')) return 'bumbu_dapur';
+  return null;
+}
+
+/// Folder produk pada aset; mengikuti penulisan asli di repositori.
+String _productAssetDir(String folder) =>
+    folder == 'biji_bijian' ? 'Produk' : 'produk';
+
+String imageAssetSlug(String value) => value
+    .trim()
+    .toLowerCase()
+    .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+    .replaceAll(RegExp(r'^-+|-+$'), '');
+
+bool _isSupportedImage(String path) {
+  final lower = path.toLowerCase();
+  return lower.endsWith('.png') ||
+      lower.endsWith('.jpg') ||
+      lower.endsWith('.jpeg') ||
+      lower.endsWith('.webp');
+}
+
+/// Indeks aset gambar di `assets/images/categories` yang dimuat dari
+/// AssetManifest agar pencocokan nama file tidak sensitif huruf besar/kecil.
+class AppImageAssets {
+  AppImageAssets._();
+
+  static Map<String, String>? _index;
+  static bool _manifestLoaded = false;
+
+  /// Dipanggil sekali dari `main()` sebelum aplikasi tampil.
+  static Future<void> load() async {
+    if (_manifestLoaded) return;
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      final index = <String, String>{};
+      for (final key in manifest.listAssets()) {
+        if (!key.startsWith('$_categoryAssetRoot/')) continue;
+        if (!_isSupportedImage(key)) continue;
+        index[key.toLowerCase()] = key;
+      }
+      _index = index;
+    } catch (_) {
+      _index = null;
+    } finally {
+      _manifestLoaded = true;
+    }
+  }
+
+  static String? _resolve(String path) {
+    final index = _index;
+    if (index == null) return path;
+    return index[path.toLowerCase()];
+  }
+}
+
+/// Menyelaraskan huruf besar/kecil path dengan aset yang benar-benar dibundle.
+String? resolveImageAssetPath(String path) => AppImageAssets._resolve(path);
+
+/// Path aset gambar kategori berdasarkan nama kategori (dari API).
+/// Mengembalikan null jika tidak ada aset lokal yang cocok.
+String? categoryAsset(String name) {
+  final folder = categoryAssetFolder(name);
+  if (folder == null) return null;
+  return AppImageAssets._resolve('$_categoryAssetRoot/$folder/$folder.png');
+}
+
+/// Path aset gambar produk berdasarkan nama dan kategori produk.
+/// Bila kategori tidak diberikan, seluruh folder kategori ditelusuri.
+String? productAsset(String name, {String? category}) {
+  final slug = imageAssetSlug(name);
+  if (slug.isEmpty) return null;
+
+  if (category != null && category.trim().isNotEmpty) {
+    final folder = categoryAssetFolder(category);
+    if (folder == null) return null;
+    return AppImageAssets._resolve(
+      '$_categoryAssetRoot/$folder/${_productAssetDir(folder)}/$slug.png',
+    );
+  }
+
+  for (final folder in categoryAssetFolders) {
+    final found = AppImageAssets._resolve(
+      '$_categoryAssetRoot/$folder/${_productAssetDir(folder)}/$slug.png',
+    );
+    if (found != null) return found;
   }
   return null;
 }

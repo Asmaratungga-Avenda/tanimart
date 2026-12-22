@@ -10,12 +10,12 @@ import '../providers/auth_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/theme_provider.dart';
 import '../services/photo_service.dart';
-import '../widgets/app_card.dart';
-import '../widgets/app_logo.dart';
+import '../widgets/app/app_card.dart';
+import '../widgets/app/app_logo.dart';
 import '../widgets/motion/spring_press.dart';
 import '../widgets/motion/staggered_entrance.dart';
 import '../widgets/photo_feedback.dart';
-import '../widgets/product_image.dart';
+import '../widgets/product/product_image.dart';
 
 /// Akun: identitas pelanggan, foto profil, pintasan pesanan, tema, dan keluar.
 class ProfilePage extends StatefulWidget {

@@ -25,6 +25,13 @@ class ProductForm
                     ->imagePreviewHeight(250)
                     ->maxSize(10240)
                     ->columnSpanFull(),
+                TextInput::make('image_path')
+                    ->label('Path Aset Gambar (Flutter)')
+                    ->placeholder('assets/images/categories/sayuran_segar/produk/bayam-hijau.png')
+                    ->helperText('Isi path aset lokal aplikasi. Kosongkan untuk memakai fallback otomatis.')
+                    ->nullable()
+                    ->maxLength(255)
+                    ->columnSpanFull(),
                 TextInput::make('nama')
                     ->label('Nama Produk')
                     ->required()
