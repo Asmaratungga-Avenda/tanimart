@@ -1,0 +1,31 @@
+﻿### server4.tanimart.com sshd -t
+### server4.tanimart.com effective settings after reload
+logingracetime 120
+maxauthtries 4
+clientaliveinterval 300
+clientalivecountmax 2
+permitrootlogin without-password
+pubkeyauthentication yes
+gssapiauthentication no
+passwordauthentication no
+kbdinteractiveauthentication no
+challengeresponseauthentication no
+x11forwarding no
+permitemptypasswords no
+allowtcpforwarding yes
+allowusers tanimart
+allowusers root
+maxstartups 10:30:100
+### server4.tanimart.com non-comment config tail
+X11Forwarding no
+PrintMotd no
+AcceptEnv LANG LC_CTYPE LC_NUMERIC LC_TIME LC_COLLATE LC_MONETARY LC_MESSAGES
+AcceptEnv LC_PAPER LC_NAME LC_ADDRESS LC_TELEPHONE LC_MEASUREMENT
+AcceptEnv LC_IDENTIFICATION LC_ALL LANGUAGE
+AcceptEnv XMODIFIERS
+Subsystem	sftp	/usr/libexec/openssh/sftp-server
+X11Forwarding no
+MaxAuthTries 4
+ClientAliveInterval 300
+ClientAliveCountMax 2
+AllowUsers tanimart root

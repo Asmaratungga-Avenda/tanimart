@@ -12,12 +12,12 @@ import '../core/utils/category_icon.dart';
 import '../core/utils/ui.dart';
 import '../models/product.dart';
 import '../providers/product_provider.dart';
-import '../widgets/app_logo.dart';
-import '../widgets/app_search_field.dart';
-import '../widgets/filter_pill.dart';
-import '../widgets/product_card.dart';
-import '../widgets/skeleton.dart';
-import '../widgets/state_views.dart';
+import '../widgets/app/app_logo.dart';
+import '../widgets/app/app_search_field.dart';
+import '../widgets/product/filter_pill.dart';
+import '../widgets/product/product_card.dart';
+import '../widgets/status/skeleton.dart';
+import '../widgets/status/state_views.dart';
 import 'product_detail_page.dart';
 
 /// Katalog: pencarian, filter kategori, urutan, dan grid produk dengan infinite scroll.
@@ -228,6 +228,7 @@ class _ProductCatalogPageState extends State<ProductCatalogPage> {
                   return FilterPill(
                     label: category.nama,
                     icon: categoryIcon(category.nama),
+                    imageAsset: categoryAsset(category.nama),
                     background: tone.background,
                     foreground: tone.foreground,
                     selected:

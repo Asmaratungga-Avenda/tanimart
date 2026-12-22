@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AddressController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\MidtransNotificationController;
 use App\Http\Controllers\OrderDocumentationController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductRatingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ShippingController;
 use Illuminate\Support\Facades\Route;
@@ -36,6 +38,7 @@ Route::middleware('throttle:120,1')->group(function () {
     Route::get('/kategori', [ProductController::class, 'categories']);
     Route::get('/categories', [ProductController::class, 'categories']);
     Route::get('/produk', [ProductController::class, 'index']);
+    Route::get('/produk/{id}/rating', [ProductRatingController::class, 'index']);
     Route::get('/produk/{id}', [ProductController::class, 'show']);
 });
 
@@ -45,6 +48,9 @@ Route::middleware('auth:sanctum')->prefix('profile')->group(function () {
 });
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/addresses', [AddressController::class, 'index']);
+    Route::post('/addresses', [AddressController::class, 'store']);
+    Route::delete('/addresses/{id}', [AddressController::class, 'destroy']);
     Route::get('/shipping/status', [ShippingController::class, 'status']);
     Route::get('/shipping/destinations', [ShippingController::class, 'destinations'])->middleware('throttle:30,1');
     Route::post('/shipping/resolve-destination', [ShippingController::class, 'resolveDestination'])->middleware('throttle:30,1');
@@ -84,6 +90,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/pesanan/{id}/pembayaran/riwayat', [PaymentController::class, 'history']);
     Route::get('/orders', [CheckoutController::class, 'index']);
     Route::get('/orders/{id}', [CheckoutController::class, 'show']);
+
+    Route::post('/produk/{id}/rating', [ProductRatingController::class, 'store'])->middleware('throttle:30,1');
 
     Route::middleware('admin')->group(function () {
         Route::patch('/checkout/{id}/status', [CheckoutController::class, 'updateStatus']);

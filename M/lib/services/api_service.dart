@@ -17,6 +17,7 @@ import '../models/payment_method.dart';
 import '../models/payment_transaction.dart';
 import '../models/photo_upload.dart';
 import '../models/product.dart';
+import '../models/product_rating.dart';
 import '../models/shipping_destination.dart';
 import '../models/shipping_quote.dart';
 
@@ -608,6 +609,39 @@ class ApiService {
       final body = _decodeResponse(response);
       final data = _extractData(body);
       return Product.fromJson(_requireMap(data, 'produk'));
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  /// Ringkasan rating, ulasan pelanggan, dan rating milik pengguna saat ini.
+  static Future<ProductRatingSummary> getProductRatings(int productId) async {
+    try {
+      final response = await httpClient
+          .get(_uri('/produk/$productId/rating'), headers: await _headers())
+          .timeout(ApiConfig.timeout);
+      final body = _decodeResponse(response);
+      final data = _requireMap(_extractData(body), 'rating produk');
+      return ProductRatingSummary.fromJson(data);
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  /// Mengirim atau memperbarui rating pelanggan untuk satu produk.
+  static Future<ProductRatingSummary> submitProductRating(
+    int productId,
+    int rating, {
+    String? ulasan,
+  }) async {
+    try {
+      final trimmed = ulasan?.trim() ?? '';
+      final response = await _send('POST', '/produk/$productId/rating', {
+        'rating': rating,
+        if (trimmed.isNotEmpty) 'ulasan': trimmed,
+      });
+      final data = _requireMap(_extractData(response), 'rating produk');
+      return ProductRatingSummary.fromJson(data);
     } catch (e) {
       throw _handleNetworkError(e);
     }
@@ -1246,6 +1280,11 @@ class ApiService {
       final body = payload != null ? jsonEncode(payload) : null;
 
       switch (method) {
+        case 'GET':
+          response = await httpClient
+              .get(uri, headers: reqHeaders)
+              .timeout(limit);
+          break;
         case 'POST':
           response = await httpClient
               .post(uri, headers: reqHeaders, body: body)
@@ -1282,5 +1321,34 @@ class ApiService {
     } catch (e) {
       throw _handleNetworkError(e);
     }
+  }
+
+  static Future<List<Map<String, dynamic>>> getAddresses() async {
+    final decoded = await _send('GET', '/addresses');
+    final raw = decoded['data'] as List<dynamic>? ?? [];
+    return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  static Future<Map<String, dynamic>> createAddress({
+    required String label,
+    required String alamat,
+    required double latitude,
+    required double longitude,
+  }) async {
+    final decoded = await _send(
+      'POST',
+      '/addresses',
+      {
+        'label': label,
+        'alamat': alamat,
+        'latitude': latitude,
+        'longitude': longitude,
+      },
+    );
+    return Map<String, dynamic>.from(decoded['data'] as Map);
+  }
+
+  static Future<void> deleteAddress(int id) async {
+    await _send('DELETE', '/addresses/$id');
   }
 }

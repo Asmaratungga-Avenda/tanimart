@@ -9,14 +9,14 @@ import '../core/utils/order_status.dart';
 import '../models/order.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/order_provider.dart';
-import '../widgets/app_card.dart';
-import '../widgets/app_logo.dart';
-import '../widgets/filter_pill.dart';
-import '../widgets/inline_banner.dart';
+import '../widgets/app/app_card.dart';
+import '../widgets/app/app_logo.dart';
+import '../widgets/product/filter_pill.dart';
+import '../widgets/status/inline_banner.dart';
 import '../widgets/motion/staggered_entrance.dart';
-import '../widgets/product_image.dart';
-import '../widgets/state_views.dart';
-import '../widgets/status_badge.dart';
+import '../helpers/product_asset_helper.dart';
+import '../widgets/status/state_views.dart';
+import '../widgets/status/status_badge.dart';
 import 'order_detail_page.dart';
 
 enum _OrderFilter { all, waiting, processing, shipping, done }
@@ -271,10 +271,11 @@ class _OrderCard extends StatelessWidget {
                     child: SizedBox(
                       width: 52,
                       height: 52,
-                      child: ProductImage(
-                        url: item.product?.foto ?? item.fotoProduk,
-                        cacheWidth: 160,
-                        borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+                      child: ProductAssetHelper.buildImage(
+                        nama: item.namaProduk,
+                        kategori: item.product?.kategori,
+                        imagePath: item.product?.imagePath ?? item.product?.foto ?? item.fotoProduk,
+                        cacheWidth: 400,
                       ),
                     ),
                   ),
