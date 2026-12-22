@@ -77,6 +77,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:30,1');
     Route::get('/checkout/{id}', [CheckoutController::class, 'show']);
     Route::get('/pesanan', [CheckoutController::class, 'index']);
+    Route::get('/pesanan/{id}/tracking', [CheckoutController::class, 'tracking'])->middleware('throttle:60,1');
     Route::get('/pesanan/{id}', [CheckoutController::class, 'show']);
     Route::post('/pesanan/{id}/dokumentasi', [OrderDocumentationController::class, 'store'])->middleware('throttle:30,1');
     Route::get('/pesanan/{id}/dokumentasi', [OrderDocumentationController::class, 'index']);
@@ -84,7 +85,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/pesanan/{id}', [CheckoutController::class, 'updateOrder'])->middleware('throttle:30,1');
     Route::post('/pesanan/{id}/ajukan-batal', [CheckoutController::class, 'requestCancellation'])->middleware('throttle:20,1');
     Route::post('/pesanan/{id}/konfirmasi-batal', [CheckoutController::class, 'confirmCancellation'])->middleware('throttle:20,1');
-    Route::get('/pesanan/{id}/lacak', [CheckoutController::class, 'tracking']);
+    Route::get('/pesanan/{id}/lacak', [CheckoutController::class, 'trackingHistory']);
     Route::delete('/pesanan/{id}', [CheckoutController::class, 'destroy']);
     Route::post('/pesanan/{id}/pembayaran', [CheckoutController::class, 'pembayaran'])->middleware('throttle:30,1');
     Route::post('/pesanan/{id}/selesai', [CheckoutController::class, 'selesai'])->middleware('throttle:30,1');

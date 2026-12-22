@@ -33,6 +33,8 @@ return [
     'origin' => [
         'label' => 'Gudang TaniMart',
         'address' => 'Gg. 14 Jl. I.R. Rais No.459, Tanjungrejo, Kec. Sukun, Kota Malang, Jawa Timur 65147',
+        'latitude' => -7.986825949247221,
+        'longitude' => 112.6195899003077,
         'subdistrict' => 'Tanjungrejo',
         'district' => 'Sukun',
         'city' => 'Kota Malang',

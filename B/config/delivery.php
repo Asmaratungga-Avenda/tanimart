@@ -15,6 +15,7 @@ return [
 
     'enabled' => env('DELIVERY_SIMULATION_ENABLED', false),
 
+    // Durasi ini dipakai oleh progres posisi sekaligus perubahan status ke tiba.
     'seconds' => (int) env('DELIVERY_SIMULATION_SECONDS', 5),
 
 ];

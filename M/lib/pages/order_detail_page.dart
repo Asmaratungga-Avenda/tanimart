@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -21,6 +23,7 @@ import '../services/api_service.dart';
 import '../services/photo_service.dart';
 import '../widgets/app/app_button.dart';
 import '../widgets/app/app_card.dart';
+import '../widgets/delivery_tracking_panel.dart';
 import '../widgets/motion/staggered_entrance.dart';
 import '../widgets/order_documentation_image.dart';
 import '../widgets/payment/payment_history_tile.dart';
@@ -45,6 +48,8 @@ class OrderDetailPage extends StatefulWidget {
     this.documentationLoader,
   });
 
+  static const Duration statusRefreshInterval = Duration(seconds: 15);
+
   final int orderId;
   final OrderModel? initialOrder;
   final PhotoSelector? photoSelector;
@@ -57,6 +62,8 @@ class OrderDetailPage extends StatefulWidget {
 class _OrderDetailPageState extends State<OrderDetailPage> {
   final Map<int, ProductRating> _myRatings = {};
   final Set<int> _loadedRatingProductIds = {};
+  OrderProvider? _orders;
+  Timer? _orderStatusTimer;
 
   @override
   void initState() {
@@ -72,6 +79,62 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     });
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final provider = context.read<OrderProvider>();
+    if (identical(provider, _orders)) return;
+    _orders?.removeListener(_onOrderProviderChanged);
+    _orders = provider;
+    provider.addListener(_onOrderProviderChanged);
+    _syncOrderStatusPolling();
+  }
+
+  @override
+  void dispose() {
+    _stopOrderStatusPolling();
+    _orders?.removeListener(_onOrderProviderChanged);
+    super.dispose();
+  }
+
+  void _onOrderProviderChanged() => _syncOrderStatusPolling();
+
+  bool _shouldPollOrderStatus(String status) => const {
+    OrderStatus.waitingPayment,
+    OrderStatus.waitingConfirmation,
+    OrderStatus.paid,
+    OrderStatus.processing,
+  }.contains(OrderStatus.normalize(status));
+
+  void _syncOrderStatusPolling() {
+    final order = _orders?.detail(widget.orderId) ?? widget.initialOrder;
+    if (order == null || !_shouldPollOrderStatus(order.status)) {
+      _stopOrderStatusPolling();
+      return;
+    }
+    _orderStatusTimer ??= Timer.periodic(
+      OrderDetailPage.statusRefreshInterval,
+      (_) => _refreshOrderStatus(),
+    );
+  }
+
+  void _refreshOrderStatus() {
+    final orders = _orders;
+    if (!mounted || orders == null) return;
+    final order = orders.detail(widget.orderId) ?? widget.initialOrder;
+    if (order == null || !_shouldPollOrderStatus(order.status)) {
+      _stopOrderStatusPolling();
+      return;
+    }
+    if (orders.isLoadingDetail(widget.orderId)) return;
+    unawaited(orders.loadDetail(widget.orderId));
+  }
+
+  void _stopOrderStatusPolling() {
+    _orderStatusTimer?.cancel();
+    _orderStatusTimer = null;
+  }
+
   Future<void> _load() async {
     final orders = context.read<OrderProvider>();
     await Future.wait([
@@ -82,6 +145,15 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     final order = orders.detail(widget.orderId) ?? widget.initialOrder;
     if (order != null) {
       await _loadRatingsFor(order, force: true);
+    }
+  }
+
+  void _refreshOrderAfterTracking(String status) {
+    final order =
+        context.read<OrderProvider>().detail(widget.orderId) ??
+        widget.initialOrder;
+    if (order != null && OrderStatus.normalize(order.status) != status) {
+      unawaited(context.read<OrderProvider>().loadDetail(widget.orderId));
     }
   }
 
@@ -614,6 +686,16 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 onAction: _load,
               ),
               const SizedBox(height: AppSpacing.md),
+            ],
+            if (DeliveryTrackingPanel.shouldShowForOrderStatus(
+              order.status,
+            )) ...[
+              DeliveryTrackingPanel(
+                orderId: order.id,
+                orderStatus: order.status,
+                onOrderStatusChanged: _refreshOrderAfterTracking,
+              ),
+              const SizedBox(height: AppSpacing.md + 2),
             ],
             AppCard(
               child: Column(
