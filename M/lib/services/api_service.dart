@@ -12,8 +12,10 @@ import '../models/courier.dart';
 import '../models/destination_resolution.dart';
 import '../models/notification.dart';
 import '../models/order.dart';
+import '../models/order_documentation.dart';
 import '../models/payment_method.dart';
 import '../models/payment_transaction.dart';
+import '../models/photo_upload.dart';
 import '../models/product.dart';
 import '../models/product_rating.dart';
 import '../models/shipping_destination.dart';
@@ -266,6 +268,140 @@ class ApiService {
       await _send('POST', '/auth/logout');
     } finally {
       await clearAuthToken();
+    }
+  }
+
+  /// POST /api/profile/avatar (multipart, field `avatar`).
+  static Future<Map<String, dynamic>> updateAvatar(PhotoUpload photo) async {
+    try {
+      final body = await _sendMultipart(
+        '/profile/avatar',
+        files: [MapEntry('avatar', photo)],
+      );
+      return _extractUser(body);
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  /// DELETE /api/profile/avatar.
+  static Future<Map<String, dynamic>> deleteAvatar() async {
+    try {
+      final body = await _send('DELETE', '/profile/avatar');
+      return _extractUser(body);
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  static Map<String, dynamic> _extractUser(Map<String, dynamic> body) {
+    final data = _requireMap(_extractData(body), 'profil pelanggan');
+    final user = data['user'];
+    if (user is Map) return Map<String, dynamic>.from(user);
+    if (data['id'] != null) return data;
+    throw _invalidResponse('profil pelanggan');
+  }
+
+  // =========================================================================
+  // DOKUMENTASI PESANAN (file privat, wajib autentikasi)
+  // =========================================================================
+
+  /// GET /api/pesanan/{id}/dokumentasi
+  static Future<List<OrderDocumentation>> getOrderDocumentations(
+    int orderId,
+  ) async {
+    try {
+      final response = await httpClient
+          .get(_uri('/pesanan/$orderId/dokumentasi'), headers: await _headers())
+          .timeout(ApiConfig.timeout);
+      final body = _decodeResponse(response);
+      final list = _requireList(_extractData(body), 'dokumentasi pesanan');
+      return list
+          .map(
+            (item) => OrderDocumentation.fromJson(
+              _requireMap(item, 'dokumentasi pesanan'),
+            ),
+          )
+          .toList();
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  /// POST /api/pesanan/{id}/dokumentasi (multipart, field `photos[]`).
+  static Future<List<OrderDocumentation>> uploadOrderDocumentations(
+    int orderId,
+    List<PhotoUpload> photos, {
+    String? description,
+  }) async {
+    if (photos.isEmpty) {
+      throw const ApiException(
+        statusCode: 422,
+        message: 'Pilih minimal satu foto dokumentasi.',
+        errorType: ApiErrorType.validation,
+      );
+    }
+    try {
+      final body = await _sendMultipart(
+        '/pesanan/$orderId/dokumentasi',
+        fields: {
+          if (description != null && description.trim().isNotEmpty)
+            'description': description.trim(),
+        },
+        files: [for (final photo in photos) MapEntry('photos[]', photo)],
+      );
+      final data = _requireMap(_extractData(body), 'dokumentasi pesanan');
+      final rawList = data['documentations'];
+      final rawSingle = data['documentation'];
+      final docs = <OrderDocumentation>[];
+      if (rawList is List) {
+        for (final item in rawList) {
+          docs.add(
+            OrderDocumentation.fromJson(
+              _requireMap(item, 'dokumentasi pesanan'),
+            ),
+          );
+        }
+      } else if (rawSingle is Map) {
+        docs.add(
+          OrderDocumentation.fromJson(Map<String, dynamic>.from(rawSingle)),
+        );
+      }
+      if (docs.isEmpty) throw _invalidResponse('dokumentasi pesanan');
+      return docs;
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  /// GET /api/pesanan/{id}/dokumentasi/{dokumentasi}/file
+  ///
+  /// Mengembalikan byte gambar dari disk privat. Jangan memakai URL publik.
+  static Future<Uint8List> getOrderDocumentationFile(
+    int orderId,
+    int documentationId,
+  ) async {
+    try {
+      final response = await httpClient
+          .get(
+            _uri('/pesanan/$orderId/dokumentasi/$documentationId/file'),
+            headers: await _headers(),
+          )
+          .timeout(ApiConfig.timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        _decodeResponse(response);
+      }
+      final contentType =
+          response.headers['content-type']?.toLowerCase().trim() ?? '';
+      if (contentType.isNotEmpty && !contentType.startsWith('image/')) {
+        throw _invalidResponse('file dokumentasi');
+      }
+      if (response.bodyBytes.isEmpty) {
+        throw _invalidResponse('file dokumentasi');
+      }
+      return response.bodyBytes;
+    } catch (e) {
+      throw _handleNetworkError(e);
     }
   }
 
@@ -1099,6 +1235,36 @@ class ApiService {
   // GENERIC HTTP REQUEST DISPATCHER
   // =========================================================================
 
+  static Future<Map<String, dynamic>> _sendMultipart(
+    String path, {
+    Map<String, String> fields = const {},
+    required List<MapEntry<String, PhotoUpload>> files,
+  }) async {
+    try {
+      final request = http.MultipartRequest('POST', _uri(path));
+      request.headers.addAll(await _headers(multipart: true));
+      request.fields.addAll(fields);
+      for (final entry in files) {
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            entry.key,
+            entry.value.bytes,
+            filename: entry.value.filename,
+          ),
+        );
+      }
+      final streamed = await httpClient
+          .send(request)
+          .timeout(ApiConfig.uploadTimeout);
+      final response = await http.Response.fromStream(
+        streamed,
+      ).timeout(ApiConfig.uploadTimeout);
+      return _decodeResponse(response);
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
   static Future<Map<String, dynamic>> _send(
     String method,
     String path, [
@@ -1151,10 +1317,7 @@ class ApiService {
           path != '/auth/login' &&
           path != '/auth/register' &&
           path != '/auth/logout';
-      return _decodeResponse(
-        response,
-        notifyUnauthorized: notifyUnauthorized,
-      );
+      return _decodeResponse(response, notifyUnauthorized: notifyUnauthorized);
     } catch (e) {
       throw _handleNetworkError(e);
     }

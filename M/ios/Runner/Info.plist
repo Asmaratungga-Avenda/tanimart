@@ -26,8 +26,12 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>TaniMart memerlukan akses kamera untuk mengambil foto profil atau dokumentasi pesanan.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>TaniMart menggunakan lokasi untuk menentukan alamat pengiriman pesanan Anda.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>TaniMart memerlukan akses galeri untuk memilih foto profil atau dokumentasi pesanan.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

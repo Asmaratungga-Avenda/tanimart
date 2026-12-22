@@ -52,3 +52,13 @@ String formatDateTime(String? raw) {
 /// DateTime -> "yyyy-MM-dd" untuk dikirim ke API.
 String toApiDate(DateTime date) =>
     '${date.year}-${_two(date.month)}-${_two(date.day)}';
+
+/// Ukuran berkas: 512 B, 120 KB, atau 5,0 MB.
+String formatFileSize(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
+  final megabytes = (bytes / (1024 * 1024))
+      .toStringAsFixed(1)
+      .replaceAll('.', ',');
+  return '$megabytes MB';
+}
