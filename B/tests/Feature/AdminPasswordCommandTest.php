@@ -116,8 +116,8 @@ class AdminPasswordCommandTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $admin = User::query()->where('email', 'admin@tokotani.test')->firstOrFail();
-        $customer = User::query()->where('email', 'user@tokotani.test')->firstOrFail();
+        $admin = User::query()->where('email', 'Admin@tokotani.com')->firstOrFail();
+        $customer = User::query()->where('email', 'User@tokotani.com')->firstOrFail();
 
         $this->assertSame('admin', $admin->role);
         $this->assertTrue(Hash::check('password', $admin->password));

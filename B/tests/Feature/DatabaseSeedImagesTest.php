@@ -28,7 +28,7 @@ class DatabaseSeedImagesTest extends TestCase
         $this->assertDatabaseHas('categories', [
             'id' => 8,
             'nama_kategori' => 'Sayuran Segar',
-            'gambar' => 'categories/sayuranSegar/sayuran.jpg',
+            'gambar' => 'categories/sayuran_segar/sayuran_segar.png',
         ]);
         $this->assertDatabaseHas('products', [
             'nama' => 'Bayam Hijau',
@@ -42,16 +42,17 @@ class DatabaseSeedImagesTest extends TestCase
 
         $images = [
             'categories' => [
-                ['nama_kategori' => 'Sayuran Segar', 'gambar' => 'categories/sayuranSegar/sayuran.jpg'],
-                ['nama_kategori' => 'Buah Segar', 'gambar' => 'categories/kebutuhanDapur/buah.jpeg'],
-                ['nama_kategori' => 'Umbi', 'gambar' => 'categories/sayuranSegar/kentang.jpeg'],
-                ['nama_kategori' => 'Bumbu Dapur', 'gambar' => 'categories/kebutuhanDapur/cabai_rawit.jpg'],
-                ['nama_kategori' => 'Biji-Bijian', 'gambar' => 'categories/kebutuhanDapur/beras.jpeg'],
-                ['nama_kategori' => 'Hasil Tani Lainnya', 'gambar' => 'categories/kebutuhanTani/pupuk.jpeg'],
+                ['nama_kategori' => 'Sayuran Segar', 'gambar' => 'categories/sayuran_segar/sayuran_segar.png'],
+                ['nama_kategori' => 'Buah Segar', 'gambar' => 'categories/buah_segar/buah_segar.png'],
+                ['nama_kategori' => 'Umbi', 'gambar' => 'categories/umbi/umbi.png'],
+                ['nama_kategori' => 'Bumbu Dapur', 'gambar' => 'categories/bumbu_dapur/bumbu_dapur.png'],
+                ['nama_kategori' => 'Biji-Bijian', 'gambar' => 'categories/biji_bijian/biji_bijian.png'],
+                ['nama_kategori' => 'Hasil Tani Lainnya', 'gambar' => 'categories/kebutuhan-kebun/kebutuhan-kebun.png'],
+                ['nama_kategori' => 'Kebutuhan Kebun', 'gambar' => 'categories/kebutuhan-kebun/kebutuhan-kebun.png'],
             ],
             'products' => [
-                ['nama' => 'Wortel', 'gambar' => 'products/jQS0GGgcWELLwmkCU2wfLZVziB5TTclNK4uZVqhw.jpg'],
-                ['nama' => 'Cabai Rawit Merah', 'gambar' => 'products/LjqymlDRlhrzxAxKha3FoaEOYfvCABS3rKC345DI.jpg'],
+                ['nama' => 'Wortel', 'gambar' => 'categories/sayuran_segar/produk/wortel.png'],
+                ['nama' => 'Cabai Rawit Merah', 'gambar' => 'categories/bumbu_dapur/produk/cabai-rawit-merah.png'],
             ],
             'banners' => [
                 ['judul' => 'Belanja Hasil Pertanian', 'gambar' => 'banners/NpEye2Lzn1xZUkFiGYZ3vomb3syYaMDu6g6SSFmq.png'],
