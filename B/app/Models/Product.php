@@ -42,7 +42,6 @@ class Product extends Model
         'promo_selesai',
         'kategori',
         'category_id',
-        'image_path',
         'stok',
         'tersedia',
         'deskripsi',
