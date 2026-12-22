@@ -272,6 +272,13 @@ class _ProfilPageState extends State<ProfilPage> {
                           alamat: detailCtrl.text.trim(),
                           latitude: picked.location.latitude,
                           longitude: picked.location.longitude,
+                          village: picked.location.village,
+                          district: picked.location.district,
+                          city: picked.location.city,
+                          province: picked.location.province,
+                          postalCode: picked.location.postalCode,
+                          destinationId: picked.destination?.id,
+                          destinationLabel: picked.destination?.label,
                         );
                         setDialogState(() => _savedAddresses.insert(0, created));
                         setState(() {});

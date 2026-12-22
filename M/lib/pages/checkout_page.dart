@@ -12,6 +12,7 @@ import '../core/theme/app_tokens.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/order_status.dart';
 import '../core/utils/ui.dart';
+import '../models/administrative_address.dart';
 import '../models/cart_item.dart';
 import '../models/courier.dart';
 import '../models/delivery_location.dart';
@@ -27,6 +28,7 @@ import '../providers/navigation_provider.dart';
 import '../providers/order_provider.dart';
 import '../providers/shipping_provider.dart';
 import '../services/api_service.dart';
+import '../services/location_service.dart';
 import '../widgets/app/app_card.dart';
 import '../widgets/app/bottom_action_bar.dart';
 import '../widgets/status/inline_banner.dart';
@@ -185,6 +187,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
   CartProvider? _cart;
   String? _cartSignature;
   bool _cartInvalidationScheduled = false;
+  int _savedAddressSeq = 0;
 
   /// Pesanan yang sudah diterima server, disimpan sampai animasi sukses
   /// selesai lalu halaman berpindah.
@@ -251,7 +254,6 @@ class _CheckoutViewState extends State<_CheckoutView> {
 
   Future<void> _prefill() async {
     final auth = context.read<AuthProvider>();
-    final checkout = context.read<CheckoutProvider>();
     final accountName = auth.user?['name']?.toString() ?? '';
     if (_name.text.isEmpty) {
       _name.text = accountName;
@@ -272,18 +274,175 @@ class _CheckoutViewState extends State<_CheckoutView> {
     if (!mounted) return;
     if (_address.text.isEmpty && addresses.isNotEmpty) {
       final first = addresses.first;
-      final addr = first['alamat']?.toString().trim() ?? '';
-      final lat = double.tryParse('${first['latitude']}');
-      final lng = double.tryParse('${first['longitude']}');
-      if (lat != null && lng != null && addr.isNotEmpty) {
-        final location = DeliveryLocation(
-          address: addr,
-          latitude: lat,
-          longitude: lng,
-        );
-        if (location.isValid) checkout.setDeliveryLocation(location);
+      final parsed = _parseSavedAddress(first);
+      final location = parsed.location;
+      if (location != null) {
+        _address.text = location.address;
+        await _applySavedAddressLocation(first, location);
+      } else {
+        _address.text = first['alamat']?.toString().trim() ?? '';
       }
-      _address.text = addr;
+    }
+  }
+
+  ({DeliveryLocation? location, String? error}) _parseSavedAddress(
+    Map<String, dynamic> raw,
+  ) {
+    final addr = raw['alamat']?.toString().trim() ?? '';
+    final lat = double.tryParse('${raw['latitude']}');
+    final lng = double.tryParse('${raw['longitude']}');
+    if (addr.isEmpty) {
+      return (
+        location: null,
+        error: 'Alamat tersimpan tidak memiliki teks',
+      );
+    }
+    if (lat == null || lng == null) {
+      return (
+        location: null,
+        error: 'Data koordinat alamat tersimpan tidak valid',
+      );
+    }
+    String? optional(String key) {
+      final value = raw[key]?.toString().trim() ?? '';
+      return value.isEmpty ? null : value;
+    }
+
+    final location = DeliveryLocation(
+      address: addr,
+      latitude: lat,
+      longitude: lng,
+      village: optional('village'),
+      district: optional('district'),
+      city: optional('city'),
+      province: optional('province'),
+      postalCode: optional('postal_code'),
+    );
+    if (!location.isValid) {
+      return (
+        location: null,
+        error: 'Koordinat alamat tersimpan di luar jangkauan valid',
+      );
+    }
+    return (location: location, error: null);
+  }
+
+  /// Menerapkan alamat tersimpan dan mencocokkan tujuan RajaOngkir.
+  ///
+  /// Tujuan memakai cache `destination_id` bila tersedia; jika belum, komponen
+  /// wilayah alamat diresolusi ke destination. Bila gagal, pengguna tetap bisa
+  /// memilih tujuan secara manual.
+  Future<void> _applySavedAddressLocation(
+    Map<String, dynamic> raw,
+    DeliveryLocation location,
+  ) async {
+    final seq = ++_savedAddressSeq;
+    final checkout = context.read<CheckoutProvider>();
+    final shipping = context.read<ShippingProvider>();
+    checkout.setDeliveryLocation(location);
+    _address.text = location.address;
+    shipping.clearDestination();
+    _destinationSearch.text = '';
+    setState(() {
+      _destinationAutoMatched = false;
+      _destinationMatchNote = 'Mencocokkan alamat dengan tujuan pengiriman...';
+    });
+
+    ShippingDestination? destination;
+    String? note;
+
+    final savedDestinationId = int.tryParse('${raw['destination_id']}');
+    final savedDestinationLabel =
+        raw['destination_label']?.toString().trim() ?? '';
+    if (savedDestinationId != null &&
+        savedDestinationId > 0 &&
+        savedDestinationLabel.isNotEmpty) {
+      destination = ShippingDestination(
+        id: savedDestinationId,
+        label: savedDestinationLabel,
+        provinceName: location.province,
+        cityName: location.city,
+        districtName: location.district,
+        subdistrictName: location.village,
+        zipCode: location.postalCode,
+      );
+    } else {
+      var admin = AdministrativeAddress(
+        address: location.address,
+        village: location.village,
+        district: location.district,
+        city: location.city,
+        province: location.province,
+        postalCode: location.postalCode,
+      );
+      if (!admin.canResolve) {
+        try {
+          final details = await LocationService().reverseGeocodeDetails(
+            location.latitude,
+            location.longitude,
+          );
+          if (!mounted || seq != _savedAddressSeq) return;
+          admin = AdministrativeAddress(
+            address: admin.address.trim().isNotEmpty
+                ? admin.address
+                : details.address,
+            village: admin.village ?? details.village,
+            district: admin.district ?? details.district,
+            city: admin.city ?? details.city,
+            province: admin.province ?? details.province,
+            postalCode: admin.postalCode ?? details.postalCode,
+          );
+        } catch (_) {
+          // Geocoding perangkat tidak tersedia; pengguna dapat memilih manual.
+        }
+      }
+      if (!mounted || seq != _savedAddressSeq) return;
+      if (admin.canResolve) {
+        try {
+          final resolution = await ApiService.resolveShippingDestination(
+            admin,
+            timeout: const Duration(seconds: 8),
+          );
+          if (!mounted || seq != _savedAddressSeq) return;
+          if (resolution.isMatched) {
+            destination = resolution.destination;
+          } else {
+            note = resolution.message.trim().isNotEmpty
+                ? resolution.message.trim()
+                : 'Tujuan pengiriman belum cocok. Cari tujuan secara manual.';
+          }
+        } on ApiException catch (error) {
+          if (!mounted || seq != _savedAddressSeq) return;
+          note = error.message;
+        } catch (_) {
+          if (!mounted || seq != _savedAddressSeq) return;
+          note =
+              'Tujuan pengiriman belum dapat dicocokkan. Cari tujuan secara manual.';
+        }
+      } else {
+        note =
+            'Data wilayah alamat tersimpan belum lengkap. Cari tujuan pengiriman secara manual.';
+      }
+    }
+
+    if (!mounted || seq != _savedAddressSeq) return;
+    if (destination != null) {
+      shipping.selectDestination(destination);
+      checkout.clearShippingErrors();
+      _destinationSearch.text = destination.label;
+      setState(() {
+        _destinationAutoMatched = true;
+        _destinationMatchNote = null;
+      });
+      if (_courierChosen) {
+        unawaited(_loadServicesForCourier(checkout.courier));
+      }
+    } else {
+      setState(() {
+        _destinationAutoMatched = false;
+        _destinationMatchNote =
+            note ?? 'Tujuan belum dipilih. Cari tujuan secara manual.';
+      });
     }
   }
 
@@ -330,51 +489,15 @@ class _CheckoutViewState extends State<_CheckoutView> {
         ),
       );
       if (!mounted || chosen == null) return;
-      final lat = double.tryParse('${chosen['latitude']}');
-      final lng = double.tryParse('${chosen['longitude']}');
-      final addr = chosen['alamat']?.toString().trim() ?? '';
-
-      if (addr.isEmpty) {
+      final parsed = _parseSavedAddress(chosen);
+      final location = parsed.location;
+      if (location == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Alamat tersimpan tidak memiliki teks')),
+          SnackBar(content: Text(parsed.error ?? 'Alamat tersimpan tidak valid')),
         );
         return;
       }
-
-      if (lat == null || lng == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Data koordinat alamat tersimpan tidak valid'),
-          ),
-        );
-        return;
-      }
-
-      final location = DeliveryLocation(
-        latitude: lat,
-        longitude: lng,
-        address: addr,
-      );
-      if (!location.isValid) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Koordinat alamat tersimpan di luar jangkauan valid'),
-          ),
-        );
-        return;
-      }
-
-      final checkout = context.read<CheckoutProvider>();
-      final shipping = context.read<ShippingProvider>();
-      checkout.setDeliveryLocation(location);
-      _address.text = addr;
-      shipping.clearDestination();
-      _destinationSearch.text = '';
-      setState(() {
-        _destinationAutoMatched = false;
-        _destinationMatchNote =
-            'Alamat tersimpan dipilih. Cari tujuan pengiriman jika menggunakan kurir.';
-      });
+      await _applySavedAddressLocation(chosen, location);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -384,6 +507,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
   }
 
   Future<void> _selectDeliveryLocation() async {
+    _savedAddressSeq++;
     final checkout = context.read<CheckoutProvider>();
     final shipping = context.read<ShippingProvider>();
     final selection = await Navigator.of(context).push<LocationSelection>(
@@ -466,6 +590,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
   }
 
   void _selectDestination(ShippingDestination destination) {
+    _savedAddressSeq++;
     final checkout = context.read<CheckoutProvider>();
     final shipping = context.read<ShippingProvider>();
     shipping.selectDestination(destination);
@@ -574,6 +699,12 @@ class _CheckoutViewState extends State<_CheckoutView> {
               'courier_code': quote.courierCode,
               'service': quote.service,
             }
+          : null,
+      destinationId: needsQuote && quoteMatches
+          ? shipping.destination?.id
+          : null,
+      destinationLabel: needsQuote && quoteMatches
+          ? shipping.destination?.label
           : null,
     );
     if (!mounted) return false;

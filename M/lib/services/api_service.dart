@@ -1230,18 +1230,33 @@ class ApiService {
     required String alamat,
     required double latitude,
     required double longitude,
+    String? village,
+    String? district,
+    String? city,
+    String? province,
+    String? postalCode,
+    int? destinationId,
+    String? destinationLabel,
   }) async {
-    final decoded = await _send(
-      'POST',
-      '/addresses',
-      {
-        'label': label,
-        'alamat': alamat,
-        'latitude': latitude,
-        'longitude': longitude,
-      },
-    );
+    final decoded = await _send('POST', '/addresses', {
+      'label': label,
+      'alamat': alamat,
+      'latitude': latitude,
+      'longitude': longitude,
+      'village': ?_nonEmpty(village),
+      'district': ?_nonEmpty(district),
+      'city': ?_nonEmpty(city),
+      'province': ?_nonEmpty(province),
+      'postal_code': ?_nonEmpty(postalCode),
+      'destination_id': ?destinationId,
+      'destination_label': ?_nonEmpty(destinationLabel),
+    });
     return Map<String, dynamic>.from(decoded['data'] as Map);
+  }
+
+  static String? _nonEmpty(String? value) {
+    final trimmed = value?.trim() ?? '';
+    return trimmed.isEmpty ? null : trimmed;
   }
 
   static Future<void> deleteAddress(int id) async {

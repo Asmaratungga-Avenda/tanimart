@@ -207,6 +207,8 @@ class CheckoutProvider extends ChangeNotifier {
     required Courier courier,
     required PaymentMethod payment,
     Map<String, dynamic>? shipping,
+    int? destinationId,
+    String? destinationLabel,
   }) async {
     if (_submitting) return null;
 
@@ -271,6 +273,8 @@ class CheckoutProvider extends ChangeNotifier {
             city: location.city,
             province: location.province,
             postalCode: location.postalCode,
+            destinationId: destinationId,
+            destinationLabel: destinationLabel,
           ),
         ),
       );

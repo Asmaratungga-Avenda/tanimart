@@ -13,11 +13,19 @@ class UserAddress extends Model
         'alamat',
         'latitude',
         'longitude',
+        'village',
+        'district',
+        'city',
+        'province',
+        'postal_code',
+        'destination_id',
+        'destination_label',
     ];
 
     protected $casts = [
         'latitude' => 'float',
         'longitude' => 'float',
+        'destination_id' => 'integer',
     ];
 
     public function user(): BelongsTo

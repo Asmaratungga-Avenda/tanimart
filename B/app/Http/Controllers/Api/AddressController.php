@@ -29,6 +29,13 @@ class AddressController extends Controller
             'alamat' => ['required', 'string', 'max:500'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'village' => ['nullable', 'string', 'max:120'],
+            'district' => ['nullable', 'string', 'max:120'],
+            'city' => ['nullable', 'string', 'max:120'],
+            'province' => ['nullable', 'string', 'max:120'],
+            'postal_code' => ['nullable', 'string', 'max:12'],
+            'destination_id' => ['nullable', 'integer', 'min:1'],
+            'destination_label' => ['nullable', 'string', 'max:191'],
         ]);
 
         $address = UserAddress::create([

@@ -15,6 +15,8 @@ class SavedAddress {
     this.city,
     this.province,
     this.postalCode,
+    this.destinationId,
+    this.destinationLabel,
   });
 
   final String name;
@@ -27,6 +29,8 @@ class SavedAddress {
   final String? city;
   final String? province;
   final String? postalCode;
+  final int? destinationId;
+  final String? destinationLabel;
 }
 
 class AddressStore {
@@ -52,6 +56,8 @@ class AddressStore {
         city: prefs.getString(_key(userId, 'city')),
         province: prefs.getString(_key(userId, 'province')),
         postalCode: prefs.getString(_key(userId, 'postal_code')),
+        destinationId: prefs.getInt(_key(userId, 'destination_id')),
+        destinationLabel: prefs.getString(_key(userId, 'destination_label')),
       );
     } catch (_) {
       return null;
@@ -96,6 +102,16 @@ class AddressStore {
       await _saveOptional(prefs, _key(userId, 'city'), value.city);
       await _saveOptional(prefs, _key(userId, 'province'), value.province);
       await _saveOptional(prefs, _key(userId, 'postal_code'), value.postalCode);
+      if (value.destinationId != null && value.destinationId! > 0) {
+        await prefs.setInt(_key(userId, 'destination_id'), value.destinationId!);
+      } else {
+        await prefs.remove(_key(userId, 'destination_id'));
+      }
+      await _saveOptional(
+        prefs,
+        _key(userId, 'destination_label'),
+        value.destinationLabel,
+      );
 
       await _syncToBackend(userId, value);
     } catch (_) {
@@ -113,6 +129,13 @@ class AddressStore {
         alamat: value.address,
         latitude: value.latitude!,
         longitude: value.longitude!,
+        village: value.village,
+        district: value.district,
+        city: value.city,
+        province: value.province,
+        postalCode: value.postalCode,
+        destinationId: value.destinationId,
+        destinationLabel: value.destinationLabel,
       );
     } catch (_) {
       // Gagal sinkronisasi ke backend tidak menghalangi penggunaan lokal.
