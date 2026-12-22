@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +11,10 @@ import '../widgets/status/inline_banner.dart';
 import '../widgets/app/morph_action_button.dart';
 import '../widgets/motion/spring_press.dart';
 import '../widgets/motion/staggered_entrance.dart';
+
+const _demoAdminEmail = 'Admin@tokotani.com';
+const _demoCustomerEmail = 'User@tokotani.com';
+const _demoPassword = 'password';
 
 class LoginPage extends StatelessWidget {
   const LoginPage({super.key});
@@ -109,6 +114,7 @@ class _LoginViewState extends State<_LoginView> {
                                 auth: auth,
                                 onTogglePassword: form.togglePasswordVisibility,
                                 onToggleMode: form.toggleMode,
+                                onUseDemoCredentials: _useDemoCredentials,
                                 onSubmit: _submit,
                               ),
                             ),
@@ -124,6 +130,17 @@ class _LoginViewState extends State<_LoginView> {
         ],
       ),
       backgroundColor: palette.background,
+    );
+  }
+
+  void _useDemoCredentials(String email, String password) {
+    _email.value = TextEditingValue(
+      text: email,
+      selection: TextSelection.collapsed(offset: email.length),
+    );
+    _password.value = TextEditingValue(
+      text: password,
+      selection: TextSelection.collapsed(offset: password.length),
     );
   }
 }
@@ -205,6 +222,7 @@ class _LoginForm extends StatelessWidget {
     required this.auth,
     required this.onTogglePassword,
     required this.onToggleMode,
+    required this.onUseDemoCredentials,
     required this.onSubmit,
   });
 
@@ -218,6 +236,7 @@ class _LoginForm extends StatelessWidget {
   final AuthProvider auth;
   final VoidCallback onTogglePassword;
   final VoidCallback onToggleMode;
+  final void Function(String email, String password) onUseDemoCredentials;
   final Future<bool> Function() onSubmit;
 
   static final RegExp _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
@@ -365,6 +384,40 @@ class _LoginForm extends StatelessWidget {
                     validator: (value) => value != passwordController.text
                         ? 'Kata sandi tidak sama'
                         : null,
+                  ),
+                ],
+                if (!registerMode && kDebugMode) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    'Akun demo non-production',
+                    style: text.bodySmall?.copyWith(
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      OutlinedButton.icon(
+                        key: const ValueKey('demo-admin-login'),
+                        onPressed: () => onUseDemoCredentials(
+                          _demoAdminEmail,
+                          _demoPassword,
+                        ),
+                        icon: const Icon(Icons.admin_panel_settings_outlined),
+                        label: const Text('Isi Admin'),
+                      ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('demo-customer-login'),
+                        onPressed: () => onUseDemoCredentials(
+                          _demoCustomerEmail,
+                          _demoPassword,
+                        ),
+                        icon: const Icon(Icons.person_outline_rounded),
+                        label: const Text('Isi Pelanggan'),
+                      ),
+                    ],
                   ),
                 ],
                 const SizedBox(height: AppSpacing.xxl),

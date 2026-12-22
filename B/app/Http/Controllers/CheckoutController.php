@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\RajaOngkirException;
+use App\Jobs\DeliverOrderSimulation;
 use App\Models\AppNotification;
 use App\Models\Cart;
 use App\Models\Courier;
@@ -11,6 +12,7 @@ use App\Models\PaymentMethod;
 use App\Models\PaymentTransaction;
 use App\Models\Product;
 use App\Services\PaymentService;
+use App\Services\DeliveryTrackingService;
 use App\Services\ShippingService;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
@@ -26,6 +28,7 @@ class CheckoutController extends Controller
     public function __construct(
         private readonly ShippingService $shipping,
         private readonly PaymentService $payments,
+        private readonly DeliveryTrackingService $tracking,
     ) {}
 
     private function jsonResponse($status, $code, $message, $data = null, $errors = null, $meta = null)
@@ -49,6 +52,16 @@ class CheckoutController extends Controller
     private function getCustomerId(Request $request): int
     {
         return (int) $request->user()->id;
+    }
+
+    private function dispatchDeliverySimulation(Order $order): void
+    {
+        if (! Config::get('delivery.enabled', true)) {
+            return;
+        }
+
+        $seconds = max(1, (int) Config::get('delivery.seconds', 5));
+        DeliverOrderSimulation::dispatch($order->id)->delay(now()->addSeconds($seconds));
     }
 
     /**
@@ -183,6 +196,52 @@ class CheckoutController extends Controller
         );
     }
 
+    public function tracking(Request $request, int $id)
+    {
+        if (! Config::get('delivery.enabled', true)) {
+            return $this->jsonResponse('gagal', 409, 'Simulasi tracking tidak aktif.');
+        }
+
+        $result = DB::transaction(function () use ($id, $request) {
+            $order = Order::where('customer_id', $request->user()->id)
+                ->lockForUpdate()
+                ->find($id);
+
+            if (! $order) {
+                return ['error' => 'not_found'];
+            }
+
+            if (! in_array($order->status, ['dikirim', 'tiba', 'selesai'], true)) {
+                return ['error' => 'not_active'];
+            }
+
+            if ($order->latitude === null || $order->longitude === null || $order->dikirim_at === null) {
+                return ['error' => 'unavailable'];
+            }
+
+            return ['tracking' => $this->tracking->snapshot($order)];
+        });
+
+        if (($result['error'] ?? null) === 'not_found') {
+            return $this->jsonResponse('gagal', 404, 'Pesanan tidak ditemukan');
+        }
+
+        if (($result['error'] ?? null) === 'not_active') {
+            return $this->jsonResponse('gagal', 409, 'Tracking aktif setelah pesanan dikirim.');
+        }
+
+        if (($result['error'] ?? null) === 'unavailable') {
+            return $this->jsonResponse('gagal', 409, 'Data koordinat atau waktu pengiriman tidak tersedia.');
+        }
+
+        return $this->jsonResponse(
+            'sukses',
+            200,
+            'Informasi tracking berhasil diambil',
+            $result['tracking']
+        );
+    }
+
     public function updateStatus(Request $request, $id)
     {
         $order = Order::with(['items.product', 'courier', 'paymentMethod'])->find($id);
@@ -229,6 +288,9 @@ class CheckoutController extends Controller
                 if ($nextStatus === 'dibayar') {
                     $order->payment_status = 'lunas';
                 }
+                if ($nextStatus === 'dikirim' && $order->dikirim_at === null) {
+                    $order->dikirim_at = now();
+                }
                 if ($nextStatus === 'tiba' && $order->tiba_at === null) {
                     $order->tiba_at = now();
                 }
@@ -241,6 +303,10 @@ class CheckoutController extends Controller
             });
         } catch (HttpResponseException $e) {
             return $e->getResponse();
+        }
+
+        if ($nextStatus === 'dikirim') {
+            $this->dispatchDeliverySimulation($order);
         }
 
         return $this->jsonResponse(
@@ -321,33 +387,42 @@ class CheckoutController extends Controller
      */
     public function kirim(Request $request, $id)
     {
-        $order = Order::find($id);
+        try {
+            $order = DB::transaction(function () use ($id) {
+                $order = Order::lockForUpdate()->find($id);
 
-        if (! $order) {
-            return $this->jsonResponse('gagal', 404, 'Pesanan tidak ditemukan');
+                if (! $order) {
+                    abort($this->jsonResponse('gagal', 404, 'Pesanan tidak ditemukan'));
+                }
+
+                if ($order->status !== 'diproses') {
+                    abort($this->jsonResponse(
+                        'gagal',
+                        409,
+                        'Pesanan hanya dapat dikirim ketika statusnya diproses.'
+                    ));
+                }
+
+                if (! $order->canTransitionTo('dikirim')) {
+                    abort($this->jsonResponse('gagal', 409, 'Transisi status pesanan tidak diizinkan.'));
+                }
+
+                $order->status = 'dikirim';
+                $order->dikirim_at = now();
+                $order->save();
+
+                return $order->load(['items.product', 'courier', 'paymentMethod']);
+            });
+        } catch (HttpResponseException $e) {
+            return $e->getResponse();
         }
 
-        if ($order->status !== 'diproses') {
-            return $this->jsonResponse(
-                'gagal',
-                409,
-                'Pesanan hanya dapat dikirim ketika statusnya diproses.'
-            );
-        }
-
-        if (! $order->canTransitionTo('dikirim')) {
-            return $this->jsonResponse('gagal', 409, 'Transisi status pesanan tidak diizinkan.');
-        }
-
-        $order->update([
-            'status' => 'dikirim',
-            'dikirim_at' => now(),
-        ]);
+        $this->dispatchDeliverySimulation($order);
 
         return $this->jsonResponse(
             'sukses',
             200,
-            'Pesanan berhasil ditandai dikirim.',
+            'Pesanan berhasil dikirim. Pengiriman akan tiba dalam simulasi.',
             $order->load(['items.product', 'courier', 'paymentMethod'])
         );
     }
@@ -1222,7 +1297,7 @@ class CheckoutController extends Controller
      * Lini masa pelacakan dari status dan waktu nyata di backend. Tidak ada
      * klaim pelacakan GPS kurir real-time karena API kurir belum tersedia.
      */
-    public function tracking(Request $request, $id)
+    public function trackingHistory(Request $request, $id)
     {
         $order = Order::with(['items.product', 'courier', 'paymentMethod', 'latestPayment'])
             ->where('customer_id', (int) $request->user()->id)
