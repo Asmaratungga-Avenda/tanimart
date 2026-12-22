@@ -10,6 +10,7 @@ import '../models/cart_item.dart';
 import '../models/category.dart' as category_model;
 import '../models/courier.dart';
 import '../models/destination_resolution.dart';
+import '../models/delivery_tracking.dart';
 import '../models/notification.dart';
 import '../models/order.dart';
 import '../models/order_documentation.dart';
@@ -1010,6 +1011,21 @@ class ApiService {
       final body = _decodeResponse(response);
       final data = _extractData(body);
       return OrderModel.fromJson(_requireMap(data, 'pesanan'));
+    } catch (e) {
+      throw _handleNetworkError(e);
+    }
+  }
+
+  /// GET /api/pesanan/{id}/tracking.
+  static Future<DeliveryTrackingModel> getDeliveryTracking(int id) async {
+    try {
+      final response = await _send('GET', '/pesanan/$id/tracking');
+      final data = _requireMap(_extractData(response), 'tracking pengiriman');
+      final tracking = DeliveryTrackingModel.fromJson(data);
+      if (tracking.orderId != id || tracking.status.isEmpty) {
+        throw _invalidResponse('tracking pengiriman');
+      }
+      return tracking;
     } catch (e) {
       throw _handleNetworkError(e);
     }

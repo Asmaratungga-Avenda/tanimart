@@ -8,7 +8,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class DeliverOrderSimulation implements ShouldQueue
@@ -31,29 +31,49 @@ class DeliverOrderSimulation implements ShouldQueue
             return;
         }
 
-        $order = Order::find($this->orderId);
+        DB::transaction(function (): void {
+            $order = Order::whereKey($this->orderId)->lockForUpdate()->first();
 
-        if (! $order) {
-            Log::warning('DeliverOrderSimulation: order not found', ['order_id' => $this->orderId]);
-            return;
-        }
+            if (! $order) {
+                Log::warning('DeliverOrderSimulation: order not found', ['order_id' => $this->orderId]);
+                return;
+            }
 
-        // Hanya terapkan simulasi jika order masih berstatus dikirim.
-        if ($order->status !== 'dikirim') {
-            Log::info('DeliverOrderSimulation: order tidak dalam status dikirim, dilewati', [
+            if ($order->status !== 'dikirim') {
+                Log::info('DeliverOrderSimulation: order tidak dalam status dikirim, dilewati', [
+                    'order_id' => $this->orderId,
+                    'status' => $order->status,
+                ]);
+                return;
+            }
+
+            if ($order->dikirim_at === null) {
+                Log::warning('DeliverOrderSimulation: waktu mulai pengiriman tidak tersedia', [
+                    'order_id' => $this->orderId,
+                ]);
+                return;
+            }
+
+            $durationSeconds = max(1, (int) config('delivery.seconds', 5));
+            $estimatedArrivalAt = $order->dikirim_at->copy()->addSeconds($durationSeconds);
+            if (now()->lt($estimatedArrivalAt)) {
+                Log::info('DeliverOrderSimulation: durasi pengiriman belum selesai', [
+                    'order_id' => $this->orderId,
+                ]);
+                return;
+            }
+
+            if (! $order->canTransitionTo('tiba')) {
+                return;
+            }
+
+            $order->status = 'tiba';
+            $order->tiba_at = $order->tiba_at ?? $estimatedArrivalAt;
+            $order->save();
+
+            Log::info('DeliverOrderSimulation: order berubah menjadi tiba', [
                 'order_id' => $this->orderId,
-                'status' => $order->status,
             ]);
-            return;
-        }
-
-        $order->update([
-            'status' => 'tiba',
-            'tiba_at' => Carbon::now(),
-        ]);
-
-        Log::info('DeliverOrderSimulation: order berubah menjadi tiba', [
-            'order_id' => $this->orderId,
-        ]);
+        });
     }
 }
