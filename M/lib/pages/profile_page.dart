@@ -1,23 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/config/api_config.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/utils/ui.dart';
+import '../models/photo_upload.dart';
 import '../providers/auth_provider.dart';
 import '../providers/navigation_provider.dart';
 import '../providers/theme_provider.dart';
+import '../services/photo_service.dart';
 import '../widgets/app/app_card.dart';
 import '../widgets/app/app_logo.dart';
 import '../widgets/motion/spring_press.dart';
 import '../widgets/motion/staggered_entrance.dart';
+import '../widgets/photo_feedback.dart';
+import '../widgets/product/product_image.dart';
 
-/// Akun: identitas pelanggan, pintasan pesanan, pilihan tema, dan keluar.
-class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key});
+/// Akun: identitas pelanggan, foto profil, pintasan pesanan, tema, dan keluar.
+class ProfilePage extends StatefulWidget {
+  const ProfilePage({super.key, this.photoSelector});
 
-  Future<void> _logout(BuildContext context) async {
+  final PhotoSelector? photoSelector;
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  bool _pickingAvatar = false;
+
+  Future<void> _logout() async {
     final auth = context.read<AuthProvider>();
+    if (auth.isAvatarBusy) return;
     final nav = context.read<NavigationProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final ok = await confirmDialog(
@@ -41,6 +56,77 @@ class ProfilePage extends StatelessWidget {
     }
   }
 
+  Future<void> _pickAvatar() async {
+    final auth = context.read<AuthProvider>();
+    if (_pickingAvatar || auth.isAvatarBusy) return;
+    final selector = widget.photoSelector ?? context.read<PhotoSelector>();
+    _pickingAvatar = true;
+    try {
+      final source = await showPhotoSourceSheet(
+        context,
+        title: 'Perbarui Foto Profil',
+      );
+      if (!mounted || source == null) return;
+
+      List<PhotoUpload> photos;
+      try {
+        photos = await selector.pickAndPrepare(source, limit: 1);
+      } on PhotoException catch (error) {
+        if (mounted) await showPhotoException(context, error);
+        return;
+      } catch (_) {
+        if (mounted) {
+          await showPhotoException(
+            context,
+            const PhotoException(
+              PhotoErrorKind.unknown,
+              'Foto profil belum dapat dipilih. Silakan coba lagi.',
+            ),
+          );
+        }
+        return;
+      }
+      if (!mounted || photos.isEmpty) return;
+
+      final confirmed = await showPhotoPreviewDialog(
+        context,
+        photos: photos,
+        title: 'Pratinjau Foto Profil',
+        confirmLabel: 'Simpan Foto',
+      );
+      if (!mounted || !confirmed) return;
+
+      final error = await auth.updateAvatar(photos.first);
+      if (!mounted) return;
+      if (error != null) {
+        showAppSnack(context, error, error: true);
+      } else {
+        showAppSnack(context, 'Foto profil berhasil diperbarui.');
+      }
+    } finally {
+      _pickingAvatar = false;
+    }
+  }
+
+  Future<void> _removeAvatar(AuthProvider auth) async {
+    if (_pickingAvatar || auth.isAvatarBusy) return;
+    final ok = await confirmDialog(
+      context,
+      title: 'Hapus foto profil?',
+      message: 'Foto profil akan dihapus dan diganti dengan inisial nama Anda.',
+      confirmLabel: 'Hapus',
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    final error = await auth.deleteAvatar();
+    if (!mounted) return;
+    if (error != null) {
+      showAppSnack(context, error, error: true);
+    } else {
+      showAppSnack(context, 'Foto profil berhasil dihapus.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
@@ -49,6 +135,9 @@ class ProfilePage extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final name = auth.displayName;
     final initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
+    final hasAvatar = auth.avatarUrl != null;
+    final resolvedAvatar = ApiConfig.resolveMedia(auth.avatarUrl);
+    final avatarBusy = auth.isAvatarBusy;
 
     return Scaffold(
       body: SafeArea(
@@ -76,19 +165,88 @@ class ProfilePage extends StatelessWidget {
               playKey: 'profile-header',
               child: Row(
                 children: [
-                  Container(
-                    width: 66,
-                    height: 66,
-                    decoration: BoxDecoration(
-                      color: p.brand,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      initial,
-                      style: text.headlineSmall?.copyWith(
-                        color: p.onBrand,
-                        fontWeight: FontWeight.w700,
+                  Semantics(
+                    button: true,
+                    enabled: !avatarBusy,
+                    label: hasAvatar
+                        ? 'Ganti foto profil'
+                        : 'Tambah foto profil',
+                    child: Material(
+                      type: MaterialType.transparency,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: avatarBusy ? null : _pickAvatar,
+                        child: SizedBox(
+                          width: 74,
+                          height: 74,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: p.brand,
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  initial,
+                                  style: text.headlineSmall?.copyWith(
+                                    color: p.onBrand,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              ClipOval(
+                                child: ProductImage(
+                                  url: resolvedAvatar,
+                                  cacheWidth: 220,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                              if (avatarBusy)
+                                Positioned.fill(
+                                  child: ClipOval(
+                                    child: ColoredBox(
+                                      color: p.surface.withValues(alpha: 0.68),
+                                      child: Center(
+                                        child: SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.2,
+                                            color: p.brandText,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    color: p.brand,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: p.surface,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.photo_camera_outlined,
+                                    size: 14,
+                                    color: p.onBrand,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -119,6 +277,37 @@ class ProfilePage extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                OutlinedButton.icon(
+                  key: const Key('profile-avatar-edit'),
+                  onPressed: avatarBusy ? null : _pickAvatar,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  icon: const Icon(Icons.photo_camera_outlined, size: 17),
+                  label: Text(hasAvatar ? 'Ganti Foto' : 'Tambah Foto Profil'),
+                ),
+                if (hasAvatar)
+                  OutlinedButton.icon(
+                    key: const Key('profile-avatar-delete'),
+                    onPressed: avatarBusy ? null : () => _removeAvatar(auth),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      foregroundColor: p.danger,
+                      backgroundColor: p.dangerSoft,
+                      side: BorderSide(color: p.dangerSoft),
+                    ),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                    label: const Text('Hapus Foto'),
+                  ),
+              ],
             ),
             const SizedBox(height: AppSpacing.xxl),
             Row(
@@ -260,7 +449,7 @@ class ProfilePage extends StatelessWidget {
               child: SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: () => _logout(context),
+                  onPressed: auth.isAvatarBusy ? null : () => _logout(),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: p.danger,
                     side: BorderSide(color: p.dangerSoft),

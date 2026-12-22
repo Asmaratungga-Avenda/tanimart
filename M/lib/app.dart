@@ -14,6 +14,7 @@ import 'providers/order_provider.dart';
 import 'providers/payment_provider.dart';
 import 'providers/product_provider.dart';
 import 'providers/theme_provider.dart';
+import 'services/photo_service.dart';
 import 'widgets/app/app_button.dart';
 import 'widgets/status/state_views.dart';
 
@@ -52,6 +53,7 @@ class TaniMartApp extends StatelessWidget {
           update: (_, auth, payment) => payment!..bindUser(auth.userId),
         ),
         ChangeNotifierProvider(create: (_) => NotificationProvider()),
+        Provider<PhotoSelector>(create: (_) => PhotoService()),
       ],
       child: _AppView(home: home),
     );

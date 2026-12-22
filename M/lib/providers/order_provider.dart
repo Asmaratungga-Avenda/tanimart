@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import '../core/cache/hive_service.dart';
 import '../models/order.dart';
+import '../models/order_documentation.dart';
+import '../models/photo_upload.dart';
 import '../services/api_service.dart';
 
 /// Riwayat dan rincian pesanan, seluruhnya dari server.
@@ -23,6 +25,11 @@ class OrderProvider extends ChangeNotifier {
   final Set<int> _loadingDetailIds = <int>{};
   final Set<int> _busyOrderIds = <int>{};
   final Map<int, String> _detailErrors = <int, String>{};
+  final Map<int, List<OrderDocumentation>> _documentations =
+      <int, List<OrderDocumentation>>{};
+  final Set<int> _loadingDocumentationIds = <int>{};
+  final Set<int> _uploadingDocumentationIds = <int>{};
+  final Map<int, String> _documentationErrors = <int, String>{};
 
   List<OrderModel> get orders => _orders;
   bool get isLoading => _isLoading;
@@ -36,6 +43,13 @@ class OrderProvider extends ChangeNotifier {
   String? detailError(int id) => _detailErrors[id];
   bool isLoadingDetail(int id) => _loadingDetailIds.contains(id);
   bool isBusy(int id) => _busyOrderIds.contains(id);
+  List<OrderDocumentation> documentations(int orderId) =>
+      _documentations[orderId] ?? const <OrderDocumentation>[];
+  bool isLoadingDocumentations(int orderId) =>
+      _loadingDocumentationIds.contains(orderId);
+  bool isUploadingDocumentations(int orderId) =>
+      _uploadingDocumentationIds.contains(orderId);
+  String? documentationError(int orderId) => _documentationErrors[orderId];
 
   void bindUser(int? userId) {
     if (userId == _userId) return;
@@ -52,6 +66,10 @@ class OrderProvider extends ChangeNotifier {
     _loadingDetailIds.clear();
     _busyOrderIds.clear();
     _detailErrors.clear();
+    _documentations.clear();
+    _loadingDocumentationIds.clear();
+    _uploadingDocumentationIds.clear();
+    _documentationErrors.clear();
     unawaited(HiveCacheService.instance.clearOrders());
   }
 
@@ -128,6 +146,65 @@ class OrderProvider extends ChangeNotifier {
       notifyListeners();
     }
     return error;
+  }
+
+  /// Memuat daftar foto dokumentasi milik pesanan.
+  Future<String?> loadDocumentations(int orderId) async {
+    if (_loadingDocumentationIds.contains(orderId)) return null;
+    _loadingDocumentationIds.add(orderId);
+    _documentationErrors.remove(orderId);
+    notifyListeners();
+    String? error;
+    try {
+      final docs = await ApiService.getOrderDocumentations(orderId);
+      docs.sort((a, b) => a.id.compareTo(b.id));
+      _documentations[orderId] = docs;
+    } on ApiException catch (e) {
+      error = e.message;
+    } catch (_) {
+      error = 'Dokumentasi pesanan belum dapat dimuat. Silakan coba lagi.';
+    } finally {
+      _loadingDocumentationIds.remove(orderId);
+      if (error != null) _documentationErrors[orderId] = error;
+      notifyListeners();
+    }
+    return error;
+  }
+
+  /// Mengunggah satu atau beberapa foto dokumentasi sekaligus.
+  Future<String?> uploadDocumentations(
+    int orderId,
+    List<PhotoUpload> photos,
+  ) async {
+    if (_uploadingDocumentationIds.contains(orderId)) {
+      return 'Unggahan dokumentasi masih berlangsung.';
+    }
+    if (photos.isEmpty) return 'Pilih minimal satu foto dokumentasi.';
+    _uploadingDocumentationIds.add(orderId);
+    notifyListeners();
+    try {
+      final uploaded = await ApiService.uploadOrderDocumentations(
+        orderId,
+        photos,
+      );
+      final merged = List<OrderDocumentation>.of(documentations(orderId));
+      for (final doc in uploaded) {
+        if (!merged.any((existing) => existing.id == doc.id)) {
+          merged.add(doc);
+        }
+      }
+      merged.sort((a, b) => a.id.compareTo(b.id));
+      _documentations[orderId] = merged;
+      _documentationErrors.remove(orderId);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Dokumentasi pesanan belum dapat diunggah. Silakan coba lagi.';
+    } finally {
+      _uploadingDocumentationIds.remove(orderId);
+      notifyListeners();
+    }
   }
 
   /// Menyimpan pesanan baru (misalnya hasil checkout) tanpa request tambahan.
