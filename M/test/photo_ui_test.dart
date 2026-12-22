@@ -534,6 +534,55 @@ void main() {
       expect(auth.avatarUrl, '/storage/avatars/7/baru.png');
       expect(find.text('Foto profil berhasil diperbarui.'), findsOneWidget);
     });
+
+    testWidgets('menghapus avatar dari halaman profil utama', (tester) async {
+      var deleteCalls = 0;
+      String? currentAvatar = '/storage/avatars/7/lama.png';
+      ApiService.httpClient = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path == '/api/auth/me') {
+          return jsonResponse({
+            'status': 'sukses',
+            'data': {'user': userJson(avatarUrl: currentAvatar)},
+          });
+        }
+        if (request.method == 'GET' && request.url.path == '/api/addresses') {
+          return jsonResponse({'status': 'sukses', 'data': const []});
+        }
+        if (request.method == 'DELETE' &&
+            request.url.path == '/api/profile/avatar') {
+          deleteCalls++;
+          currentAvatar = null;
+          return jsonResponse({
+            'status': 'sukses',
+            'data': {'user': userJson(avatarUrl: currentAvatar)},
+          });
+        }
+        fail('Unexpected request ${request.method} ${request.url.path}');
+      });
+
+      final auth = await pumpActiveProfile(
+        tester,
+        client: ApiService.httpClient as MockClient,
+        selector: FakePhotoSelector(),
+      );
+
+      await tester.tap(find.byKey(const Key('active-profile-avatar-edit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hapus Foto Profil'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hapus foto profil?'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+      await tester.pumpAndSettle();
+
+      expect(deleteCalls, 1);
+      expect(auth.avatarUrl, isNull);
+      expect(find.text('Foto profil berhasil dihapus.'), findsOneWidget);
+      expect(
+        find.byKey(const Key('active-profile-avatar-edit')),
+        findsOneWidget,
+      );
+    });
   });
 
   group('OrderDetailPage dokumentasi', () {

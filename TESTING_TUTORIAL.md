@@ -6,9 +6,10 @@ Status verifikasi terakhir (22 Desember 2026):
 
 | Pemeriksaan | Perintah | Hasil |
 | --- | --- | --- |
-| Backend | `php artisan test` di `B/` | 212 lulus, 1.669 assertion |
-| Flutter | `flutter test` di `M/` | 134 lulus |
+| Backend | `php artisan test` di `B/` | 218 lulus, 1.700 assertion |
+| Flutter | `flutter test` di `M/` | 135 lulus |
 | Analisis statis | `flutter analyze` di `M/` | 1 info penamaan file lama (`halamanProfil.dart`), tanpa error |
+| Build Android debug | `flutter build apk --debug` di `M/` | Berhasil (`app-debug.apk`) |
 
 ## 1. Strategi pengujian
 
