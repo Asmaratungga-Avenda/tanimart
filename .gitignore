@@ -7,3 +7,6 @@ skills-lock.json
 Setup/
 Deploy-TaniMart-VPS2
 /B/backup/tanimart-public.tar.gz
+
+# Local project requirements
+/PRD_TaniMart_Offline_First.md

@@ -17,6 +17,8 @@ class NotificationProvider extends ChangeNotifier {
   String? _errorMessage;
   int _loadSeq = 0;
   bool _isOffline = false;
+  bool _isMarkingAll = false;
+  final Set<int> _markingIds = <int>{};
 
   List<NotificationItem> get items => _items;
 
@@ -28,6 +30,8 @@ class NotificationProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get isOffline => _isOffline;
   bool get isEmpty => _items.isEmpty;
+  bool get isMarkingAll => _isMarkingAll;
+  bool isMarking(int id) => _markingIds.contains(id);
 
   /// Muat notifikasi: cache dulu, lalu server (stale-while-revalidate).
   Future<void> loadIfStale({Duration maxAge = const Duration(minutes: 5)}) async {
@@ -64,18 +68,16 @@ class NotificationProvider extends ChangeNotifier {
       final result = await ApiService.getNotifications();
       if (seq != _loadSeq) return null;
 
-      final notifications = List<Map<String, dynamic>>.from(
-        (result['notifications'] as List).map((e) => e as Map<String, dynamic>),
+      final notifications = List<NotificationItem>.from(
+        result['notifications'] as List,
       );
-      _items = notifications
-          .map((e) => NotificationItem.fromJson(e))
-          .toList();
+      _items = notifications;
       _hasLoaded = true;
       _isOffline = false;
 
       // Simpan ke cache Hive (tidak menyimpan data sensitif pembayaran)
       await HiveCacheService.instance.setNotifications(
-        notifications.map((e) => Map<String, dynamic>.from(e)).toList(),
+        notifications.map((e) => e.toJson()).toList(),
       );
     } on ApiException catch (e) {
       if (seq != _loadSeq) return null;
@@ -105,15 +107,18 @@ class NotificationProvider extends ChangeNotifier {
     return error;
   }
 
-  /// Tandai notifikasi sebagai dibaca.
+  /// Tandai satu notifikasi sebagai sudah dibaca.
   ///
-  /// Saat offline ditandai sebagai intent lokal; sinkronisasi terjadi
-  /// saat aplikasi online kembali.
-  Future<void> markAsRead(int id) async {
+  /// Melakukan rollback ke status sebelumnya bila request gagal/timeout dan
+  /// mencegah request ganda untuk id yang sama.
+  Future<String?> markAsRead(int id) async {
     final index = _items.indexWhere((n) => n.id == id);
-    if (index == -1) return;
+    if (index == -1) return null;
 
     final original = _items[index];
+    if (original.isRead || _markingIds.contains(id)) return null;
+
+    final previousItems = _items;
     final updated = NotificationItem(
       id: original.id,
       title: original.title,
@@ -124,23 +129,39 @@ class NotificationProvider extends ChangeNotifier {
       createdAt: original.createdAt,
     );
 
+    _markingIds.add(id);
     _items = [..._items]..[index] = updated;
     notifyListeners();
 
+    String? error;
     try {
       await ApiService.markNotificationRead(id);
+      await HiveCacheService.instance.setNotifications(
+        _items.map((n) => n.toJson()).toList(),
+      );
+    } on ApiException catch (e) {
+      _items = previousItems;
+      error = e.message;
     } catch (_) {
-      // Saat gagal (offline), tetap tampilkan sebagai dibaca secara lokal.
-      // Sinkronisasi akan terjadi saat online kembali melalui loadNotifications.
+      _items = previousItems;
+      error = 'Gagal menandai notifikasi. Periksa koneksi Anda.';
+    } finally {
+      _markingIds.remove(id);
+      notifyListeners();
     }
+    return error;
   }
 
-  /// Tandai semua sebagai dibaca.
-  Future<void> markAllAsRead() async {
-    if (_items.isEmpty) return;
+  /// Tandai semua notifikasi sebagai sudah dibaca melalui satu endpoint bulk.
+  ///
+  /// Melakukan rollback bila request gagal/timeout dan mencegah request ganda.
+  Future<String?> markAllAsRead() async {
+    if (_isMarkingAll || _items.isEmpty) return null;
     final unread = _items.where((n) => !n.isRead).toList();
-    if (unread.isEmpty) return;
+    if (unread.isEmpty) return null;
 
+    final previousItems = _items;
+    _isMarkingAll = true;
     _items = _items.map((n) {
       if (n.isRead) return n;
       return NotificationItem(
@@ -155,13 +176,23 @@ class NotificationProvider extends ChangeNotifier {
     }).toList();
     notifyListeners();
 
-    for (final n in unread) {
-      try {
-        await ApiService.markNotificationRead(n.id);
-      } catch (_) {
-        // Lewati error offline
-      }
+    String? error;
+    try {
+      await ApiService.markAllNotificationsRead();
+      await HiveCacheService.instance.setNotifications(
+        _items.map((n) => n.toJson()).toList(),
+      );
+    } on ApiException catch (e) {
+      _items = previousItems;
+      error = e.message;
+    } catch (_) {
+      _items = previousItems;
+      error = 'Gagal menandai semua notifikasi. Periksa koneksi Anda.';
+    } finally {
+      _isMarkingAll = false;
+      notifyListeners();
     }
+    return error;
   }
 
   /// Hapus cache notifikasi saat logout agar data akun tidak bocor.
@@ -169,6 +200,8 @@ class NotificationProvider extends ChangeNotifier {
     _items = const [];
     _hasLoaded = false;
     _errorMessage = null;
+    _isMarkingAll = false;
+    _markingIds.clear();
     await HiveCacheService.instance.clearNotifications();
     notifyListeners();
   }

@@ -202,6 +202,7 @@ class _CartPageState extends State<CartPage> {
                     children: [
                       SelectCheckbox(
                         selected: cart.isAllSelected,
+                        indeterminate: cart.isPartiallySelected,
                         enabled: cart.hasSelectableItems && !cart.isMutating,
                         label: 'Pilih semua produk',
                         onTap: () => cart.isAllSelected

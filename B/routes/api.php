@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+    Route::post('/google', [AuthController::class, 'google'])->middleware('throttle:10,1');
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::post('/logout', [AuthController::class, 'logout']);
@@ -53,6 +54,7 @@ Route::middleware('auth:sanctum')->prefix('profile')->group(function () {
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/addresses', [AddressController::class, 'index']);
     Route::post('/addresses', [AddressController::class, 'store']);
+    Route::put('/addresses/{id}', [AddressController::class, 'update']);
     Route::delete('/addresses/{id}', [AddressController::class, 'destroy']);
     Route::get('/shipping/status', [ShippingController::class, 'status']);
     Route::get('/shipping/destinations', [ShippingController::class, 'destinations'])->middleware('throttle:30,1');
@@ -97,6 +99,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/produk/{id}/rating', [ProductRatingController::class, 'store'])->middleware('throttle:30,1');
 
     Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead']);
     Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead']);
 
     Route::middleware('admin')->group(function () {

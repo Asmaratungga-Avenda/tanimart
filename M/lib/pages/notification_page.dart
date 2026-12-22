@@ -38,9 +38,17 @@ class _NotificationPageState extends State<NotificationPage> {
     if (error != null) showAppSnack(context, error, error: true);
   }
 
-  void _markAsRead(NotificationItem item) {
+  Future<void> _markAsRead(NotificationItem item) async {
     if (item.isRead) return;
-    context.read<NotificationProvider>().markAsRead(item.id);
+    final error = await context.read<NotificationProvider>().markAsRead(item.id);
+    if (!mounted) return;
+    if (error != null) showAppSnack(context, error, error: true);
+  }
+
+  Future<void> _markAllAsRead() async {
+    final error = await context.read<NotificationProvider>().markAllAsRead();
+    if (!mounted) return;
+    if (error != null) showAppSnack(context, error, error: true);
   }
 
   @override
@@ -55,7 +63,9 @@ class _NotificationPageState extends State<NotificationPage> {
         actions: [
           if (notif.hasLoaded && notif.unreadCount > 0)
             TextButton(
-              onPressed: notif.isLoading ? null : () => notif.markAllAsRead(),
+              onPressed: (notif.isLoading || notif.isMarkingAll)
+                  ? null
+                  : _markAllAsRead,
               child: const Text('Tandai Semua Dibaca'),
             ),
         ],

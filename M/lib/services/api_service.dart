@@ -236,6 +236,13 @@ class ApiService {
     return _storeAuthResponse(response);
   }
 
+  static Future<Map<String, dynamic>> loginWithGoogle(String idToken) async {
+    final response = await _send('POST', '/auth/google', {
+      'id_token': idToken.trim(),
+    });
+    return _storeAuthResponse(response);
+  }
+
   static Future<Map<String, dynamic>> register(
     String name,
     String email,
@@ -1291,6 +1298,10 @@ class ApiService {
 
   static Future<void> markNotificationRead(int id) async {
     await _send('PATCH', '/notifications/$id/read');
+  }
+
+  static Future<void> markAllNotificationsRead() async {
+    await _send('PATCH', '/notifications/read-all');
   }
 
   // =========================================================================

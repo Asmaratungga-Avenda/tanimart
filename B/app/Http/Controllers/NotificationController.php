@@ -86,4 +86,23 @@ class NotificationController extends Controller
             $notification->toApiArray(),
         );
     }
+
+    public function markAllRead(Request $request)
+    {
+        $userId = (int) $request->user()->id;
+
+        $updated = AppNotification::where('user_id', $userId)
+            ->where('is_read', false)
+            ->update(['is_read' => true]);
+
+        return $this->jsonResponse(
+            'sukses',
+            200,
+            'Semua notifikasi ditandai sudah dibaca',
+            ['updated_count' => $updated],
+            null,
+            null,
+            0,
+        );
+    }
 }

@@ -10,12 +10,14 @@ class SelectCheckbox extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onTap,
+    this.indeterminate = false,
     this.enabled = true,
     this.label,
     this.size = 24,
   });
 
   final bool selected;
+  final bool indeterminate;
   final VoidCallback onTap;
   final bool enabled;
   final String? label;
@@ -25,8 +27,10 @@ class SelectCheckbox extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final active = enabled;
+    final filled = selected || indeterminate;
     return Semantics(
-      checked: selected,
+      checked: indeterminate ? null : selected,
+      mixed: indeterminate,
       enabled: enabled,
       label: label,
       child: InkResponse(
@@ -40,13 +44,13 @@ class SelectCheckbox extends StatelessWidget {
           height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: selected
+            color: filled
                 ? p.brand
                 : active
                 ? p.card
                 : p.sunken,
             border: Border.all(
-              color: selected
+              color: filled
                   ? p.brand
                   : active
                   ? p.textSecondary.withValues(alpha: 0.5)
@@ -64,6 +68,13 @@ class SelectCheckbox extends StatelessWidget {
                 ? Icon(
                     Icons.check_rounded,
                     key: const ValueKey<String>('checked'),
+                    size: size * 0.68,
+                    color: p.onBrand,
+                  )
+                : indeterminate
+                ? Icon(
+                    Icons.remove_rounded,
+                    key: const ValueKey<String>('indeterminate'),
                     size: size * 0.68,
                     color: p.onBrand,
                   )

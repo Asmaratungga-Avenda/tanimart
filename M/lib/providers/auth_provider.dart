@@ -83,6 +83,9 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> signIn(String email, String password) =>
       _authenticate(() => ApiService.login(email, password));
 
+  Future<bool> signInWithGoogle(String idToken) =>
+      _authenticate(() => ApiService.loginWithGoogle(idToken));
+
   Future<bool> register(String name, String email, String password) =>
       _authenticate(() => ApiService.register(name, email, password));
 

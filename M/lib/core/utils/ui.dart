@@ -19,6 +19,9 @@ void showAppSnack(
     ..showSnackBar(
       SnackBar(
         backgroundColor: error ? scheme.error : null,
+        duration: const Duration(seconds: 4),
+        showCloseIcon: true,
+        behavior: SnackBarBehavior.floating,
         content: Text(
           message,
           style: error ? textStyle?.copyWith(color: scheme.onError) : null,

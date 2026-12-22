@@ -70,6 +70,9 @@ class CartProvider extends ChangeNotifier {
         selectable.every((item) => _selectedIds.contains(item.id));
   }
 
+  /// True ketika sebagian (tidak semua) produk yang tersedia dipilih.
+  bool get isPartiallySelected => hasSelection && !isAllSelected;
+
   void toggleSelection(int cartId) {
     final item = _items.where((row) => row.id == cartId).firstOrNull;
     if (item == null || item.isOutOfStock) return;
