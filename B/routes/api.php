@@ -38,6 +38,8 @@ Route::middleware('throttle:120,1')->group(function () {
     Route::get('/banner', [ProductController::class, 'banners']);
     Route::get('/kategori', [ProductController::class, 'categories']);
     Route::get('/categories', [ProductController::class, 'categories']);
+    Route::get('/products', [ProductController::class, 'index']);
+    Route::get('/products/{id}', [ProductController::class, 'show']);
     Route::get('/produk', [ProductController::class, 'index']);
     Route::get('/produk/{id}/rating', [ProductRatingController::class, 'index']);
     Route::get('/produk/{id}', [ProductController::class, 'show']);

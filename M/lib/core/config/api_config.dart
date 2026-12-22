@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 
 /// Satu-satunya sumber konfigurasi koneksi ke Laravel API.
 ///
@@ -12,6 +12,7 @@ class ApiConfig {
   const ApiConfig._();
 
   static const String _definedBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static const String _productionUrl = 'http://103.247.10.222/api';
   static const String _androidEmulatorUrl = 'http://10.0.2.2:8000/api';
   static const String _localUrl = 'http://127.0.0.1:8000/api';
 
@@ -26,6 +27,7 @@ class ApiConfig {
           ? defined.substring(0, defined.length - 1)
           : defined;
     }
+    if (kReleaseMode) return _productionUrl;
     if (kIsWeb) return _localUrl;
     try {
       if (Platform.isAndroid) return _androidEmulatorUrl;
