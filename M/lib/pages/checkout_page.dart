@@ -37,7 +37,7 @@ import '../widgets/product/option_tile.dart';
 import '../helpers/product_asset_helper.dart';
 import '../widgets/status/state_views.dart';
 import 'location_picker_page.dart';
-import 'order_history_page.dart';
+import 'order_detail_page.dart';
 
 typedef _CartGate = ({
   bool hasLoaded,
@@ -732,7 +732,8 @@ class _CheckoutViewState extends State<_CheckoutView> {
     context.read<NavigationProvider>().select(AppTab.orders);
     await Navigator.of(context).pushReplacement(
       AppRoute<void>(
-        builder: (_) => const OrderHistoryPage(showBackButton: false),
+        builder: (_) =>
+            OrderDetailPage(orderId: order.id, initialOrder: order),
       ),
     );
   }

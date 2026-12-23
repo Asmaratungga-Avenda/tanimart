@@ -65,8 +65,11 @@ class _MorphActionButtonState extends State<MorphActionButton> {
     final handler = widget.onPressed;
     if (handler == null || !_active || _running) return;
 
+    final onSuccess = widget.onSuccess;
+    final successHold = widget.successHold;
+
     _running = true;
-    setState(() => _phase = _MorphPhase.loading);
+    if (mounted) setState(() => _phase = _MorphPhase.loading);
 
     var ok = false;
     try {
@@ -85,28 +88,24 @@ class _MorphActionButtonState extends State<MorphActionButton> {
       return;
     }
 
-    if (!mounted) {
-      _running = false;
-      return;
-    }
-
     if (!ok) {
-      setState(() => _phase = _MorphPhase.idle);
+      if (mounted) setState(() => _phase = _MorphPhase.idle);
       _running = false;
       return;
     }
 
-    setState(() => _phase = _MorphPhase.success);
-    await Future<void>.delayed(widget.successHold);
-    if (!mounted) {
-      _running = false;
-      return;
+    // Fase sukses hanya ditampilkan bila tombol masih terpasang. `onSuccess`
+    // tetap dipanggil meskipun tombol sudah dilepas dari tree (mis. daftar
+    // aksi berubah setelah aksi berhasil) agar alur lanjutan tidak hilang.
+    if (mounted) {
+      setState(() => _phase = _MorphPhase.success);
+      await Future<void>.delayed(successHold);
     }
 
     _running = false;
-    if (widget.onSuccess != null) {
-      widget.onSuccess!();
-    } else {
+    if (onSuccess != null) {
+      onSuccess();
+    } else if (mounted) {
       setState(() => _phase = _MorphPhase.idle);
     }
   }
