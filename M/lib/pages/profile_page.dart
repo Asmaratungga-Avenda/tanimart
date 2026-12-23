@@ -14,6 +14,7 @@ import '../widgets/app/app_card.dart';
 import '../widgets/app/app_logo.dart';
 import '../widgets/motion/spring_press.dart';
 import '../widgets/motion/staggered_entrance.dart';
+import '../widgets/photo_crop_dialog.dart';
 import '../widgets/photo_feedback.dart';
 import '../widgets/product/product_image.dart';
 
@@ -88,15 +89,10 @@ class _ProfilePageState extends State<ProfilePage> {
       }
       if (!mounted || photos.isEmpty) return;
 
-      final confirmed = await showPhotoPreviewDialog(
-        context,
-        photos: photos,
-        title: 'Pratinjau Foto Profil',
-        confirmLabel: 'Simpan Foto',
-      );
-      if (!mounted || !confirmed) return;
+      final cropped = await showAvatarCropDialog(context, photo: photos.first);
+      if (!mounted || cropped == null) return;
 
-      final error = await auth.updateAvatar(photos.first);
+      final error = await auth.updateAvatar(cropped);
       if (!mounted) return;
       if (error != null) {
         showAppSnack(context, error, error: true);

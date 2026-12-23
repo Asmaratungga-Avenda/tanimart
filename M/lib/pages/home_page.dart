@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/config/api_config.dart';
 import '../core/navigation/app_route.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_tokens.dart';
@@ -22,6 +23,7 @@ import '../widgets/product/category_tile.dart';
 import '../widgets/motion/spring_press.dart';
 import '../widgets/motion/staggered_entrance.dart';
 import '../widgets/product/product_card.dart';
+import '../widgets/product/product_image.dart';
 import '../helpers/product_asset_helper.dart';
 import '../widgets/app/section_header.dart';
 import '../widgets/status/skeleton.dart';
@@ -108,6 +110,9 @@ class _HomePageState extends State<HomePage> {
     final isOffline = context.select<ProductProvider, bool>((p) => p.isOffline);
     final displayName = context.select<AuthProvider, String>(
       (a) => a.displayName,
+    );
+    final avatarUrl = context.select<AuthProvider, String?>(
+      (a) => a.avatarUrl,
     );
     final cartCount = context.select<CartProvider, int>(
       (cart) => cart.badgeCount,
@@ -323,6 +328,7 @@ class _HomePageState extends State<HomePage> {
                         ? 'Sahabat TaniMart'
                         : displayName,
                     initial: initial,
+                    avatarUrl: ApiConfig.resolveMedia(avatarUrl),
                     cartCount: cartCount,
                     notificationCount: notifications.unreadCount,
                     search: _search,
@@ -439,6 +445,7 @@ class _HomeHeader extends StatelessWidget {
     required this.greeting,
     required this.name,
     required this.initial,
+    required this.avatarUrl,
     required this.cartCount,
     required this.notificationCount,
     required this.search,
@@ -451,6 +458,7 @@ class _HomeHeader extends StatelessWidget {
   final String greeting;
   final String name;
   final String initial;
+  final String? avatarUrl;
   final int cartCount;
   final int notificationCount;
   final TextEditingController search;
@@ -520,21 +528,40 @@ class _HomeHeader extends StatelessWidget {
                       child: Material(
                         color: p.brand,
                         shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
                         child: InkWell(
                           onTap: onAccount,
                           customBorder: const CircleBorder(),
                           child: SizedBox(
+                            key: const Key('home-account-avatar'),
                             width: 42,
                             height: 42,
-                            child: Center(
-                              child: Text(
-                                initial,
-                                style: text.titleSmall?.copyWith(
-                                  color: p.onBrand,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
+                            child: avatarUrl != null && avatarUrl!.isNotEmpty
+                                ? ProductImage(
+                                    url: avatarUrl,
+                                    width: 42,
+                                    height: 42,
+                                    cacheWidth: 128,
+                                    fit: BoxFit.cover,
+                                    fallback: Center(
+                                      child: Text(
+                                        initial,
+                                        style: text.titleSmall?.copyWith(
+                                          color: p.onBrand,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : Center(
+                                    child: Text(
+                                      initial,
+                                      style: text.titleSmall?.copyWith(
+                                        color: p.onBrand,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
                           ),
                         ),
                       ),

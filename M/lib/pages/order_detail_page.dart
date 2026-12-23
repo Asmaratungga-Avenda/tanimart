@@ -892,7 +892,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             ],
             if (OrderStatus.canCancel(order.status) ||
                 OrderStatus.isPendingCancellation(order.status) ||
-                OrderStatus.canDeleteHistory(order.status)) ...[
+                OrderStatus.canDeleteHistory(order.status) ||
+                DeliveryTrackingPanel.shouldShowForOrderStatus(
+                  order.status,
+                )) ...[
               const SizedBox(height: 12),
               _Block(
                 title: 'Kelola Pesanan',

@@ -20,6 +20,7 @@ class ProductImage extends StatelessWidget {
     this.height,
     this.width,
     this.heroTag,
+    this.fallback,
   });
 
   final String? url;
@@ -33,6 +34,10 @@ class ProductImage extends StatelessWidget {
   /// Tag Hero unik. Bila diisi, foto ini menjadi sumber/tujuan transisi Hero
   /// dari daftar produk ke halaman detail.
   final Object? heroTag;
+
+  /// Widget pengganti saat gambar kosong atau gagal dimuat (mis. inisial
+  /// pengguna pada avatar). Bila tidak diisi, area kosong transparan.
+  final Widget? fallback;
 
   @override
   Widget build(BuildContext context) {
@@ -96,6 +101,6 @@ class ProductImage extends StatelessWidget {
   /// Area kosong dibuat transparan agar latar dari induk (ubin pastel kartu
   /// produk) tetap terlihat saat foto belum tersedia.
   Widget _empty(BuildContext context) {
-    return const SizedBox.expand();
+    return fallback ?? const SizedBox.expand();
   }
 }

@@ -317,6 +317,9 @@ void main() {
         expect(find.text('Pratinjau Foto Profil'), findsOneWidget);
         expect(find.text('avatar.png'), findsOneWidget);
         expect(find.text('Simpan Foto'), findsOneWidget);
+        expect(find.byKey(const Key('avatar-crop-preview')), findsOneWidget);
+        expect(find.byKey(const Key('avatar-crop-zoom')), findsOneWidget);
+        expect(find.text('1:1 · 512px'), findsOneWidget);
 
         await tester.tap(find.text('Batal'));
         await tester.pumpAndSettle();
@@ -340,7 +343,7 @@ void main() {
           startsWith('multipart/form-data; boundary='),
         );
         expect(countOccurrences(uploadBody, 'name="avatar"'), 1);
-        expect(uploadBody, contains('filename="avatar.png"'));
+        expect(uploadBody, contains('filename="avatar.jpg"'));
         expect(auth.avatarUrl, '/storage/avatars/7/baru.png');
         expect(find.text('Foto profil berhasil diperbarui.'), findsOneWidget);
         expect(find.text('Ganti Foto'), findsOneWidget);

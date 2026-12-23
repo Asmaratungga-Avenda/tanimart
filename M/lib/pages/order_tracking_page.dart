@@ -154,11 +154,36 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                     children: [
                       Text('Perjalanan Pesanan', style: text.titleMedium),
                       const SizedBox(height: 16),
-                      for (var i = 0; i < steps.length; i++)
-                        _TrackingStep(
-                          step: steps[i],
-                          isLast: i == steps.length - 1,
-                        ),
+                      if (steps.isEmpty)
+                        Padding(
+                          key: const Key('tracking-empty-steps'),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.history_toggle_off_rounded,
+                                size: 22,
+                                color: p.textMuted,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Belum ada riwayat perjalanan untuk pesanan ini. Riwayat akan muncul setelah status pesanan diperbarui oleh penjual atau admin.',
+                                  style: text.bodySmall?.copyWith(
+                                    color: p.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        for (var i = 0; i < steps.length; i++)
+                          _TrackingStep(
+                            step: steps[i],
+                            isLast: i == steps.length - 1,
+                          ),
                     ],
                   ),
                 ),

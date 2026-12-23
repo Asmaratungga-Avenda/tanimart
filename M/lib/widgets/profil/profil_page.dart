@@ -13,6 +13,7 @@ import '../../providers/navigation_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/photo_service.dart';
+import '../photo_crop_dialog.dart';
 import '../photo_feedback.dart';
 import '../product/product_image.dart';
 
@@ -128,15 +129,10 @@ class _ProfilPageState extends State<ProfilPage> {
       }
       if (!mounted || photos.isEmpty) return;
 
-      final confirmed = await showPhotoPreviewDialog(
-        context,
-        photos: photos,
-        title: 'Pratinjau Foto Profil',
-        confirmLabel: 'Simpan Foto',
-      );
-      if (!mounted || !confirmed) return;
+      final cropped = await showAvatarCropDialog(context, photo: photos.first);
+      if (!mounted || cropped == null) return;
 
-      final error = await auth.updateAvatar(photos.first);
+      final error = await auth.updateAvatar(cropped);
       if (!mounted) return;
       if (error != null) {
         showAppSnack(context, error, error: true);
@@ -482,6 +478,11 @@ class _ProfilPageState extends State<ProfilPage> {
                                   url: avatarUrl,
                                   cacheWidth: 220,
                                   borderRadius: BorderRadius.circular(999),
+                                  fallback: Icon(
+                                    Icons.person,
+                                    size: 46,
+                                    color: cs.onPrimaryContainer,
+                                  ),
                                 ),
                               )
                             : Icon(
