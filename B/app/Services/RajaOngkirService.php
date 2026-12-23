@@ -98,7 +98,7 @@ class RajaOngkirService
 
         $weightGram = max(1, $weightGram);
         $courierCode = Str::lower(trim($courierCode));
-        $originId = (string) config('services.rajaongkir.origin_id');
+        $originId = trim((string) config('services.rajaongkir.origin_id'));
 
         $cacheKey = 'rajaongkir:cost:'.md5(
             $this->baseUrl().'|'.$originId.'|'.$destinationId.'|'.$weightGram.'|'.$courierCode
@@ -177,12 +177,25 @@ class RajaOngkirService
             ],
             $status === 422 => ['Permintaan pengiriman tidak valid.', 422],
             $status === 404 => ['Data pengiriman tidak ditemukan.', 404],
+            $status === 429 && $this->isQuotaExceeded($upstreamMessage) => [
+                'Kuota layanan pengiriman hari ini telah habis. Silakan coba lagi besok atau hubungi administrator.',
+                429,
+            ],
             $status === 429 => ['Layanan pengiriman sedang sibuk. Coba lagi nanti.', 429],
             $status >= 500 => ['Layanan pengiriman sedang gangguan. Coba lagi nanti.', 502],
             default => [$fallbackMessage, 502],
         };
 
         throw new RajaOngkirException($message, $httpStatus);
+    }
+
+    private function isQuotaExceeded(mixed $upstreamMessage): bool
+    {
+        if (! is_string($upstreamMessage)) {
+            return false;
+        }
+
+        return preg_match('/daily limit|quota|limit exceeded|kuota/i', $upstreamMessage) === 1;
     }
 
     private function baseUrl(): string

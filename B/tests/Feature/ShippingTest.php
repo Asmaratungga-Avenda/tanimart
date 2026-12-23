@@ -1295,6 +1295,64 @@ class ShippingTest extends TestCase
             ->assertJsonPath('data.query', 'Pasar Minggu');
     }
 
+    public function test_shipping_cost_trims_origin_id_before_sending_to_provider(): void
+    {
+        Cache::flush();
+        $this->configureRajaOngkir();
+        config(['services.rajaongkir.origin_id' => ' 46776 ']);
+        $this->fakeDomesticCost(15000);
+        $this->createCourier(['kode' => 'jne']);
+        $product = $this->createProduct(['berat_gram' => 500]);
+
+        $this->postJson('/api/shipping/cost', [
+            'destination_id' => 12345,
+            'couriers' => ['jne'],
+            'items' => [
+                ['product_id' => $product->id, 'quantity' => 1],
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.services.0.cost', 15000);
+
+        Http::assertSent(function ($request) {
+            return str_contains($request->url(), '/calculate/domestic-cost')
+                && (string) $request['origin'] === '46776';
+        });
+    }
+
+    public function test_shipping_cost_reports_exhausted_daily_quota_clearly(): void
+    {
+        Cache::flush();
+        $this->configureRajaOngkir();
+        Http::fake([
+            'rajaongkir.test/api/v1/calculate/domestic-cost' => Http::response([
+                'meta' => [
+                    'message' => 'Daily limit exceeded',
+                    'code' => 429,
+                    'status' => 'error',
+                ],
+                'data' => null,
+            ], 429),
+        ]);
+        $this->createCourier(['kode' => 'jne']);
+        $product = $this->createProduct(['berat_gram' => 500]);
+
+        $response = $this->postJson('/api/shipping/cost', [
+            'destination_id' => 12345,
+            'couriers' => ['jne'],
+            'items' => [
+                ['product_id' => $product->id, 'quantity' => 1],
+            ],
+        ]);
+
+        $response->assertStatus(429)->assertJsonPath('status', 'gagal');
+        $this->assertStringContainsString(
+            'Kuota layanan pengiriman hari ini telah habis',
+            $response->json('message')
+        );
+        $this->assertStringNotContainsString('test-key', $response->getContent());
+    }
+
     private function configureRajaOngkir(): void
     {
         config([
